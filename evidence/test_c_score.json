@@ -1,0 +1,15 @@
+[
+  {
+    "site": "demo-20261223-232801",
+    "status": "finished",
+    "planted_found": true,
+    "planted_findings": [
+      "r1_access_hacker_1",
+      "r1_input_hacker_1"
+    ],
+    "answer_test": "pass",
+    "false_alarms": 0,
+    "other_real_bugs": [],
+    "features_broken": []
+  }
+]

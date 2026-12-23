@@ -16,3 +16,4 @@
 - **Saving state:** each finding has a status in `results.json`, so `--continue` picks up findings that were reported but not yet proven or judged.
 - **Scoring demo runs:** `check_answer.py` uses the answer key. `run.py` never does. A finding counts as the planted bug if its test fails on the original store and passes on the hand-fixed copy.
 - **Opening a site:** `open_site.py` runs it in Docker, because AI wrote the code.
+- **Test D uses the default 2 rounds,** two runs at a time. The report also says in which round the planted bug was found.

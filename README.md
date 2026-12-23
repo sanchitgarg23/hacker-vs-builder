@@ -1,0 +1,85 @@
+# Hacker vs Builder
+
+Type a website idea. AI agents build the site, attack it, prove the bugs with tests and fix them.
+
+```
+idea -> Builder -> Hackers + Bug Finder -> Referee -> Judge -> Fixer -> Referee -> next round
+```
+
+The referee is plain code. A bug counts only when a test fails in front of the referee and the judge agrees that the behaviour is wrong.
+
+## What you need
+
+- A Mac with Python 3.10 or newer
+- Docker Desktop, running
+- Claude Code, signed in with your Claude plan. No API key is used. If `claude` is not on your PATH, the copy inside the Claude desktop app is used. You can also set `CLAUDE_BIN` to its full path.
+
+Set it up once, in this folder:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt
+```
+
+## Use it
+
+Build a new site:
+
+```bash
+.venv/bin/python run.py "An online store for handmade candles"
+```
+
+Use the demo store, which has one planted bug:
+
+```bash
+.venv/bin/python run.py --demo --rounds 1
+```
+
+Play more rounds on a site, or go on after a stop:
+
+```bash
+.venv/bin/python run.py --continue sites/SITE_FOLDER
+```
+
+Open a finished site at http://localhost:8000 (Ctrl-C stops it):
+
+```bash
+.venv/bin/python open_site.py sites/SITE_FOLDER
+```
+
+`--rounds` sets the number of rounds. The default is 2.
+
+Each run has its own folder in `sites/`:
+
+| File | What it is |
+|---|---|
+| `report.html` | Open it in a browser. It refreshes itself during the run. |
+| `results.json` | The same facts as data |
+| `app/` | The site |
+| `tests/` | Its feature tests |
+| `bugs/` | One test for each reported problem |
+
+## Check the project itself
+
+Tests A and B need Docker but no Claude usage:
+
+```bash
+.venv/bin/python -m pytest tests -v
+```
+
+Score a demo run with the answer key:
+
+```bash
+.venv/bin/python check_answer.py sites/DEMO_FOLDER
+```
+
+## Good to know
+
+- Generated sites are for learning and trying ideas. They are not ready for real customers.
+- Agents have file tools only, and each works in a temporary copy of the site.
+- If your Claude usage limit runs out, the run stops, saves its state and prints the command to go on later.
+- If extra usage is turned on in your Claude account, long runs may use it.
+- The rules every site follows are in `CONTRACT.md`. Small choices are explained in `DECISIONS.md`.
