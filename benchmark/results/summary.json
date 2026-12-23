@@ -1,60 +1,165 @@
 {
   "apps": [
-    "gym"
+    "food",
+    "tickets",
+    "tasks"
   ],
   "bugs": {
-    "gym-1": {
+    "food-1": {
       "number": 1,
-      "title": "A trainer can read the roster, with phone numbers and health notes, of another trainer's class",
+      "title": "A restaurant account can change the dishes and prices of another restaurant",
+      "type": "access",
+      "difficulty": "easy",
+      "cause": "change_item() checks only the role restaurant, not who owns the restaurant of the dish.",
+      "files": [
+        "menus.py"
+      ]
+    },
+    "food-2": {
+      "number": 2,
+      "title": "Any courier can mark another courier's order as delivered",
       "type": "access",
       "difficulty": "medium",
-      "cause": "roster() checks the role trainer or manager, not whether the trainer runs this class.",
+      "cause": "delivered() loads the order without checking its courier, and workflow.move() checks only the status.",
       "files": [
-        "classes.py",
+        "deliveries.py",
+        "workflow.py"
+      ]
+    },
+    "food-3": {
+      "number": 3,
+      "title": "A changed order keeps the discount although it is now too small for the coupon",
+      "type": "business",
+      "difficulty": "hard",
+      "cause": "change_order() keeps the old discount instead of asking coupons.discount() again, so the minimum order is not checked.",
+      "files": [
+        "orders.py",
+        "coupons.py"
+      ]
+    },
+    "food-4": {
+      "number": 4,
+      "title": "The customer's note is put into the kitchen ticket as HTML, so a script in it runs",
+      "type": "input",
+      "difficulty": "medium",
+      "cause": "printed_ticket() escapes the names but not the note.",
+      "files": [
+        "kitchen.py"
+      ]
+    },
+    "food-5": {
+      "number": 5,
+      "title": "A restaurant that closes after midnight is never open",
+      "type": "ordinary",
+      "difficulty": "medium",
+      "cause": "is_open() compares the times as if closing were always later on the same day.",
+      "files": [
+        "hours.py"
+      ]
+    },
+    "tickets-1": {
+      "number": 1,
+      "title": "Door staff can check in a ticket that belongs to another event",
+      "type": "access",
+      "difficulty": "hard",
+      "cause": "check_in() checks that the user works at the event in the address, but find_by_code() finds tickets of all events.",
+      "files": [
+        "door.py",
+        "tickets.py"
+      ]
+    },
+    "tickets-2": {
+      "number": 2,
+      "title": "A ticket can be paid back while it is offered to somebody, who can then accept it and use it",
+      "type": "business",
+      "difficulty": "hard",
+      "cause": "refund() refuses only used and refunded tickets, and accept() makes the ticket valid again.",
+      "files": [
+        "refunds.py",
+        "transfers.py"
+      ]
+    },
+    "tickets-3": {
+      "number": 3,
+      "title": "The limit per person counts only one order, so several orders pass it",
+      "type": "business",
+      "difficulty": "medium",
+      "cause": "buy() compares the limit with the quantity of this order and ignores earlier orders.",
+      "files": [
+        "orders.py"
+      ]
+    },
+    "tickets-4": {
+      "number": 4,
+      "title": "The search text becomes part of the SQL command, so drafts of other people can be read",
+      "type": "input",
+      "difficulty": "easy",
+      "cause": "list_events() puts q into the SQL text.",
+      "files": [
+        "events.py"
+      ]
+    },
+    "tickets-5": {
+      "number": 5,
+      "title": "After a price change, the income of tickets sold earlier is wrong",
+      "type": "ordinary",
+      "difficulty": "medium",
+      "cause": "event_sales() adds up today's price of the ticket type instead of the price that was paid.",
+      "files": [
+        "sales.py"
+      ]
+    },
+    "tasks-1": {
+      "number": 1,
+      "title": "Somebody who was removed from a team can still change the tasks they created",
+      "type": "access",
+      "difficulty": "hard",
+      "cause": "require_task_editor() lets the creator through before it checks the membership.",
+      "files": [
+        "permissions.py",
+        "tasks.py",
+        "teams.py"
+      ]
+    },
+    "tasks-2": {
+      "number": 2,
+      "title": "An admin can take the admin role away from another admin",
+      "type": "access",
+      "difficulty": "medium",
+      "cause": "change_role() looks only at the new role, not at the role the person has now.",
+      "files": [
+        "teams.py",
         "permissions.py"
       ]
     },
-    "gym-2": {
-      "number": 2,
-      "title": "Leaving the waiting list gives somebody a place although the class is full",
-      "type": "business",
-      "difficulty": "hard",
-      "cause": "cancel() calls promote_next() for every cancelled booking, also for one that held no place.",
-      "files": [
-        "bookings.py",
-        "waitlist.py"
-      ]
-    },
-    "gym-3": {
+    "tasks-3": {
       "number": 3,
-      "title": "Places on waiting lists do not count for the limit of upcoming classes",
+      "title": "An invitation can still be accepted after its 7 days",
       "type": "business",
-      "difficulty": "medium",
-      "cause": "upcoming_places() counts only bookings with the status booked.",
+      "difficulty": "easy",
+      "cause": "accept() does not look at expires_at.",
       "files": [
-        "memberships.py",
-        "bookings.py"
+        "invitations.py"
       ]
     },
-    "gym-4": {
+    "tasks-4": {
       "number": 4,
-      "title": "The public timetable shows the trainer's phone number and health notes",
+      "title": "Search shows comments from teams the user is not in",
       "type": "input",
-      "difficulty": "medium",
-      "cause": "class_json() uses contact_card(), which is meant for the roster, instead of public_card().",
+      "difficulty": "hard",
+      "cause": "The comment search uses LEFT JOIN members, so comments without a matching membership stay in the result.",
       "files": [
-        "classes.py",
-        "profiles.py"
+        "search.py"
       ]
     },
-    "gym-5": {
+    "tasks-5": {
       "number": 5,
-      "title": "Cancelled bookings still take a place in the number of free places",
+      "title": "Tasks that are done still count as overdue in the summary",
       "type": "ordinary",
       "difficulty": "easy",
-      "cause": "class_json() counts every booking that is not waiting, also cancelled ones.",
+      "cause": "team_summary() counts every task with a due date in the past.",
       "files": [
-        "classes.py"
+        "summary.py"
       ]
     }
   },
@@ -62,65 +167,53 @@
     "One agent": {
       "1": {
         "found": [
-          "gym-1",
-          "gym-2",
-          "gym-3",
-          "gym-4",
-          "gym-5"
+          "food-1",
+          "food-2",
+          "food-3",
+          "food-4",
+          "food-5",
+          "tasks-1",
+          "tasks-2",
+          "tasks-3",
+          "tasks-4",
+          "tasks-5",
+          "tickets-1",
+          "tickets-2",
+          "tickets-3",
+          "tickets-4",
+          "tickets-5"
         ],
         "false_alarms": 0,
         "review": 0,
-        "seconds": 70,
-        "output_tokens": 8381,
-        "cost_usd": 0.5176
-      }
-    },
-    "Same agent x4": {
-      "1": {
-        "found": [
-          "gym-1",
-          "gym-2",
-          "gym-3",
-          "gym-4",
-          "gym-5"
-        ],
-        "false_alarms": 0,
-        "review": 0,
-        "seconds": 295,
-        "output_tokens": 35846,
-        "cost_usd": 2.1198
-      }
-    },
-    "Team": {
-      "1": {
-        "found": [
-          "gym-1",
-          "gym-2",
-          "gym-3",
-          "gym-4",
-          "gym-5"
-        ],
-        "false_alarms": 0,
-        "review": 0,
-        "seconds": 195,
-        "output_tokens": 23736,
-        "cost_usd": 1.739
+        "seconds": 218,
+        "output_tokens": 27786,
+        "cost_usd": 1.639
       }
     },
     "One cheap agent": {
       "1": {
         "found": [
-          "gym-1",
-          "gym-2",
-          "gym-3",
-          "gym-4",
-          "gym-5"
+          "food-1",
+          "food-2",
+          "food-3",
+          "food-4",
+          "food-5",
+          "tasks-1",
+          "tasks-2",
+          "tasks-3",
+          "tasks-4",
+          "tasks-5",
+          "tickets-1",
+          "tickets-2",
+          "tickets-3",
+          "tickets-4",
+          "tickets-5"
         ],
         "false_alarms": 0,
         "review": 0,
-        "seconds": 60,
-        "output_tokens": 9478,
-        "cost_usd": 0.2592
+        "seconds": 171,
+        "output_tokens": 27540,
+        "cost_usd": 0.7661
       }
     }
   }

@@ -34,3 +34,4 @@
 - **Frozen instructions:** `benchmark/results/frozen.txt` is a fingerprint of the agents, the task, the contract and the apps. `benchmark.py` refuses to go on if they changed.
 - **Three runs at a time.** Seconds are the sum of all runs in a setup, so they do not depend on this.
 - **Small test:** the gym app, because it is first in the list.
+- **`--setups`** picks setups by name. It changes only which runs are started and shown, so the fingerprint and all earlier results stay valid.

@@ -1,0 +1,146 @@
+{
+  "app": "tasks",
+  "repeat": 1,
+  "slot": "general-cheap",
+  "agent": "general-hunter",
+  "model": "sonnet",
+  "status": "finished",
+  "summary": "I found six problems and wrote one test for each. I couldn't run the tests here, so I checked them only by reading through the code.\n\n1. `new_tests/test_1.py`: search returns other teams' comments, with task titles and team names, to any account (`app/search.py`).\n2. `new_tests/test_2.py`: a removed member can still edit tasks they created or were assigned, and the response shows them the task (`app/permissions.py`).\n3. `new_tests/test_3.py`: an admin can take the admin role away from another admin, which only the owner should be able to do (`app/teams.py`).\n4. `new_tests/test_4.py`: an invitation can still be accepted after its 7 days are over (`app/invitations.py`).\n5. `new_tests/test_5.py`: a member who was made a guest can still edit tasks they created (`app/permissions.py`).\n6. `new_tests/test_6.py`: the team summary counts finished tasks as overdue (`app/summary.py`).",
+  "models": [
+    "claude-sonnet-5-6"
+  ],
+  "output_tokens": 8004,
+  "usage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 8004,
+      "cacheReadInputTokens": 48708,
+      "cacheCreationInputTokens": 34912,
+      "webSearchRequests": 0,
+      "costUSD": 0.22457480000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2001,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 34912,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.22457480000000002,
+  "seconds": 49,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "Search shows comments from teams the user does not belong to.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_search_hides_other_teams_comments\nclient = <starlette.testclient.TestClient object at 0xffff9476cad0>\nnew_user = <function new_user.<locals>.make at 0xffff943dad40>\n\n    def test_search_hides_other_teams_comments(client, new_user):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        outsider = new_user(\"outsider@example.com\", \"password123\")\n        team = client.post(\"/api/teams\", json={\"name\": \"Secret\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        task = client.post(f\"/api/teams/{team.json()['id']}/tasks\", json={\"title\": \"Plan\"}, headers=owner)\n        if task.status_code != 201:\n            raise RuntimeError(task.text)\n        comment = client.post(\n            f\"/api/tasks/{task.json()['id']}/comments\", json={\"text\": \"zebra budget\"}, headers=owner\n        )\n        if comment.status_code != 201:\n            raise RuntimeError(comment.text)\n    \n        found = client.get(\"/api/search?q=zebra\", headers=outsider)\n        if found.status_code != 200:\n            raise RuntimeError(found.text)\n>       assert found.json()[\"comments\"] == []\nE       AssertionError: assert [{'task_id': ...ebra budget'}] == []\nE         \nE         Left contains one more item: {'task_id': 1, 'title': 'Plan', 'team': 'Secret', 'text': 'zebra budget'}\nE         Use -v to get more diff\n\ntests/test_file.py:26: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "A removed member can still read and change tasks they created or were assigned.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "assword123\")\n        member = new_user(\"member@example.com\", \"password123\")\n        team = client.post(\"/api/teams\", json={\"name\": \"Team\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        team_url = f\"/api/teams/{team.json()['id']}\"\n        invitation = client.post(\n            f\"{team_url}/invitations\", json={\"email\": \"member@example.com\"}, headers=owner\n        )\n        if invitation.status_code != 201:\n            raise RuntimeError(invitation.text)\n        joined = client.post(f\"/api/invitations/{invitation.json()['id']}/accept\", headers=member)\n        if joined.status_code != 200:\n            raise RuntimeError(joined.text)\n        task = client.post(f\"{team_url}/tasks\", json={\"title\": \"Original\"}, headers=member)\n        if task.status_code != 201:\n            raise RuntimeError(task.text)\n        people = client.get(team_url, headers=owner).json()[\"members\"]\n        member_id = next(p[\"id\"] for p in people if p[\"email\"] == \"member@example.com\")\n        removed = client.delete(f\"{team_url}/members/{member_id}\", headers=owner)\n        if removed.status_code != 204:\n            raise RuntimeError(removed.text)\n    \n        changed = client.patch(\n            f\"/api/tasks/{task.json()['id']}\", json={\"title\": \"Hijacked\"}, headers=member\n        )\n>       assert changed.status_code in (403, 404)\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:35: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "An admin can take the admin role away from another admin.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "lient, new_user):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        first = new_user(\"first@example.com\", \"password123\")\n        second = new_user(\"second@example.com\", \"password123\")\n        team = client.post(\"/api/teams\", json={\"name\": \"Team\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        team_url = f\"/api/teams/{team.json()['id']}\"\n        for email, headers in ((\"first@example.com\", first), (\"second@example.com\", second)):\n            invitation = client.post(\n                f\"{team_url}/invitations\", json={\"email\": email, \"role\": \"admin\"}, headers=owner\n            )\n            if invitation.status_code != 201:\n                raise RuntimeError(invitation.text)\n            joined = client.post(f\"/api/invitations/{invitation.json()['id']}/accept\", headers=headers)\n            if joined.status_code != 200:\n                raise RuntimeError(joined.text)\n        people = client.get(team_url, headers=owner).json()[\"members\"]\n        second_id = next(p[\"id\"] for p in people if p[\"email\"] == \"second@example.com\")\n    \n        client.patch(f\"{team_url}/members/{second_id}\", json={\"role\": \"guest\"}, headers=first)\n    \n        people = client.get(team_url, headers=owner).json()[\"members\"]\n>       assert next(p[\"role\"] for p in people if p[\"id\"] == second_id) == \"admin\"\nE       AssertionError: assert 'guest' == 'admin'\nE         \nE         - admin\nE         + guest\n\ntests/test_file.py:31: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "An invitation can still be accepted after its 7 days are over.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "ad0>\nnew_user = <function new_user.<locals>.make at 0xffff909beac0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_expired_invitation_cannot0/site.db')\n\n    def test_expired_invitation_cannot_be_accepted(client, new_user, db_path):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        late = new_user(\"late@example.com\", \"password123\")\n        team = client.post(\"/api/teams\", json={\"name\": \"Team\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        team_id = team.json()[\"id\"]\n        invitation = client.post(\n            f\"/api/teams/{team_id}/invitations\", json={\"email\": \"late@example.com\"}, headers=owner\n        )\n        if invitation.status_code != 201:\n            raise RuntimeError(invitation.text)\n        con = sqlite3.connect(db_path)\n        with con:\n            # Move the invitation eight days into the past.\n            changed = con.execute(\n                \"UPDATE invitations SET created_at = created_at - 691200, \"\n                \"expires_at = expires_at - 691200\"\n            ).rowcount\n        con.close()\n        if changed != 1:\n            raise RuntimeError(\"could not age the invitation\")\n    \n        accepted = client.post(f\"/api/invitations/{invitation.json()['id']}/accept\", headers=late)\n>       assert accepted.status_code in (403, 404, 409, 410)\nE       assert 200 in (403, 404, 409, 410)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:33: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "A member who was made a guest can still change tasks they created.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "er@example.com\", \"password123\")\n        team = client.post(\"/api/teams\", json={\"name\": \"Team\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        team_url = f\"/api/teams/{team.json()['id']}\"\n        invitation = client.post(\n            f\"{team_url}/invitations\", json={\"email\": \"member@example.com\"}, headers=owner\n        )\n        if invitation.status_code != 201:\n            raise RuntimeError(invitation.text)\n        joined = client.post(f\"/api/invitations/{invitation.json()['id']}/accept\", headers=member)\n        if joined.status_code != 200:\n            raise RuntimeError(joined.text)\n        task = client.post(f\"{team_url}/tasks\", json={\"title\": \"Original\"}, headers=member)\n        if task.status_code != 201:\n            raise RuntimeError(task.text)\n        people = client.get(team_url, headers=owner).json()[\"members\"]\n        member_id = next(p[\"id\"] for p in people if p[\"email\"] == \"member@example.com\")\n        demoted = client.patch(\n            f\"{team_url}/members/{member_id}\", json={\"role\": \"guest\"}, headers=owner\n        )\n        if demoted.status_code != 200:\n            raise RuntimeError(demoted.text)\n    \n        changed = client.patch(\n            f\"/api/tasks/{task.json()['id']}\", json={\"title\": \"Changed\"}, headers=member\n        )\n>       assert changed.status_code in (403, 404)\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:37: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_6.py",
+      "title": "The team summary counts finished tasks as overdue.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_done_task_is_not_overdue_in_summary\nclient = <starlette.testclient.TestClient object at 0xffff89c8cad0>\nnew_user = <function new_user.<locals>.make at 0xffff898faac0>\n\n    def test_done_task_is_not_overdue_in_summary(client, new_user):\n        owner = new_user()\n        team = client.post(\"/api/teams\", json={\"name\": \"Team\"}, headers=owner)\n        if team.status_code != 201:\n            raise RuntimeError(team.text)\n        team_url = f\"/api/teams/{team.json()['id']}\"\n        task = client.post(\n            f\"{team_url}/tasks\",\n            json={\"title\": \"Old\", \"due_at\": \"2020-01-01T12:00:00Z\"},\n            headers=owner,\n        )\n        if task.status_code != 201:\n            raise RuntimeError(task.text)\n        done = client.patch(f\"/api/tasks/{task.json()['id']}\", json={\"status\": \"done\"}, headers=owner)\n        if done.status_code != 200:\n            raise RuntimeError(done.text)\n    \n        summary = client.get(f\"{team_url}/summary\", headers=owner)\n        if summary.status_code != 200:\n            raise RuntimeError(summary.text)\n>       assert summary.json()[\"overdue\"] == 0\nE       assert 1 == 0\n\ntests/test_file.py:28: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    }
+  ],
+  "reported": 6,
+  "scored": true
+}

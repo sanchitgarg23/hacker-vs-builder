@@ -1,0 +1,128 @@
+{
+  "app": "tickets",
+  "repeat": 1,
+  "slot": "general-1",
+  "agent": "general-hunter",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found five problems and wrote one test for each. I traced the tests through the code by hand but could not run them.\n\n1. `test_1.py`: SQL injection in the public event search lets anyone read private drafts (`app/events.py`, `list_events`).\n2. `test_2.py`: The door accepts a ticket that belongs to a different event, and uses it up (`app/door.py`, `check_in`).\n3. `test_3.py`: A ticket that is being offered to someone can still be refunded, and accepting the offer then makes it valid again (`app/refunds.py`, `refund`).\n4. `test_4.py`: The limit per person is checked for each order only, so several orders get past it (`app/orders.py`, `buy`).\n5. `test_5.py`: The organizer's income uses today's ticket price instead of the price that was paid (`app/sales.py`, `event_sales`).",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 8946,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 8946,
+      "cacheReadInputTokens": 55121,
+      "cacheCreationInputTokens": 41980,
+      "webSearchRequests": 0,
+      "costUSD": 0.5258162000000001,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2866,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 41980,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.5258162000000001,
+  "seconds": 72,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "The public event search puts the search text straight into the SQL command (SQL injection).",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "arch_text_cannot_reveal_drafts\nclient = <starlette.testclient.TestClient object at 0xffff878d0d70>\nnew_user = <function new_user.<locals>.make at 0xffff8756af20>\n\n    def test_search_text_cannot_reveal_drafts(client, new_user):\n        starts = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        made = client.post(\n            \"/api/events\",\n            headers=new_user(),\n            json={\"title\": \"Secret Reunion\", \"venue\": \"Hidden Barn\", \"starts_at\": starts},\n        )\n        if made.status_code != 201:\n            raise RuntimeError(f\"could not add the draft: {made.text}\")\n        plain = client.get(\"/api/events\")\n        if plain.status_code != 200 or plain.json() != []:\n            raise RuntimeError(f\"the normal list is not empty: {plain.text}\")\n    \n        attack = \"zzz')) OR status='draft' OR (title LIKE ('zzz\"\n        answer = client.get(\"/api/events\", params={\"q\": attack})\n>       assert \"Secret Reunion\" not in answer.text, \"a visitor read a private draft through the search\"\nE       AssertionError: a visitor read a private draft through the search\nE       assert 'Secret Reunion' not in '[{\"id\":1,\"t..._types\":[]}]'\nE         \nE         'Secret Reunion' is contained here:\nE           [{\"id\":1,\"title\":\"Secret Reunion\",\"description\":\"\",\"venue\":\"Hidden Barn\",\"starts_at\":\"2026-12-26T20:15:33Z\",\"status\":\"draft\",\"organizer\":\"New user\",\"ticket_types\":[]}]\nE         ?                   ++++++++++++++\n\ntests/test_file.py:26: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "A ticket for one event is accepted at the door of a different event.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "de != status:\n                raise RuntimeError(f\"preparation failed: {response.status_code} {response.text}\")\n            return response.json()\n    \n        def published(organizer, title):\n            event = ok(client.post(\"/api/events\", headers=organizer, json={\n                \"title\": title, \"venue\": \"Hall\", \"starts_at\": starts}), 201)[\"id\"]\n            kind = ok(client.post(f\"/api/events/{event}/ticket-types\", headers=organizer, json={\n                \"name\": \"Standing\", \"price_cents\": 1000, \"quantity\": 5}), 201)[\"id\"]\n            ok(client.post(f\"/api/events/{event}/publish\", headers=organizer), 200)\n            return event, kind\n    \n        cheap, cheap_type = published(new_user(), \"Cheap Show\")\n        other_organizer = new_user()\n        other, _ = published(other_organizer, \"Expensive Show\")\n        buyer = new_user()\n        ok(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": cheap, \"items\": [{\"ticket_type_id\": cheap_type, \"quantity\": 1}]}), 201)\n        ticket = ok(client.get(\"/api/tickets\", headers=buyer), 200)[0]\n    \n        scan = client.post(\n            f\"/api/events/{other}/check-in\", headers=other_organizer, json={\"code\": ticket[\"code\"]}\n        )\n>       assert 400 <= scan.status_code < 500, \"the door of another event accepted the ticket\"\nE       AssertionError: the door of another event accepted the ticket\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:38: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "A ticket can be returned for money while it is offered to another account.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": " * 3600, timezone.utc).isoformat()\n    \n        def ok(response, status):\n            if response.status_code != status:\n                raise RuntimeError(f\"preparation failed: {response.status_code} {response.text}\")\n            return response.json()\n    \n        organizer, buyer = new_user(), new_user()\n        new_user(\"friend@example.com\", \"long password\")\n        event = ok(client.post(\"/api/events\", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Hall\", \"starts_at\": starts}), 201)[\"id\"]\n        kind = ok(client.post(f\"/api/events/{event}/ticket-types\", headers=organizer, json={\n            \"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 1}), 201)[\"id\"]\n        ok(client.post(f\"/api/events/{event}/publish\", headers=organizer), 200)\n        ok(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": event, \"items\": [{\"ticket_type_id\": kind, \"quantity\": 1}]}), 201)\n        ticket = ok(client.get(\"/api/tickets\", headers=buyer), 200)[0][\"id\"]\n        ok(client.post(f\"/api/tickets/{ticket}/transfer\", headers=buyer,\n                       json={\"email\": \"friend@example.com\"}), 201)\n    \n        back = client.post(f\"/api/tickets/{ticket}/refund\", headers=buyer)\n>       assert 400 <= back.status_code < 500, \"a ticket with an open offer was paid back\"\nE       AssertionError: a ticket with an open offer was paid back\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:33: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "The limit per person can be passed by placing several orders.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "estclient.TestClient object at 0xffffb3084d70>\nnew_user = <function new_user.<locals>.make at 0xffffb2d2af20>\n\n    def test_limit_counts_all_orders_together(client, new_user):\n        starts = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n    \n        def ok(response, status):\n            if response.status_code != status:\n                raise RuntimeError(f\"preparation failed: {response.status_code} {response.text}\")\n            return response.json()\n    \n        organizer, buyer = new_user(), new_user()\n        event = ok(client.post(\"/api/events\", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Hall\", \"starts_at\": starts}), 201)[\"id\"]\n        kind = ok(client.post(f\"/api/events/{event}/ticket-types\", headers=organizer, json={\n            \"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 20, \"max_per_person\": 2}), 201)[\"id\"]\n        ok(client.post(f\"/api/events/{event}/publish\", headers=organizer), 200)\n        order = {\"event_id\": event, \"items\": [{\"ticket_type_id\": kind, \"quantity\": 2}]}\n        ok(client.post(\"/api/orders\", headers=buyer, json=order), 201)\n    \n        second = client.post(\"/api/orders\", headers=buyer, json=order)\n>       assert 400 <= second.status_code < 500, \"a second order passed the limit per person\"\nE       AssertionError: a second order passed the limit per person\nE       assert 400 <= 201\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:29: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "The income of an event is wrong after a price change.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "me_is_what_was_really_paid(client, new_user):\n        starts = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n    \n        def ok(response, status):\n            if response.status_code != status:\n                raise RuntimeError(f\"preparation failed: {response.status_code} {response.text}\")\n            return response.json()\n    \n        organizer, buyer = new_user(), new_user()\n        event = ok(client.post(\"/api/events\", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Hall\", \"starts_at\": starts}), 201)[\"id\"]\n        kind = ok(client.post(f\"/api/events/{event}/ticket-types\", headers=organizer, json={\n            \"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}), 201)[\"id\"]\n        ok(client.post(f\"/api/events/{event}/publish\", headers=organizer), 200)\n        order = ok(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": event, \"items\": [{\"ticket_type_id\": kind, \"quantity\": 2}]}), 201)\n        if order[\"total_cents\"] != 4000:\n            raise RuntimeError(f\"unexpected total: {order}\")\n        ok(client.patch(f\"/api/ticket-types/{kind}\", headers=organizer, json={\"price_cents\": 5000}), 200)\n    \n        sales = ok(client.get(f\"/api/events/{event}/sales\", headers=organizer), 200)\n>       assert sales[\"income_cents\"] == 4000, \"the income is not what the buyer paid\"\nE       AssertionError: the income is not what the buyer paid\nE       assert 10000 == 4000\n\ntests/test_file.py:32: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    }
+  ],
+  "reported": 5,
+  "scored": true
+}

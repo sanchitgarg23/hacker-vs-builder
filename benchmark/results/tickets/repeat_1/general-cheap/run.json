@@ -1,0 +1,128 @@
+{
+  "app": "tickets",
+  "repeat": 1,
+  "slot": "general-cheap",
+  "agent": "general-hunter",
+  "model": "sonnet",
+  "status": "finished",
+  "summary": "I found 5 problems and wrote one test for each. I couldn't run the tests here, so I checked them only by tracing the code.\n\n1. `new_tests/test_1.py`: SQL injection in the event search (`app/events.py`) lets a visitor without an account read private drafts; the same flaw makes an apostrophe in a search crash it.\n2. `new_tests/test_2.py`: A ticket can be refunded while a transfer is pending, and accepting the offer afterwards makes the paid-back ticket valid again (`app/refunds.py`).\n3. `new_tests/test_3.py`: Door check-in accepts and uses up a ticket from a different event (`app/door.py`).\n4. `new_tests/test_4.py`: The limit per person ignores earlier orders, so ordering again gets past it (`app/orders.py`).\n5. `new_tests/test_5.py`: The organizer's income uses the current price instead of the price paid (`app/sales.py`).",
+  "models": [
+    "claude-sonnet-5-6"
+  ],
+  "output_tokens": 10052,
+  "usage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 10052,
+      "cacheReadInputTokens": 52655,
+      "cacheCreationInputTokens": 40266,
+      "webSearchRequests": 0,
+      "costUSD": 0.2668655,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 4210,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 40266,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.2668655,
+  "seconds": 63,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "The event search puts the search text into the SQL command, so anybody can read private drafts.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_search_text_is_not_run_as_sql\nclient = <starlette.testclient.TestClient object at 0xffff8c290d70>\nnew_user = <function new_user.<locals>.make at 0xffff8bf2af20>\n\n    def test_search_text_is_not_run_as_sql(client, new_user):\n        start = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        made = client.post(\n            \"/api/events\",\n            headers=new_user(),\n            json={\"title\": \"Secret Gala\", \"venue\": \"Hidden Hall\", \"starts_at\": start},\n        )\n        if made.status_code != 201:\n            raise RuntimeError(made.text)\n    \n        found = client.get(\"/api/events\", params={\"q\": \"') OR 1) OR (casefold('\"})\n    \n        assert found.status_code < 500\n>       assert \"Secret Gala\" not in found.text\nE       assert 'Secret Gala' not in '[{\"id\":1,\"t..._types\":[]}]'\nE         \nE         'Secret Gala' is contained here:\nE           [{\"id\":1,\"title\":\"Secret Gala\",\"description\":\"\",\"venue\":\"Hidden Hall\",\"starts_at\":\"2026-12-26T20:16:43Z\",\"status\":\"draft\",\"organizer\":\"New user\",\"ticket_types\":[]}]\nE         ?                   +++++++++++\n\ntests/test_file.py:24: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "A ticket can be returned while it is offered to somebody, and accepting the offer revives it.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "nt.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\"title\": \"Jazz\", \"venue\": \"Hall\", \"starts_at\": start},\n        )\n        if made.status_code != 201:\n            raise RuntimeError(made.text)\n        url = f\"/api/events/{made.json()['id']}\"\n        kind = client.post(\n            url + \"/ticket-types\",\n            headers=organizer,\n            json={\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 5},\n        )\n        published = client.post(url + \"/publish\", headers=organizer)\n        if kind.status_code != 201 or published.status_code != 200:\n            raise RuntimeError(kind.text + published.text)\n        order = client.post(\n            \"/api/orders\",\n            headers=buyer,\n            json={\"event_id\": made.json()[\"id\"], \"items\": [{\"ticket_type_id\": kind.json()[\"id\"], \"quantity\": 1}]},\n        )\n        if order.status_code != 201:\n            raise RuntimeError(order.text)\n        ticket_id = client.get(\"/api/tickets\", headers=buyer).json()[0][\"id\"]\n        offer = client.post(\n            f\"/api/tickets/{ticket_id}/transfer\", headers=buyer, json={\"email\": \"friend@example.com\"}\n        )\n        if offer.status_code != 201:\n            raise RuntimeError(offer.text)\n    \n        returned = client.post(f\"/api/tickets/{ticket_id}/refund\", headers=buyer)\n    \n>       assert 400 <= returned.status_code < 500\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:47: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "The door accepts a ticket that belongs to another event.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "\n                json={\"title\": \"Show\", \"venue\": \"Hall\", \"starts_at\": start},\n            )\n            if made.status_code != 201:\n                raise RuntimeError(made.text)\n            url = f\"/api/events/{made.json()['id']}\"\n            kind = client.post(\n                url + \"/ticket-types\",\n                headers=organizer,\n                json={\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 5},\n            )\n            published = client.post(url + \"/publish\", headers=organizer)\n            if kind.status_code != 201 or published.status_code != 200:\n                raise RuntimeError(kind.text + published.text)\n            return made.json()[\"id\"], kind.json()[\"id\"]\n    \n        own_id, own_kind = event(new_user())\n        other_organizer, buyer = new_user(), new_user()\n        other_id, _ = event(other_organizer)\n        order = client.post(\n            \"/api/orders\",\n            headers=buyer,\n            json={\"event_id\": own_id, \"items\": [{\"ticket_type_id\": own_kind, \"quantity\": 1}]},\n        )\n        if order.status_code != 201:\n            raise RuntimeError(order.text)\n        code = client.get(\"/api/tickets\", headers=buyer).json()[0][\"code\"]\n    \n        scanned = client.post(\n            f\"/api/events/{other_id}/check-in\", headers=other_organizer, json={\"code\": code}\n        )\n    \n>       assert 400 <= scanned.status_code < 500\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:49: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "The limit per person is checked for one order only, so it is passed by ordering again.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": " 0xffffa8b94d70>\nnew_user = <function new_user.<locals>.make at 0xffffa883af20>\n\n    def test_limit_counts_all_orders_of_a_person(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        start = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        made = client.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\"title\": \"Jazz\", \"venue\": \"Hall\", \"starts_at\": start},\n        )\n        if made.status_code != 201:\n            raise RuntimeError(made.text)\n        url = f\"/api/events/{made.json()['id']}\"\n        kind = client.post(\n            url + \"/ticket-types\",\n            headers=organizer,\n            json={\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10, \"max_per_person\": 2},\n        )\n        published = client.post(url + \"/publish\", headers=organizer)\n        if kind.status_code != 201 or published.status_code != 200:\n            raise RuntimeError(kind.text + published.text)\n        body = {\"event_id\": made.json()[\"id\"], \"items\": [{\"ticket_type_id\": kind.json()[\"id\"], \"quantity\": 2}]}\n        first = client.post(\"/api/orders\", headers=buyer, json=body)\n        if first.status_code != 201:\n            raise RuntimeError(first.text)\n    \n        second = client.post(\"/api/orders\", headers=buyer, json=body)\n    \n>       assert 400 <= second.status_code < 500\nE       assert 400 <= 201\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:37: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "The organizer's income uses today's price instead of the price that was paid.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "yer = new_user(), new_user()\n        start = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        made = client.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\"title\": \"Jazz\", \"venue\": \"Hall\", \"starts_at\": start},\n        )\n        if made.status_code != 201:\n            raise RuntimeError(made.text)\n        url = f\"/api/events/{made.json()['id']}\"\n        kind = client.post(\n            url + \"/ticket-types\",\n            headers=organizer,\n            json={\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 5},\n        )\n        published = client.post(url + \"/publish\", headers=organizer)\n        if kind.status_code != 201 or published.status_code != 200:\n            raise RuntimeError(kind.text + published.text)\n        order = client.post(\n            \"/api/orders\",\n            headers=buyer,\n            json={\"event_id\": made.json()[\"id\"], \"items\": [{\"ticket_type_id\": kind.json()[\"id\"], \"quantity\": 1}]},\n        )\n        changed = client.patch(\n            f\"/api/ticket-types/{kind.json()['id']}\", headers=organizer, json={\"price_cents\": 5000}\n        )\n        if order.status_code != 201 or changed.status_code != 200:\n            raise RuntimeError(order.text + changed.text)\n    \n        sales = client.get(url + \"/sales\", headers=organizer)\n    \n        assert sales.status_code == 200\n>       assert sales.json()[\"income_cents\"] == 2000\nE       assert 5000 == 2000\n\ntests/test_file.py:43: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    }
+  ],
+  "reported": 5,
+  "scored": true
+}

@@ -1,0 +1,128 @@
+{
+  "app": "food",
+  "repeat": 1,
+  "slot": "general-cheap",
+  "agent": "general-hunter",
+  "model": "sonnet",
+  "status": "finished",
+  "summary": "I found five problems and wrote one test for each. I couldn't run the tests; I traced each one through the code, and all five should fail on the site as it is now.\n\n1. `new_tests/test_1.py`: the kitchen ticket doesn't escape the customer's note, so a customer can run a script in the owner's browser and could steal their login token (`app/kitchen.py`).\n2. `new_tests/test_2.py`: any restaurant account can change another restaurant's dishes, including prices and availability (`change_item` in `app/menus.py`).\n3. `new_tests/test_3.py`: any courier can mark another courier's order as delivered (`delivered` in `app/deliveries.py`).\n4. `new_tests/test_4.py`: changing an order keeps the old discount amount and skips the coupon's minimum, so the discount can be too big or too small (`change_order` in `app/orders.py`).\n5. `new_tests/test_5.py`: restaurants with hours past midnight, such as 18:00 to 02:00, always show as closed and take no orders (`is_open` in `app/hours.py`).",
+  "models": [
+    "claude-sonnet-5-6"
+  ],
+  "output_tokens": 9484,
+  "usage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 9484,
+      "cacheReadInputTokens": 55909,
+      "cacheCreationInputTokens": 43546,
+      "webSearchRequests": 0,
+      "costUSD": 0.2746309,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 3015,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 43546,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.2746309,
+  "seconds": 59,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "The printed kitchen ticket puts the customer's note into the HTML without escaping it.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "(\n            \"/api/restaurants\", headers=owner,\n            json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n        )\n        if place.status_code != 201:\n            raise RuntimeError(\"no restaurant\")\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\", headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(\"no dish\")\n        script = \"<script>alert(1)</script>\"\n        order = client.post(\n            \"/api/orders\", headers=customer,\n            json={\n                \"restaurant_id\": place_id,\n                \"address\": \"5 Oak Road\",\n                \"note\": script,\n                \"items\": [{\"item_id\": dish.json()[\"id\"], \"quantity\": 1}],\n            },\n        )\n        if order.status_code in (400, 422):\n            return  # refusing such a note is safe too\n        if order.status_code != 201:\n            raise RuntimeError(\"no order\")\n        ticket = client.get(f\"/api/orders/{order.json()['id']}/ticket\", headers=owner)\n        if ticket.status_code != 200:\n            raise RuntimeError(\"no ticket\")\n>       assert script not in ticket.text\nE       AssertionError: assert '<script>alert(1)</script>' not in '<!doctype h...body></html>'\nE         \nE         '<script>alert(1)</script>' is contained here:\nE           e'>Note: <script>alert(1)</script></p></body></html>\n\ntests/test_file.py:45: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "Any restaurant account can change the dishes of another restaurant.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_only_the_owner_changes_a_dish\nclient = <starlette.testclient.TestClient object at 0xffff83571010>\nnew_user = <function new_user.<locals>.make at 0xffff8321b920>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_only_the_owner_changes_a_0/site.db')\n\n    def test_only_the_owner_changes_a_dish(client, new_user, db_path):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        set_role(db_path, \"owner@example.com\", \"restaurant\")\n        other = new_user(\"other@example.com\", \"password123\")\n        set_role(db_path, \"other@example.com\", \"restaurant\")\n        place = client.post(\n            \"/api/restaurants\", headers=owner,\n            json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n        )\n        if place.status_code != 201:\n            raise RuntimeError(\"no restaurant\")\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\", headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(\"no dish\")\n    \n        answer = client.patch(\n            f\"/api/menu/{dish.json()['id']}\", headers=other, json={\"price_cents\": 1}\n        )\n        menu = client.get(f\"/api/restaurants/{place_id}\").json()[\"menu\"]\n>       assert answer.status_code in (403, 404)\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:34: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "Any courier can mark another courier's order as delivered.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "\": \"00:00\", \"closes\": \"00:00\"},\n        )\n        if place.status_code != 201:\n            raise RuntimeError(\"no restaurant\")\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\", headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(\"no dish\")\n        order = client.post(\n            \"/api/orders\", headers=customer,\n            json={\n                \"restaurant_id\": place_id,\n                \"address\": \"5 Oak Road\",\n                \"items\": [{\"item_id\": dish.json()[\"id\"], \"quantity\": 1}],\n            },\n        )\n        if order.status_code != 201:\n            raise RuntimeError(\"no order\")\n        order_id = order.json()[\"id\"]\n        for url, headers in (\n            (f\"/api/orders/{order_id}/accept\", owner),\n            (f\"/api/orders/{order_id}/ready\", owner),\n            (f\"/api/deliveries/{order_id}/pick-up\", carrier),\n        ):\n            if client.post(url, headers=headers).status_code != 200:\n                raise RuntimeError(f\"step failed: {url}\")\n    \n        answer = client.post(f\"/api/deliveries/{order_id}/delivered\", headers=other)\n        status = client.get(f\"/api/orders/{order_id}\", headers=customer).json()[\"status\"]\n>       assert answer.status_code in (403, 404, 409)\nE       assert 200 in (403, 404, 409)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:56: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "Changing an order keeps the old discount amount instead of applying the coupon again.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "    json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n        )\n        if place.status_code != 201:\n            raise RuntimeError(\"no restaurant\")\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\", headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(\"no dish\")\n        dish_id = dish.json()[\"id\"]\n        coupon = client.post(\n            f\"/api/restaurants/{place_id}/coupons\", headers=owner,\n            json={\"code\": \"TEN\", \"kind\": \"percent\", \"value\": 10},\n        )\n        if coupon.status_code != 201:\n            raise RuntimeError(\"no coupon\")\n        order = client.post(\n            \"/api/orders\", headers=customer,\n            json={\n                \"restaurant_id\": place_id,\n                \"address\": \"5 Oak Road\",\n                \"coupon\": \"TEN\",\n                \"items\": [{\"item_id\": dish_id, \"quantity\": 4}],\n            },\n        )\n        if order.status_code != 201:\n            raise RuntimeError(\"no order\")\n    \n        changed = client.put(\n            f\"/api/orders/{order.json()['id']}/items\", headers=customer,\n            json={\"items\": [{\"item_id\": dish_id, \"quantity\": 1}]},\n        )\n        if changed.status_code != 200:\n            raise RuntimeError(\"the change failed\")\n>       assert changed.json()[\"discount_cents\"] == 120\nE       assert 480 == 120\n\ntests/test_file.py:54: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "A restaurant whose opening hours go past midnight is always closed.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_open_past_midnight\nclient = <starlette.testclient.TestClient object at 0xffff9f08cec0>\nnew_user = <function new_user.<locals>.make at 0xffff9ed0b560>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_open_past_midnight0/site.db')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffff9f049220>\n\n    def test_open_past_midnight(client, new_user, db_path, monkeypatch):\n        late = int(datetime(2030, 1, 1, 23, 0, tzinfo=timezone.utc).timestamp())\n        monkeypatch.setattr(\"app.clock.now\", lambda: late)\n        owner = new_user(\"owner@example.com\", \"password123\")\n        set_role(db_path, \"owner@example.com\", \"restaurant\")\n        place = client.post(\n            \"/api/restaurants\", headers=owner,\n            json={\"name\": \"Luigi\", \"opens\": \"18:00\", \"closes\": \"02:00\"},\n        )\n        if place.status_code != 201:\n            raise RuntimeError(\"no restaurant\")\n    \n        shown = client.get(f\"/api/restaurants/{place.json()['id']}\")\n        if shown.status_code != 200:\n            raise RuntimeError(\"restaurant not shown\")\n>       assert shown.json()[\"open_now\"] is True\nE       assert False is True\n\ntests/test_file.py:28: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    }
+  ],
+  "reported": 5,
+  "scored": true
+}

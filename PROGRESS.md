@@ -17,4 +17,10 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - Estimate for the other 99 runs: about 150% of one 5-hour limit (so at least two windows), roughly 13% to 15% of the weekly limit, about 1 hour of running time.
 - Every setup found all 5 bugs, with 0 false alarms. If the other apps give the same result, the benchmark is too easy to show a difference.
 
-**STOPPED here, as the plan says. Next step, only after the user says "continue":** `.venv/bin/python benchmark.py --repeats 1` (27 missing runs), look at whether the bugs separate the setups at all, then `.venv/bin/python benchmark.py` for the rest.
+## Two setups on the other three apps, 2026-12-24
+
+- The user asked for "One agent" and "One cheap agent" on food, tickets and tasks, repeat 1: 6 runs, 0 failures (`evidence/v2/two_setups_repeat_1.txt`). They count towards the full benchmark: 15 of 108 runs are done.
+- Both found 15 of 15 bugs, with 0 false alarms and nothing for review. No bug was missed. With the gym app, both have 20 of 20 in repeat 1.
+- So these bugs cannot show that a team is better: one run of one agent already reaches the maximum.
+
+**STOPPED. Nothing else runs, and the hidden bugs stay as they are, until the user decides.**
