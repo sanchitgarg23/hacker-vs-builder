@@ -1,0 +1,32 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 16 items
+
+tests/test_a_referee.py::test_demo_features_pass PASSED                  [  6%]
+tests/test_a_referee.py::test_answer_test_fails_on_demo PASSED           [ 12%]
+tests/test_a_referee.py::test_fixed_copy_passes_everything PASSED        [ 18%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[crash] PASSED     [ 25%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[import] PASSED    [ 31%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[syntax] PASSED    [ 37%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[no-test] PASSED   [ 43%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[skip] PASSED      [ 50%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[xfail] PASSED     [ 56%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[exit] PASSED      [ 62%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[fixture] PASSED   [ 68%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[mixed] PASSED     [ 75%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[] PASSED [ 81%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)] PASSED [ 87%]
+tests/test_a_referee.py::test_no_internet PASSED                         [ 93%]
+tests/test_a_referee.py::test_agent_conftest_is_ignored PASSED           [100%]
+
+============================= slowest 5 durations ==============================
+7.41s call     tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)]
+5.35s call     tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[]
+4.80s call     tests/test_a_referee.py::test_demo_features_pass
+2.68s call     tests/test_a_referee.py::test_fixed_copy_passes_everything
+1.86s call     tests/test_a_referee.py::test_no_internet
+============================= 16 passed in 30.68s ==============================
