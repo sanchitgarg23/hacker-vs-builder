@@ -1,0 +1,180 @@
+"""Test B: does the loop work? Real referee, stand-in agents, no Claude usage."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+DEMO_MAIN = (ROOT / "demo_store/app/main.py").read_text()
+DEMO_PAGE = (ROOT / "demo_store/app/static/index.html").read_text()
+FIXED_MAIN = (ROOT / "answer_key/fixed_store/app/main.py").read_text()
+REAL_BUG = (ROOT / "answer_key/test_answer.py").read_text()
+CRASH = '"""This test crashes."""\ndef test_x(client):\n    raise ValueError("boom")\n'
+PICKY = '"""The store sells no umbrellas."""\ndef test_x(client):\n    assert "umbrella" in client.get("/api/products").text\n'
+CORRECT = '"""Orders do not need login."""\ndef test_x(client):\n    assert client.get("/api/orders").status_code == 401\n'
+BREAKS_LOGIN = FIXED_MAIN.replace('raise HTTPException(401, "Wrong email or password")', "pass").replace(
+    'if user is None or not hmac.compare_digest(given, user["password_hash"]):', "if True: raise HTTPException(401)\n        if False:"
+)
+assert BREAKS_LOGIN != FIXED_MAIN
+FIRST = "r1_access_hacker_1"
+
+
+def verdict(finding, choice, **more):
+    return {"id": finding, "verdict": choice, "reason": "because", **more}
+
+
+@pytest.fixture
+def loop(tmp_path):
+    fake, sites = tmp_path / "fake", tmp_path / "sites"
+    fake.mkdir()
+
+    class Loop:
+        folder = fake
+        environment = {}
+
+        def prepare(self, agent, files, call="any"):
+            for name, content in files.items():
+                target = fake / agent / str(call) / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content if isinstance(content, str) else json.dumps(content))
+
+        def error(self, agent, text):
+            (fake / agent).mkdir(exist_ok=True)
+            (fake / agent / "error.txt").write_text(text)
+
+        def run(self, *arguments, code=0):
+            env = {**os.environ, "CLAUDE_BIN": str(ROOT / "tests/fake_claude.py"), "FAKE_DIR": str(fake),
+                   "HVB_SITES": str(sites), **self.environment}  # fmt: skip
+            done = subprocess.run(
+                [sys.executable, ROOT / "run.py", *arguments], env=env, capture_output=True, text=True, timeout=170
+            )
+            self.output = done.stdout + done.stderr
+            assert done.returncode == code, self.output
+            found = list(sites.glob("*")) if sites.exists() else []
+            self.site = found[0] if found else None
+            self.state = json.loads((self.site / "results.json").read_text()) if found else None
+            return self.state
+
+        def status(self):
+            return {f["id"]: f["status"] for f in self.state["findings"]}
+
+        def main(self):
+            return (self.site / "app/main.py").read_text()
+
+    return Loop()
+
+
+def test_real_bug_is_accepted_and_fixed(loop):
+    loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG})
+    loop.prepare("judge", {"verdicts.json": [verdict(FIRST, "real")]})
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
+    loop.run("--demo", "--rounds", "1")
+    assert loop.status() == {FIRST: "fixed"}
+    assert loop.state["status"] == "finished"
+    assert loop.main() == FIXED_MAIN
+    report = (loop.site / "report.html").read_text()
+    assert "<dt>Bugs fixed</dt><dd>1</dd>" in report and "http-equiv='refresh'" not in report
+
+
+def test_unproven_and_rejected_findings_are_false_alarms(loop):
+    loop.prepare("bug-finder", {"new_tests/test_1.py": CRASH, "new_tests/test_2.py": PICKY, "new_tests/test_3.py": CORRECT})
+    loop.prepare("judge", {"verdicts.json": [verdict("r1_bug_finder_2", "not_real")]})
+    loop.run("--demo", "--rounds", "1")
+    assert set(loop.status().values()) == {"false_alarm"}
+    assert [f["referee"] for f in loop.state["findings"]] == ["invalid", "fail", "pass"]
+    # Only the proven one reached the judge, and nothing reached the fixer.
+    assert "r1_bug_finder_1" not in (loop.folder / "judge/prompt_1.txt").read_text()
+    assert not (loop.folder / "fixer").exists()
+
+
+def test_repair_that_breaks_login_is_thrown_away(loop):
+    loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG})
+    loop.prepare("judge", {"verdicts.json": [verdict(FIRST, "real")]})
+    # The fixer also tries to weaken the tests. That must not help.
+    cheat = "def test_x(): pass"
+    loop.prepare("fixer", {"app/main.py": BREAKS_LOGIN, "tests/test_accounts.py": cheat, f"bugs/test_{FIRST}.py": cheat})
+    loop.run("--demo", "--rounds", "1")
+    assert loop.status() == {FIRST: "open"}
+    assert loop.main() == DEMO_MAIN
+    assert [r["kept"] for r in loop.state["repairs"]] == [False, False]
+    assert "test_accounts.py" in loop.state["repairs"][0]["reason"]
+    assert "This is what broke" in (loop.folder / "fixer/prompt_2.txt").read_text()
+    assert (loop.site / "tests/test_accounts.py").read_text() != cheat
+    assert set(loop.state["features"].values()) == {"pass"}
+
+
+def test_second_repair_can_succeed(loop):
+    loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG})
+    loop.prepare("judge", {"verdicts.json": [verdict(FIRST, "real")]})
+    loop.prepare("fixer", {"app/main.py": BREAKS_LOGIN}, call=1)
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN}, call=2)
+    loop.run("--demo", "--rounds", "1")
+    assert loop.status() == {FIRST: "fixed"}
+    assert [r["kept"] for r in loop.state["repairs"]] == [False, True]
+
+
+def test_hacker_cannot_change_the_site(loop):
+    sabotage = {"app/main.py": DEMO_MAIN.replace("Depends(current_user)", "1"), "new_tests/test_1.py": CORRECT}
+    loop.prepare("access-hacker", {**sabotage, "tests/test_store.py": "", "new_tests/conftest.py": "boom("})
+    loop.run("--demo", "--rounds", "1")
+    assert loop.main() == DEMO_MAIN
+    assert (loop.site / "tests/test_store.py").read_text() == (ROOT / "demo_store/tests/test_store.py").read_text()
+    # On the sabotaged copy this test would fail. On the real site it passes.
+    assert loop.status() == {FIRST: "false_alarm"}
+
+
+def test_docker_off_and_signed_out_messages_are_clear(loop):
+    loop.environment = {"DOCKER_HOST": "unix:///nothing/here.sock"}
+    loop.run("--demo", code=1)
+    assert loop.output.strip().startswith("Stopped: Docker is not running. Start Docker Desktop")
+    loop.environment = {}
+    (loop.folder / "signed_out").touch()
+    loop.run("--demo", code=1)
+    assert loop.output.strip().startswith("Stopped: Claude is signed out.")
+    assert loop.site is None
+
+
+def test_usage_limit_stops_cleanly_and_continue_goes_on(loop):
+    loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG}, call=1)
+    loop.error("judge", "You've hit your session limit · resets 8pm")
+    loop.run("--demo", "--rounds", "1", code=1)
+    assert loop.state["status"] == "stopped" and "usage limit" in loop.state["message"]
+    assert loop.status() == {FIRST: "proven"}
+    (loop.folder / "judge/error.txt").unlink()
+    loop.prepare("judge", {"verdicts.json": [verdict(FIRST, "real")]})
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
+    loop.run("--continue", str(loop.site), "--rounds", "1")
+    assert loop.status() == {FIRST: "fixed"}
+    assert loop.state["round"] == 2
+
+
+def test_builder_gets_a_second_try_and_limits_hold(loop):
+    tests = {f"tests/{p.name}": p.read_text() for p in (ROOT / "demo_store/tests").glob("test_*.py")}
+    loop.prepare("builder", {"app/main.py": BREAKS_LOGIN, "app/static/index.html": DEMO_PAGE, **tests}, call=1)
+    loop.prepare("builder", {"app/main.py": DEMO_MAIN}, call=2)
+    loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG})
+    loop.prepare("logic-hacker", {f"new_tests/test_{n}.py": CORRECT for n in range(1, 7)})
+    loop.prepare("input-hacker", {"new_tests/test_1.py": REAL_BUG})
+    loop.prepare("judge", {"verdicts.json": "not json"}, call=1)
+    both = [verdict(FIRST, "real"), verdict("r1_input_hacker_1", "duplicate", duplicate_of=FIRST)]
+    loop.prepare("judge", {"verdicts.json": both}, call=2)
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
+    loop.run("A store", "--rounds", "1")
+    assert "test_contract.py" in (loop.folder / "builder/prompt_2.txt").read_text()
+    status = loop.status()
+    assert sum(name.startswith("r1_logic") for name in status) == 4
+    assert status[FIRST] == "fixed" and status["r1_input_hacker_1"] == "duplicate"
+
+
+def test_agents_never_see_the_answer_key(loop):
+    loop.prepare("access-hacker", {"new_tests/test_1.py": CORRECT})
+    loop.run("--demo", "--rounds", "1")
+    files = (loop.folder / "access-hacker/files_1.txt").read_text().split("\n")
+    assert files == [
+        ".claude/agents/access-hacker.md", "CONTRACT.md", "app/main.py", "app/static/index.html",
+        "tests/test_accounts.py", "tests/test_store.py",
+    ]  # fmt: skip
+    assert "planted" not in (loop.folder / "access-hacker/prompt_1.txt").read_text().lower()

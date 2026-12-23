@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 9 items / 6 deselected / 3 selected
+
+tests/test_b_loop.py::test_real_bug_is_accepted_and_fixed PASSED         [ 33%]
+tests/test_b_loop.py::test_unproven_and_rejected_findings_are_false_alarms PASSED [ 66%]
+tests/test_b_loop.py::test_agents_never_see_the_answer_key PASSED        [100%]
+
+======================= 3 passed, 6 deselected in 40.32s =======================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 9 items / 6 deselected / 3 selected
+
+tests/test_b_loop.py::test_repair_that_breaks_login_is_thrown_away PASSED [ 33%]
+tests/test_b_loop.py::test_second_repair_can_succeed PASSED              [ 66%]
+tests/test_b_loop.py::test_hacker_cannot_change_the_site PASSED          [100%]
+
+======================= 3 passed, 6 deselected in 51.25s =======================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 9 items / 6 deselected / 3 selected
+
+tests/test_b_loop.py::test_docker_off_and_signed_out_messages_are_clear PASSED [ 33%]
+tests/test_b_loop.py::test_usage_limit_stops_cleanly_and_continue_goes_on PASSED [ 66%]
+tests/test_b_loop.py::test_builder_gets_a_second_try_and_limits_hold PASSED [100%]
+
+======================= 3 passed, 6 deselected in 49.00s =======================

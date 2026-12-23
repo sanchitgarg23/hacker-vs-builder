@@ -9,3 +9,10 @@
 - **Site crashes become status 500** in tests, so a crash can be proven with an assert.
 - **Docker trouble is an error, not `invalid`,** so it never counts as a false alarm.
 - **Contract test:** the referee has its own test of the contract and runs it with every site's feature tests.
+- **Rounds:** 2 by default. A run ends early when a round finds no real bug and nothing is open.
+- **What counts:** "bugs proven" means the referee's test failed and the judge agreed. A test that passes, crashes or is rejected by the judge is a false alarm. Duplicates are counted apart from both.
+- **Broken builder output:** the builder gets 3 tries, with the referee's output as feedback.
+- **Partly successful repairs are kept** if nothing that worked is broken. The second try then handles the rest.
+- **Saving state:** each finding has a status in `results.json`, so `--continue` picks up findings that were reported but not yet proven or judged.
+- **Scoring demo runs:** `check_answer.py` uses the answer key. `run.py` never does. A finding counts as the planted bug if its test fails on the original store and passes on the hand-fixed copy.
+- **Opening a site:** `open_site.py` runs it in Docker, because AI wrote the code.
