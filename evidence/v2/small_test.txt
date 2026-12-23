@@ -1,0 +1,31 @@
+Thu Dec 24 01:29:10 IST 2026
+0 of 9 runs are done, 9 to go
+gym 1 general-1                  finished, 5 findings, 5 hidden bugs, 70 s
+gym 1 general-3                  finished, 5 findings, 5 hidden bugs, 72 s
+gym 1 general-2                  finished, 5 findings, 5 hidden bugs, 77 s
+gym 1 access-hacker              finished, 2 findings, 2 hidden bugs, 38 s
+gym 1 input-hacker               finished, 2 findings, 2 hidden bugs, 41 s
+gym 1 general-4                  finished, 5 findings, 5 hidden bugs, 76 s
+gym 1 logic-hacker               finished, 3 findings, 3 hidden bugs, 53 s
+gym 1 bug-finder                 finished, 3 findings, 3 hidden bugs, 63 s
+gym 1 general-cheap              finished, 5 findings, 5 hidden bugs, 60 s
+
+Bugs found of 5. Averages over the complete repeats.
+
+Setup            Repeats  Found  Range   False alarms  For review  Seconds  Output tokens
+One agent        1        5.0    5 to 5  0.0           0.0         70       8381
+Same agent x4    1        5.0    5 to 5  0.0           0.0         295      35846
+Team             1        5.0    5 to 5  0.0           0.0         195      23736
+One cheap agent  1        5.0    5 to 5  0.0           0.0         60       9478
+
+Kind      Hidden  One agent  Same agent x4  Team  One cheap agent
+access    1       1.0        1.0            1.0   1.0
+business  2       2.0        2.0            2.0   2.0
+input     1       1.0        1.0            1.0   1.0
+ordinary  1       1.0        1.0            1.0   1.0
+easy      1       1.0        1.0            1.0   1.0
+medium    3       3.0        3.0            3.0   3.0
+hard      1       1.0        1.0            1.0   1.0
+
+exit 0
+Thu Dec 24 01:34:17 IST 2026

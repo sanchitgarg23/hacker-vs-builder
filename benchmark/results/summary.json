@@ -1,0 +1,127 @@
+{
+  "apps": [
+    "gym"
+  ],
+  "bugs": {
+    "gym-1": {
+      "number": 1,
+      "title": "A trainer can read the roster, with phone numbers and health notes, of another trainer's class",
+      "type": "access",
+      "difficulty": "medium",
+      "cause": "roster() checks the role trainer or manager, not whether the trainer runs this class.",
+      "files": [
+        "classes.py",
+        "permissions.py"
+      ]
+    },
+    "gym-2": {
+      "number": 2,
+      "title": "Leaving the waiting list gives somebody a place although the class is full",
+      "type": "business",
+      "difficulty": "hard",
+      "cause": "cancel() calls promote_next() for every cancelled booking, also for one that held no place.",
+      "files": [
+        "bookings.py",
+        "waitlist.py"
+      ]
+    },
+    "gym-3": {
+      "number": 3,
+      "title": "Places on waiting lists do not count for the limit of upcoming classes",
+      "type": "business",
+      "difficulty": "medium",
+      "cause": "upcoming_places() counts only bookings with the status booked.",
+      "files": [
+        "memberships.py",
+        "bookings.py"
+      ]
+    },
+    "gym-4": {
+      "number": 4,
+      "title": "The public timetable shows the trainer's phone number and health notes",
+      "type": "input",
+      "difficulty": "medium",
+      "cause": "class_json() uses contact_card(), which is meant for the roster, instead of public_card().",
+      "files": [
+        "classes.py",
+        "profiles.py"
+      ]
+    },
+    "gym-5": {
+      "number": 5,
+      "title": "Cancelled bookings still take a place in the number of free places",
+      "type": "ordinary",
+      "difficulty": "easy",
+      "cause": "class_json() counts every booking that is not waiting, also cancelled ones.",
+      "files": [
+        "classes.py"
+      ]
+    }
+  },
+  "setups": {
+    "One agent": {
+      "1": {
+        "found": [
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5"
+        ],
+        "false_alarms": 0,
+        "review": 0,
+        "seconds": 70,
+        "output_tokens": 8381,
+        "cost_usd": 0.5176
+      }
+    },
+    "Same agent x4": {
+      "1": {
+        "found": [
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5"
+        ],
+        "false_alarms": 0,
+        "review": 0,
+        "seconds": 295,
+        "output_tokens": 35846,
+        "cost_usd": 2.1198
+      }
+    },
+    "Team": {
+      "1": {
+        "found": [
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5"
+        ],
+        "false_alarms": 0,
+        "review": 0,
+        "seconds": 195,
+        "output_tokens": 23736,
+        "cost_usd": 1.739
+      }
+    },
+    "One cheap agent": {
+      "1": {
+        "found": [
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5"
+        ],
+        "false_alarms": 0,
+        "review": 0,
+        "seconds": 60,
+        "output_tokens": 9478,
+        "cost_usd": 0.2592
+      }
+    }
+  }
+}
