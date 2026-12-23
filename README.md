@@ -50,6 +50,8 @@ Open a finished site at http://localhost:8000 (Ctrl-C stops it):
 .venv/bin/python open_site.py sites/SITE_FOLDER
 ```
 
+Some sites have an owner's login that is set from outside; the top of `app/main.py` says so. Put the settings in `sites/SITE_FOLDER/site.env`, for example `SHOP_OWNER_EMAIL=me@example.com` on one line and `SHOP_OWNER_PASSWORD=...` on the next, before you open the site for the first time.
+
 `--rounds` sets the number of rounds. The default is 2.
 
 Each run has its own folder in `sites/`:

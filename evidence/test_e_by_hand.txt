@@ -1,0 +1,24 @@
+Used by hand in a browser on 2026-12-23, on a copy of the final Test E site opened with open_site.py.
+Messages are what the page showed.
+
+Customer
+  sign up                          Welcome! Your account is ready.
+  log out                          You are logged out.
+  log in, wrong password           Wrong email or password.
+  log in                           You are logged in.
+  cart: 2 Cedar & Smoke, 1 Citrus  Subtotal $59.00, Total $59.00
+  coupon NOPE99                    That coupon code is not valid.
+  coupon WELCOME10                 WELCOME10 -$5.90, Total $53.10
+  place order                      Order #1 placed. Total $53.10. Thank you!   (stock went from 15 to 13)
+  WELCOME10 again                  You have already used that coupon.
+  COZY5 at $16.50                  That coupon needs a subtotal of $30.00.
+  COZY5 at $33.00                  COZY5 -$5.00, Total $28.00
+  review with HTML in it           Thank you for your review!   (shown as plain text, no script ran)
+  second review, same candle       replaces the first one
+
+Owner (login set in site.env)
+  add candle, change price, stock  Candle added. / Candle updated.
+  new coupon                       Coupon created.
+  150% coupon                      A percent coupon cannot be more than 100.
+  turn a coupon off                shown as (off)
+  customer on owner endpoints      403, 403

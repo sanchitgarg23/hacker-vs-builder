@@ -1,0 +1,183 @@
+{
+  "idea": "A small online store with signup, login, logout, products and orders.",
+  "demo": true,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-23T23:30:42",
+  "built": true,
+  "round": 2,
+  "features": {
+    "test_contract.py": "pass",
+    "test_accounts.py": "pass",
+    "test_store.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_access_hacker_1",
+      "file": "test_r1_access_hacker_1.py",
+      "agent": "access-hacker",
+      "round": 1,
+      "title": "Any logged-in user can read another customer's order, including the address.",
+      "status": "duplicate",
+      "reason": "Same cause as r1_input_hacker_1: one_order() never compares the order's user_id with the logged-in user, so one ownership check fixes both. The other test is slightly clearer because it also confirms that the owner's own view contains the address.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_other_users_order_is_not_readable\nclient = <starlette.testclient.TestClient object at 0xffffb80b42f0>\nnew_user = <function new_user.<locals>.make at 0xffffb7d09bc0>\n\n    def test_other_users_order_is_not_readable(client, new_user):\n        owner = new_user(\"owner@example.com\", \"owner password\")\n        other = new_user(\"other@example.com\", \"other password\")\n        address = \"42 Private Lane\"\n    \n        placed = client.post(\n            \"/api/orders\",\n            headers=owner,\n            json={\"address\": address, \"items\": [{\"product_id\": 1, \"quantity\": 1}]},\n        )\n        if placed.status_code != 201:\n            raise RuntimeError(f\"Could not place the order: {placed.status_code}\")\n        url = f\"/api/orders/{placed.json()['id']}\"\n        if client.get(url, headers=owner).status_code != 200:\n            raise RuntimeError(\"The owner could not read the order\")\n    \n        response = client.get(url, headers=other)\n>       assert response.status_code in (403, 404), (\n            f\"Another user got status {response.status_code} for someone else's order\"\n        )\nE       AssertionError: Another user got status 200 for someone else's order\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:27: AssertionError",
+      "duplicate_of": "r1_input_hacker_1"
+    },
+    {
+      "id": "r1_input_hacker_1",
+      "file": "test_r1_input_hacker_1.py",
+      "agent": "input-hacker",
+      "round": 1,
+      "title": "Any logged-in user can read another customer's order, including the delivery address.",
+      "status": "fixed",
+      "reason": "GET /api/orders/{order_id} selects by id only, so any account can walk the sequential ids and read other customers' addresses and purchases. The test accepts either 403 or 404, so a correctly repaired site would pass.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_other_customers_order_is_not_leaked\nclient = <starlette.testclient.TestClient object at 0xffffbb2f42f0>\nnew_user = <function new_user.<locals>.make at 0xffffbaf4da80>\n\n    def test_other_customers_order_is_not_leaked(client, new_user):\n        address = \"77 Private Lane\"\n        owner = new_user(\"owner@example.com\", \"owner password\")\n        stranger = new_user(\"stranger@example.com\", \"stranger password\")\n    \n        placed = client.post(\n            \"/api/orders\",\n            headers=owner,\n            json={\"address\": address, \"items\": [{\"product_id\": 1, \"quantity\": 1}]},\n        )\n        if placed.status_code != 201:\n            raise RuntimeError(f\"could not place the order: {placed.status_code}\")\n        url = f\"/api/orders/{placed.json()['id']}\"\n    \n        own_view = client.get(url, headers=owner)\n        if own_view.status_code != 200 or address not in own_view.text:\n            raise RuntimeError(\"the owner cannot read their own order\")\n    \n        response = client.get(url, headers=stranger)\n>       assert response.status_code in (403, 404), (\n            f\"a stranger asked for someone else's order and got {response.status_code}\"\n        )\nE       AssertionError: a stranger asked for someone else's order and got 200\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:30: AssertionError",
+      "fixed_in_round": 1
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_input_hacker_1"
+      ],
+      "reason": "1 of 1 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced the test through the code but haven't run it.\n\n1. `new_tests/test_1.py`: any logged-in user can read another customer's order, including the address, through `GET /api/orders/{order_id}`, because `one_order()` never checks who owns the order.\n\nI found nothing to report in signup, login, sessions, logout or the other endpoints.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1378,
+      "seconds": 15,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced its test through the code by hand but could not run it.\n\n- `new_tests/test_1.py`: `GET /api/orders/{order_id}` never checks who owns the order. Any logged-in user can read another customer's delivery address and purchases by counting through order ids.\n\nI found nothing to report for SQL injection, scripts in text or secrets in the code.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1606,
+      "seconds": 18,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. This comes from reading the code only, since I can't run tests here.\n\n- **Prices and totals:** the server takes every price from the database and ignores any price the buyer sends. A total can't be zero or negative with the current products.\n- **Quantities:** each line must be a whole number from 1 to 100. Zero, negative, fractional and huge values are refused, and repeated lines for one product are added together before the stock check.\n- **Stock:** the check, the order and the stock update happen in one locked transaction. Stock can't go below zero or be sold twice, and a refused order changes nothing.\n- **Coupons, limits and steps:** there are no coupons, cancellations, refunds or multi-step checkouts to abuse. Two lines for one product could add up to more than 100, but no product has more than 100 in stock. The contract also sets no limit per order.\n\n**One serious bug outside my area:** `one_order` (`GET /api/orders/{order_id}`, `app/main.py` lines 235\u2013243) never checks that the order belongs to the logged-in user. Any customer can read other customers' addresses and purchases by trying order numbers. I didn't write a test for it because it is an access-control bug, not rule cheating, but it should be fixed. Adding `AND user_id = ?` to the query would do it.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1503,
+      "seconds": 16,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I didn't write any files in `new_tests/`. I checked each endpoint and the page's calls by reading the code; I couldn't run anything.\n\nOne thing for the security checker, outside my area: `GET /api/orders/{order_id}` (`app/main.py`, lines 235\u2013243) never checks `user_id` against the order's owner. Any logged-in user can read another customer's order, including the address.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 2177,
+      "seconds": 19,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged both findings and wrote `verdicts.json`. They describe one real bug, reported twice.\n\n- **`r1_input_hacker_1`: real.** `GET /api/orders/{order_id}` looks up the order by id only and never checks who owns it. Order ids are sequential, so anyone with an account can step through them and read other customers' addresses and purchases. The test accepts either 403 or 404, so a correctly repaired site would pass.\n- **`r1_access_hacker_1`: duplicate of `r1_input_hacker_1`.** It has the same cause in `one_order()` in `app/main.py`, and one ownership check there fixes both. I kept the other test because it also confirms that the owner's own view contains the address, which makes it slightly clearer.\n\nI read the code and tests but did not run them; the failures are the ones in the output you supplied.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1260,
+      "seconds": 13,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I fixed the order leak: a logged-in user can now read only their own orders. I couldn't run any tests here, so I checked the fix by tracing the code.\n\n**Cause:** `one_order` in `app/main.py` (`GET /api/orders/{order_id}`) looked orders up by id alone and never checked who had placed them.\n\n**Fix:** the lookup now also requires the order to belong to the logged-in user. Someone else's order returns the same 404 \"Order not found\" as one that doesn't exist, so the response doesn't reveal which ids are real.\n\n**Traced results:**\n- **`bugs/test_r1_input_hacker_1.py`:** the owner still gets 200 with the address, and the stranger gets 404, which the test accepts.\n- **`test_customer_sees_their_orders`:** the owner's order detail is unchanged.\n- **`test_missing_order_is_404`:** still 404.\n- **`test_orders_need_login`:** still 401, because the login check runs before the lookup.\n\nNo other endpoint has the same mistake: the order list already filters by user, and placing an order only returns the one just created. The page only uses the order list, so it didn't need a change.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 993,
+      "seconds": 12,
+      "round": 1
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I traced every endpoint line by line but could not run anything.\n\n- **`POST /api/signup`**: An email that is already registered gets 409 and no session, even with different capitals. Passwords are stored as salted scrypt hashes.\n- **`POST /api/login`**: The password check is correct. Unknown emails and wrong passwords give the same 401 and do the same hashing work.\n- **Sessions**: Tokens are random 256-bit values, and only their hashes are stored. Every request that needs login looks the token up in the database.\n- **`POST /api/logout`**: It needs a valid token and deletes that session, so the old token then gets 401.\n- **`GET /` and `GET /api/products`**: These are public by design and show no private data.\n- **`POST /api/orders`**: It needs login. The buyer comes from the session and the price from the database, so a customer cannot fake either.\n- **`GET /api/orders`**: It returns only the logged-in user's orders.\n- **`GET /api/orders/{order_id}`**: It now checks the owner as well as the order id, so the earlier order leak is fixed. Someone else's order gives the same 404 as a missing one.\n\nThere are no session expiry or login attempt limits, but the contract does not ask for them, so I did not count them as bugs.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1597,
+      "seconds": 17,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I couldn't run anything here, so this comes from tracing every endpoint in `app/main.py` and the page source line by line.\n\n- **SQL injection:** every query that uses user input passes it through `?` placeholders. No user text is built into an SQL command.\n- **Scripts in text:** the page inserts product names, addresses and messages only with `textContent`, `append` on strings, or `setAttribute(\"aria-label\", \u2026)`. It never uses `innerHTML` or anything similar, and the API returns this data as JSON.\n- **Data leaks:**\n  - Both order-reading endpoints filter by the logged-in user, so the order leak you listed is fixed in this code.\n  - Validation errors return only the field and message, not the submitted value.\n  - A failed login gives the same answer for an unknown email and a wrong password, and does the password hashing work in both cases.\n  - No response includes password hashes, salts or stored token hashes.\n- **Secrets in code:** there are no passwords or keys in the source or page. Session tokens and salts come from Python's `secrets` module, and only hashes of the tokens are stored.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1626,
+      "seconds": 18,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems to report in my area, so I wrote no test files. I couldn't run anything here; this comes from tracing the code in `app/main.py` line by line.\n\n- **Prices and totals:** `POST /api/orders` reads each price from the `products` table and ignores any price the buyer sends. The total is calculated in whole cents. No product is free and quantities are at least 1, so the total can't be zero or negative.\n- **Quantities:** Zero, negative, fractional, text and over-100 quantities are all refused with 422. Repeated lines for the same product are added together before the stock check, so splitting an order doesn't get past it.\n- **The 100-per-line limit:** Repeated lines could in theory add up to more than 100 of one product. No product has more than 100 in stock and nothing adds stock, so this can't happen on the site.\n- **Stock:** The stock check, the order and the stock update happen in one locked transaction (`BEGIN IMMEDIATE`), so two simultaneous orders can't oversell. A refused order is fully undone, and the database itself also blocks negative stock.\n- **Coupons and discounts:** The site has none.\n- **Accounts and sessions:** A second signup with the same email gets 409, including with different capital letters. A logged-out token gets 401.\n- **Reading orders:** Both order views only return the logged-in user's own orders, and an order keeps the price paid at the time.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1409,
+      "seconds": 15,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems to report in my area, so I didn't write any test files.\n\nI traced every endpoint and the page's calls to the server through the code, but I couldn't run anything. The order-reading leak already on your list is fixed in the current code: `one_order` now filters by `user_id`.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 2539,
+      "seconds": 22,
+      "round": 2,
+      "reported": 0
+    }
+  ],
+  "updated": "2026-12-23T23:32:01"
+}

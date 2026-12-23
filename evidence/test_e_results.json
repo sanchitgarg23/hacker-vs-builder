@@ -1,0 +1,132 @@
+{
+  "idea": "An online store for handmade candles with coupons and reviews",
+  "demo": false,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-23T23:29:18",
+  "built": true,
+  "round": 1,
+  "features": {
+    "test_contract.py": "pass",
+    "test_accounts_and_owner.py": "pass",
+    "test_orders_and_coupons.py": "pass",
+    "test_reviews.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_bug_finder_1",
+      "file": "test_r1_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "A customer with an internationalised email domain can sign up but cannot log in again with the same details.",
+      "status": "fixed",
+      "reason": "Signup stores the EmailStr-normalised address (xn-- domain decoded to Unicode) while login looks up the merely lower-cased input, so a valid customer whose signup returned 201 gets 401 with identical details and is locked out of their account and orders. Browsers can submit the punycode form from an email input, so it is reachable, and the test fairly accepts either a working login or an upfront refusal.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_login_works_with_the_same_email_used_to_sign_up\nclient = <starlette.testclient.TestClient object at 0xffffa4f20590>\n\n    def test_login_works_with_the_same_email_used_to_sign_up(client):\n        details = {\"email\": \"ana@xn--bcher-kva.com\", \"password\": \"candle-lover-1\"}\n        signup = client.post(\"/api/signup\", json=details)\n        if signup.status_code in (400, 422):\n            return  # refusing the address up front would not lock anyone out\n        if signup.status_code != 201:\n            raise RuntimeError(f\"signup gave {signup.status_code}\")\n    \n        login = client.post(\"/api/login\", json=details)\n>       assert login.status_code == 200\nE       assert 401 == 200\nE        +  where 401 = <Response [401 Unauthorized]>.status_code\n\ntests/test_file.py:19: AssertionError",
+      "fixed_in_round": 1
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_bug_finder_1"
+      ],
+      "reason": "1 of 1 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "builder",
+      "ok": true,
+      "stop": null,
+      "summary": "I built the candle store, but I couldn't run anything here, so neither the site nor the tests have been run. I only checked the code by reading it.\n\n**Files**\n- `app/main.py`: the FastAPI app with SQLite.\n- `app/static/index.html`: the single store page.\n- `tests/`: three feature test files covering accounts and owner access, orders and coupons, and reviews.\n\n**What customers can do**\n- Browse six starter candles, fill a cart, and place a pay-on-delivery order.\n- Use the two starter coupons: `WELCOME10` (10% off) and `COZY5` ($5 off orders of $30 or more).\n- See their past orders.\n- Read reviews without an account.\n\n**What the owner can do**\n- Add candles and change their price or stock.\n- Create coupons and turn them on or off.\n- See all orders and delete reviews.\n\n**Rules I chose, so change any you don't want**\n- Customers can review a candle only after ordering it. Posting again replaces their earlier review.\n- Each customer can use each coupon once. Someone with several accounts could get around this.\n- An order is limited to 20 of any one candle, and never more than what's in stock.\n- There are no shipping charges, taxes or online payments.\n\n**To get an owner account**, set `SHOP_OWNER_EMAIL` and `SHOP_OWNER_PASSWORD` (at least 8 characters) before starting the app. No default owner password is built in. If that email already has an account, it becomes the owner account and takes the new password.\n\nTo start the site you need a server such as `uvicorn`, which isn't on the contract's list of installed packages. With it installed, run:\n\n```\nuvicorn --factory --app-dir . \"app.main:run\"\n```\n\nThat command needs a small `run()` function that calls `create_app(\"shop.db\")`, which I haven't added. You can also call `create_app` from your own launcher.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 23216,
+      "seconds": 127,
+      "round": 0
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no files in `new_tests/`. This comes from reading the code only, as I couldn't run any tests.\n\nI read all of `app/` and checked each endpoint against `CONTRACT.md`:\n\n- **Login and signup:** Passwords are salted and hashed with scrypt, and compared safely. Signing up again with the same email in different capitals gets 409. If someone registers the owner's email first, startup resets that account's password and ends its sessions.\n- **Sessions:** Tokens are random (32 bytes) and stored only as hashes. They are looked up in the database on every request, and logout deletes them.\n- **Permissions:** Every `/api/owner/*` endpoint requires the owner, giving 401 to visitors and 403 to normal users. Signup ignores any attempt to set `is_owner`.\n- **Orders:** The order list is filtered by the logged-in user, and only the owner can see everyone's orders.\n- **Reviews:** Only a customer who ordered a candle can review it. Only the author or the owner can delete a review, and authors' email addresses are masked.\n- **Quotes:** `/api/quote` is open to visitors, but it only prices a cart and reveals nothing about other customers.\n\nResult: 0 problems reported.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1896,
+      "seconds": 19,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I traced every endpoint in `app/main.py` and all of the page's script by reading the code; I did not run anything.\n\n- **SQL injection:** every user value is passed as a `?` parameter. The only SQL built with an f-string, in `list_orders`, takes fixed text from the code.\n- **Scripts in text:** the page shows user text only through `textContent` or `append` with strings, so it never becomes HTML. The API sends that text as JSON.\n- **Data leaks:**\n  - Validation errors return only the field name and message, not the submitted value.\n  - Reviews show at most the first two characters of the author's email name.\n  - Customers' order lists are limited to their own orders, and the owner endpoints check for the owner.\n  - No response includes password hashes, salts or stored token hashes.\n- **Secrets in code:** there are none. The owner login comes from environment variables, tokens are random and stored only as hashes, and passwords use salted scrypt. The two coupon codes in the source are advertised on the page on purpose.\n\n**Result: 0 problems reported.**",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2083,
+      "seconds": 22,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I traced every endpoint in `app/main.py` by reading the code, but I couldn't run anything.\n\n- **Prices and totals:** Prices always come from the database. `expected_total_cents` can only cause a refusal, never set the price. Discounts are capped at the subtotal, so a total can't go negative.\n- **Quantities:** Only whole numbers from 1 to 20 are accepted. Repeated lines for the same candle are added together before the limit and stock checks.\n- **Coupons:**\n  - Each order takes one coupon.\n  - The on/off switch, expiry date, minimum subtotal, total uses and once-per-customer rule are all checked again when the order is placed.\n  - Changing upper or lower case doesn't get around the once-per-customer rule.\n- **Stock and limits:** The checks and the updates happen inside one write-locked transaction, so simultaneous orders can't oversell or overuse a coupon. A refused order changes nothing.\n- **Reviews:** Only customers who ordered a candle can review it. A second review replaces the first, and ratings must be whole numbers from 1 to 5.\n- **Owner actions:** Every endpoint that changes prices, stock or coupons requires the owner account, and percent coupons can't go above 100.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1639,
+      "seconds": 17,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced it through the code but couldn't run the test.\n\n1. `new_tests/test_1.py`: a customer who signs up with an `xn--` (punycode) email domain gets 401 when logging in with the same details, because signup stores the converted Unicode form and login only lower-cases what was typed. It's a niche case, and the trace relies on `EmailStr` converting the domain that way.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 4814,
+      "seconds": 39,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged the one finding, `r1_bug_finder_1`, as **real** and wrote that to `verdicts.json`. I read the code and the test but did not run anything myself.\n\n- **Cause:** signup checks the email with `EmailStr`, which turns an `xn--` domain into its Unicode form before it is stored. Login only trims and lower-cases what was typed, so the two never match.\n- **Harm:** the customer gets a 201 at signup. After logging out, the same details give \"Wrong email or password\", and they lose access to their account and orders. The site has no password reset to get them back in.\n- **Can it happen?** Yes. As far as I know, some browsers send the `xn--` form when a customer types an international domain into an email field, and the site's page uses such a field.\n- **Is the test fair?** Yes. It passes if login works or if signup refuses the address up front, so a correctly repaired site would pass.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1300,
+      "seconds": 13,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I've fixed the login bug in `app/main.py`. A customer who signs up with an internationalised email domain should now be able to log in again with the same details. I couldn't run anything here, so I only traced the tests through the code by hand.\n\n**Cause:** signup converted the domain `xn--bcher-kva.com` to `b\u00fccher.com` before storing it, but login only lower-cased what was typed. The lookup never matched, so login returned 401.\n\n**Repair:** a new helper, `account_email()`, puts an address into the same form signup stores. It is used in three places:\n- **Signup:** stored addresses should come out the same as before, so existing customer accounts still match.\n- **Login:** the typed address is converted the same way before the lookup, so either form of the domain works.\n- **Owner account:** `SHOP_OWNER_EMAIL` had the same mismatch, so it is converted too. Addresses that fail email validation, such as `admin@localhost`, are still trimmed and lower-cased as before.\n\n**Traced tests:**\n- **Bug test:** signup and login both arrive at `ana@b\u00fccher.com`, so login returns 200.\n- **Account and owner tests:** ordinary addresses like `a@example.com` and `owner@example.com` don't change. The duplicate signup (409), wrong password (401) and owner login results stay the same.\n\n**Existing owner accounts:** if a live shop already has an owner stored under an `xn--` address, the next start creates a new owner account under the converted address. The old one stays in the database but can't be logged into, and any session already open on it stays valid.\n\nThe page in `app/static/` didn't need any changes.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2975,
+      "seconds": 25,
+      "round": 1
+    }
+  ],
+  "updated": "2026-12-23T23:33:02"
+}

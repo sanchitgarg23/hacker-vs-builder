@@ -2,6 +2,8 @@
 
 The site was written by AI, so it runs in Docker and can only touch its own data folder.
 Stop it with Ctrl-C.
+
+If the site needs settings, such as an owner's login, put them in SITE_FOLDER/site.env, one NAME=value per line.
 """
 import os
 import subprocess
@@ -20,6 +22,7 @@ try:
     image = referee.prepare()
 except referee.DockerProblem as problem:
     sys.exit(str(problem))
+settings = ["--env-file", str(site / "site.env")] if (site / "site.env").is_file() else []
 data = site / "data"
 data.mkdir(exist_ok=True)
 print(f"Open http://localhost:{port} (Ctrl-C stops it)", flush=True)
@@ -29,7 +32,7 @@ try:
         ["docker", "run", "--rm", "--init", "--publish", f"127.0.0.1:{port}:8000", "--memory", "512m", "--cpus", "1",
          "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
          "--user", f"{os.getuid()}:{os.getgid()}", "--volume", f"{site / 'app'}:/work/app:ro",
-         "--volume", f"{data}:/data", image, "python", "-c", start]
+         "--volume", f"{data}:/data", *settings, image, "python", "-c", start]
     )  # fmt: skip
 except KeyboardInterrupt:
     code = 0
