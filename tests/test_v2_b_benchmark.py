@@ -147,6 +147,17 @@ def test_same_prompt_for_all_and_the_right_models():
     assert len(agent.models) == 8 and set(agent.models.values()) == {"model: opus"}
 
 
+def test_chosen_setups_run_only_their_slots_and_count_later():
+    agent = StandIn({"general-1": [known(1)]})
+    chosen = ["One agent", "One cheap agent"]
+    assert benchmark.run_missing(agent, ["gym"], [1], setups=chosen) == 0
+    assert dict(agent.calls) == {("gym", "general-1"): 1, ("gym", "general-cheap"): 1}
+    assert set(benchmark.summarize(["gym"], [1], chosen)["setups"]) == set(chosen)
+    rest = StandIn()
+    assert play(rest)["Same agent x4"]["found"] == ["gym-1"]
+    assert sum(rest.calls.values()) == 7 and not set(rest.calls) & set(agent.calls)
+
+
 def test_changed_instructions_are_refused(monkeypatch):
     benchmark.check_frozen()
     benchmark.check_frozen()

@@ -4,7 +4,7 @@
     python benchmark.py               run what is missing
     python benchmark.py --report      show the results so far
 
---apps gym,food and --repeats 1 run a part of it.
+--apps gym,food and --repeats 1 run a part of it, and so does --setups "One agent,Team".
 """
 import argparse
 import hashlib
@@ -174,9 +174,14 @@ def play(ask, app, repeat, slot, stopped=()):
     return entry
 
 
-def run_missing(ask, apps, repeats, workers=WORKERS):
+def slots_of(setups):
+    """The slots these setups need, each one once."""
+    return [slot for slot in SLOTS if any(slot in SETUPS[name] for name in setups)]
+
+
+def run_missing(ask, apps, repeats, workers=WORKERS, setups=tuple(SETUPS)):
     """Run everything that has no result yet. Returns how many runs are left."""
-    jobs = [(app, repeat, slot) for repeat in repeats for app in apps for slot in SLOTS]
+    jobs = [(app, repeat, slot) for repeat in repeats for app in apps for slot in slots_of(setups)]
     missing = [job for job in jobs if not is_done(load(*job))]
     print(f"{len(jobs) - len(missing)} of {len(jobs)} runs are done, {len(missing)} to go", flush=True)
     stopped = []
@@ -249,15 +254,15 @@ def setup_result(slots, apps, repeat):
     }
 
 
-def summarize(apps, repeats):
+def summarize(apps, repeats, names=tuple(SETUPS)):
     bugs = {}
     for app in apps:
         for bug in json.loads((ANSWERS / app / "bugs.json").read_text()):
             bugs[f"{app}-{bug['number']}"] = bug
     setups = {
-        name: {r: result for r in repeats if (result := setup_result(slots, apps, r))} for name, slots in SETUPS.items()
+        name: {r: result for r in repeats if (result := setup_result(SETUPS[name], apps, r))} for name in names
     }
-    runs = [e for app in apps for r in repeats for slot in SLOTS if (e := load(app, r, slot))]
+    runs = [e for app in apps for r in repeats for slot in slots_of(names) if (e := load(app, r, slot))]
     return {"apps": apps, "bugs": bugs, "setups": setups, "runs": runs}
 
 
@@ -273,8 +278,8 @@ def print_table(heads, rows):
     print()
 
 
-def report(apps, repeats):
-    data = summarize(apps, repeats)
+def report(apps, repeats, names=tuple(SETUPS)):
+    data = summarize(apps, repeats, names)
     bugs, setups = data["bugs"], data["setups"]
     print(f"\nBugs found of {len(bugs)}. Averages over the complete repeats.\n")
     rows = []
@@ -300,7 +305,7 @@ def report(apps, repeats):
     seen = {i for results in setups.values() for r in results.values() for i in r["found"]}
     if any(setups.values()):
         for i in sorted(set(bugs) - seen):
-            print(f"Not found by any setup: {i} {bugs[i]['title']}")
+            print(f"Not found by any setup shown: {i} {bugs[i]['title']}")
     for entry in data["runs"]:
         where = f"{entry['app']} repeat {entry['repeat']} {entry['slot']}"
         for finding in entry["findings"]:
@@ -321,12 +326,18 @@ def main():
     what.add_argument("--report", action="store_true", help="only show the results so far")
     parser.add_argument("--apps", default=",".join(APP_NAMES), help="a part of the apps, like gym,food")
     parser.add_argument("--repeats", type=int, default=REPEATS, help="how many repeats, counted from the first")
+    parser.add_argument("--setups", default=",".join(SETUPS), help=f"a part of the setups: {', '.join(SETUPS)}")
     options = parser.parse_args()
     apps, repeats = options.apps.split(","), range(1, options.repeats + 1)
     if not set(apps) <= set(APP_NAMES) or options.repeats < 1:
         parser.error(f"choose apps from {', '.join(APP_NAMES)} and at least 1 repeat")
+    known = {name.lower(): name for name in SETUPS}
+    wanted = {name.strip().lower() for name in options.setups.split(",")}
+    if not wanted <= set(known):
+        parser.error(f"choose setups from {', '.join(SETUPS)}")
+    setups = [name for name in SETUPS if name.lower() in wanted]
     if options.report:
-        report(apps, repeats)
+        report(apps, repeats, setups)
         return 0
     try:
         referee.prepare()
@@ -334,20 +345,21 @@ def main():
             print("DRY RUN: stand-in agents. These numbers say nothing about real agents.")
             with tempfile.TemporaryDirectory(prefix="hvb-dry-") as folder:
                 RESULTS = Path(folder)
-                run_missing(stand_in, apps, repeats)
-                report(apps, repeats)
+                run_missing(stand_in, apps, repeats, setups=setups)
+                report(apps, repeats, setups)
             return 0
         claude = find_claude()
         check_claude(claude)
         check_frozen()
-        left = run_missing(lambda agent, prompt, folder, app, slot: call_agent(claude, agent, prompt, folder), apps, repeats)
+        ask = lambda agent, prompt, folder, app, slot: call_agent(claude, agent, prompt, folder)
+        left = run_missing(ask, apps, repeats, setups=setups)
     except (Stop, referee.DockerProblem) as problem:
         print(f"Stopped: {problem}")
         return 1
     except KeyboardInterrupt:
         print("Stopped by you. The same command continues with the missing runs.")
         return 1
-    report(apps, repeats)
+    report(apps, repeats, setups)
     if left:
         print(f"{left} runs failed for technical reasons. The same command tries them again.")
     return 1 if left else 0
