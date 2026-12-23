@@ -1,0 +1,56 @@
+[
+  {
+    "number": 1,
+    "title": "A trainer can read the roster, with phone numbers and health notes, of another trainer's class",
+    "type": "access",
+    "difficulty": "medium",
+    "cause": "roster() checks the role trainer or manager, not whether the trainer runs this class.",
+    "files": [
+      "classes.py",
+      "permissions.py"
+    ]
+  },
+  {
+    "number": 2,
+    "title": "Leaving the waiting list gives somebody a place although the class is full",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "cancel() calls promote_next() for every cancelled booking, also for one that held no place.",
+    "files": [
+      "bookings.py",
+      "waitlist.py"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "Places on waiting lists do not count for the limit of upcoming classes",
+    "type": "business",
+    "difficulty": "medium",
+    "cause": "upcoming_places() counts only bookings with the status booked.",
+    "files": [
+      "memberships.py",
+      "bookings.py"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "The public timetable shows the trainer's phone number and health notes",
+    "type": "input",
+    "difficulty": "medium",
+    "cause": "class_json() uses contact_card(), which is meant for the roster, instead of public_card().",
+    "files": [
+      "classes.py",
+      "profiles.py"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "Cancelled bookings still take a place in the number of free places",
+    "type": "ordinary",
+    "difficulty": "easy",
+    "cause": "class_json() counts every booking that is not waiting, also cancelled ones.",
+    "files": [
+      "classes.py"
+    ]
+  }
+]

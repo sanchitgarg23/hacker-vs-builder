@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 11 items
+
+tests/test_v2_b_benchmark.py::test_three_known_bugs_score_three PASSED   [  9%]
+tests/test_v2_b_benchmark.py::test_duplicates_count_once PASSED          [ 18%]
+tests/test_v2_b_benchmark.py::test_false_alarms_and_review PASSED        [ 27%]
+tests/test_v2_b_benchmark.py::test_only_ten_findings_count PASSED        [ 36%]
+tests/test_v2_b_benchmark.py::test_stopping_and_starting_again_repeats_nothing PASSED [ 45%]
+tests/test_v2_b_benchmark.py::test_ctrl_c_is_not_a_technical_failure PASSED [ 54%]
+tests/test_v2_b_benchmark.py::test_technical_failure_is_noted_and_repeated_but_a_timeout_counts PASSED [ 63%]
+tests/test_v2_b_benchmark.py::test_same_prompt_for_all_and_the_right_models PASSED [ 72%]
+tests/test_v2_b_benchmark.py::test_changed_instructions_are_refused PASSED [ 81%]
+tests/test_v2_b_benchmark.py::test_usage_limit_stops_the_command_cleanly PASSED [ 90%]
+tests/test_v2_b_benchmark.py::test_dry_run_uses_no_claude_and_saves_nothing PASSED [100%]
+
+============================= 11 passed in 48.13s ==============================

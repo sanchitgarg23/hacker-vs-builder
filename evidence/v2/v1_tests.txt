@@ -1,0 +1,45 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 16 items
+
+tests/test_a_referee.py::test_demo_features_pass PASSED                  [  6%]
+tests/test_a_referee.py::test_answer_test_fails_on_demo PASSED           [ 12%]
+tests/test_a_referee.py::test_fixed_copy_passes_everything PASSED        [ 18%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[crash] PASSED     [ 25%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[import] PASSED    [ 31%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[syntax] PASSED    [ 37%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[no-test] PASSED   [ 43%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[skip] PASSED      [ 50%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[xfail] PASSED     [ 56%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[exit] PASSED      [ 62%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[fixture] PASSED   [ 68%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[mixed] PASSED     [ 75%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[] PASSED [ 81%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)] PASSED [ 87%]
+tests/test_a_referee.py::test_no_internet PASSED                         [ 93%]
+tests/test_a_referee.py::test_agent_conftest_is_ignored PASSED           [100%]
+
+============================= 16 passed in 43.34s ==============================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 9 items
+
+tests/test_b_loop.py::test_real_bug_is_accepted_and_fixed PASSED         [ 11%]
+tests/test_b_loop.py::test_unproven_and_rejected_findings_are_false_alarms PASSED [ 22%]
+tests/test_b_loop.py::test_repair_that_breaks_login_is_thrown_away PASSED [ 33%]
+tests/test_b_loop.py::test_second_repair_can_succeed PASSED              [ 44%]
+tests/test_b_loop.py::test_hacker_cannot_change_the_site PASSED          [ 55%]
+tests/test_b_loop.py::test_docker_off_and_signed_out_messages_are_clear PASSED [ 66%]
+tests/test_b_loop.py::test_usage_limit_stops_cleanly_and_continue_goes_on PASSED [ 77%]
+tests/test_b_loop.py::test_builder_gets_a_second_try_and_limits_hold PASSED [ 88%]
+tests/test_b_loop.py::test_agents_never_see_the_answer_key PASSED        [100%]
+
+======================== 9 passed in 109.16s (0:01:49) =========================

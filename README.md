@@ -66,7 +66,7 @@ Each run has its own folder in `sites/`:
 
 ## Check the project itself
 
-Tests A and B need Docker but no Claude usage:
+These tests (v1's Tests A and B, v2's Checks A and B) need Docker but no Claude usage:
 
 ```bash
 .venv/bin/python -m pytest tests -v
@@ -77,6 +77,30 @@ Score a demo run with the answer key:
 ```bash
 .venv/bin/python check_answer.py sites/DEMO_FOLDER
 ```
+
+## Compare a team with one agent (v2)
+
+Four apps in `benchmark/apps/` hide 20 bugs. `benchmark.py` lets one general agent and the team of specialists look for them, and the referee counts.
+
+Try it without Claude usage:
+
+```bash
+.venv/bin/python benchmark.py --dry-run
+```
+
+Run what is missing. This uses a lot of your Claude plan; after a stop, the same command goes on:
+
+```bash
+.venv/bin/python benchmark.py
+```
+
+Show the results so far:
+
+```bash
+.venv/bin/python benchmark.py --report
+```
+
+Do not open `benchmark/answers/` if you want to look for the bugs yourself.
 
 ## Good to know
 

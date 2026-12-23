@@ -1,0 +1,304 @@
+{
+  "idea": "Front Row Tickets: a site for selling and buying event tickets, with ticket types, limits, transfers and refunds. No real payments: orders and refunds are only recorded.\n\nEvents\n- Everybody with an account can organize events. A draft is visible only to its organizer. Published events are public and can be searched by title and venue.\n- An event has one or more ticket types, each with a price, a number of tickets, a limit per person and an end of sales. The organizer can change the price later, for new orders only.\n- The organizer can cancel an event before it starts. Every ticket is then paid back in full to the person who bought it.\n\nBuying\n- One order can have several ticket types of one event. It is never possible to sell more tickets than there are.\n- The limit per person counts all orders of that person together. Refunded tickets do not count. Tickets received from somebody else do not count either.\n\nTickets\n- Every ticket has its own secret code. Only its holder can see it.\n- A holder can offer a ticket to another account until the event starts. The other person accepts or declines, and the sender can withdraw the offer. During this time the ticket cannot be used or returned. After accepting, the ticket belongs to the new holder with a new code, and the old code stops working.\n\nRefunds\n- The person who bought a ticket and still holds it can return it until 24 hours before the event, for the price they paid. The ticket goes back on sale.\n\nAt the door\n- The organizer can add door staff for an event. They and the organizer check in the tickets of that event, from 3 hours before the start. Each ticket works once, for its own event only.\n\nThe organizer sees how many tickets of each type were sold, returned and used, and the income: what was really paid for the tickets that were not returned.",
+  "demo": false,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-24T01:12:15",
+  "built": true,
+  "round": 2,
+  "features": {
+    "test_contract.py": "pass",
+    "test_events.py": "pass",
+    "test_tickets.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_access_hacker_1",
+      "file": "test_r1_access_hacker_1.py",
+      "agent": "access-hacker",
+      "round": 1,
+      "title": "Cancelling a draft that was never published makes it readable by everybody.",
+      "status": "fixed",
+      "reason": "The idea says a draft is visible only to its organizer, but cancel() turns a draft into 'cancelled' and one_event() hides only status 'draft', so anybody can read the title, venue and description of a never published event. The page offers this button on drafts, and the test accepts any sound repair (refuse, delete or keep hidden).",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_cancelled_draft_stays_private\nclient = <starlette.testclient.TestClient object at 0xffffad464d70>\nnew_user = <function new_user.<locals>.make at 0xffffad1134c0>\n\n    def test_cancelled_draft_stays_private(client, new_user):\n        organizer, stranger = new_user(), new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 10 * 86400, timezone.utc).isoformat()\n        body = {\n            \"title\": \"Unannounced Reunion\",\n            \"description\": \"Confidential lineup\",\n            \"venue\": \"Hidden Hall\",\n            \"starts_at\": starts_at,\n        }\n        created = client.post(\"/api/events\", headers=organizer, json=body)\n        if created.status_code != 201:\n            raise RuntimeError(f\"could not add the event: {created.status_code}\")\n        url = f\"/api/events/{created.json()['id']}\"\n    \n        if \"Unannounced Reunion\" in client.get(url).text:\n            raise RuntimeError(\"the draft was already public before it was cancelled\")\n    \n        # A site may also refuse to cancel a draft, or delete it. It must stay private in every case.\n        cancelled = client.post(url + \"/cancel\", headers=organizer)\n        if cancelled.status_code >= 500 or cancelled.status_code == 401:\n            raise RuntimeError(f\"cancelling did not work: {cancelled.status_code}\")\n    \n        for who, headers in ((\"a visitor\", {}), (\"another user\", stranger)):\n            seen = client.get(url, headers=headers).text\n            for secret in (\"Unannounced Reunion\", \"Confidential lineup\", \"Hidden Hall\"):\n>               assert secret not in seen, f\"{who} can read a draft that was never published\"\nE               AssertionError: a visitor can read a draft that was never published\nE               assert 'Unannounced Reunion' not in '{\"id\":1,\"ti...t_types\":[]}'\nE                 \nE                 'Unannounced Reunion' is contained here:\nE                   {\"id\":1,\"title\":\"Unannounced Reunion\",\"description\":\"Confidential lineup\",\"venue\":\"Hidden Hall\",\"starts_at\":\"2027-01-02T19:46:25Z\",\"status\":\"cancelled\",\"organizer\":\"New user\",\"ticket_types\":[]}\nE                 ?                  +++++++++++++++++++\n\ntests/test_file.py:38: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_input_hacker_1",
+      "file": "test_r1_input_hacker_1.py",
+      "agent": "input-hacker",
+      "round": 1,
+      "title": "Cancelling a draft that was never published makes its private details public.",
+      "status": "duplicate",
+      "reason": "Same cause: cancel() on a draft makes one_event() show it to everybody. One repair fixes both.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_cancelled_draft_stays_private\nclient = <starlette.testclient.TestClient object at 0xffffa91b4d70>\nnew_user = <function new_user.<locals>.make at 0xffffa8e5b4c0>\n\n    def test_cancelled_draft_stays_private(client, new_user):\n        organizer = new_user()\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()\n        created = client.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\n                \"title\": \"Unannounced Reunion Show\",\n                \"venue\": \"Hidden Cellar\",\n                \"description\": \"Confidential lineup\",\n                \"starts_at\": starts_at,\n            },\n        )\n        if created.status_code != 201:\n            raise RuntimeError(f\"could not create the draft: {created.status_code}\")\n        url = f\"/api/events/{created.json()['id']}\"\n        if client.get(url).status_code not in (401, 403, 404):\n            raise RuntimeError(\"the draft was already public before it was cancelled\")\n    \n        # A site may refuse to cancel a draft or may cancel it: both are fine here.\n        cancelled = client.post(url + \"/cancel\", headers=organizer)\n        if cancelled.status_code >= 500:\n            raise RuntimeError(\"cancelling crashed\")\n    \n        seen = client.get(url).text\n        for private in (\"Unannounced Reunion Show\", \"Hidden Cellar\", \"Confidential lineup\"):\n>           assert private not in seen, f\"a visitor can read {private!r} from a never published draft\"\nE           AssertionError: a visitor can read 'Unannounced Reunion Show' from a never published draft\nE           assert 'Unannounced Reunion Show' not in '{\"id\":1,\"ti...t_types\":[]}'\nE             \nE             'Unannounced Reunion Show' is contained here:\nE               {\"id\":1,\"title\":\"Unannounced Reunion Show\",\"description\":\"Confidential lineup\",\"venue\":\"Hidden Cellar\",\"starts_at\":\"2027-01-02T19:46:25Z\",\"status\":\"cancelled\",\"organizer\":\"New user\",\"ticket_types\":[]}\nE             ?                  ++++++++++++++++++++++++\n\ntests/test_file.py:38: AssertionError",
+      "duplicate_of": "r1_access_hacker_1"
+    },
+    {
+      "id": "r1_logic_hacker_1",
+      "file": "test_r1_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "Cancelling a draft makes the never-published event public.",
+      "status": "duplicate",
+      "reason": "Same cause: a draft moves straight to 'cancelled', which one_event() treats as public. One repair fixes both.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_cancelling_a_draft_does_not_make_it_public\nclient = <starlette.testclient.TestClient object at 0xffffa8884d70>\nnew_user = <function new_user.<locals>.make at 0xffffa852b4c0>\n\n    def test_cancelling_a_draft_does_not_make_it_public(client, new_user):\n        organizer, stranger = new_user(), new_user()\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()\n        added = client.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\"title\": \"Secret Reunion\", \"venue\": \"Hidden Hall\", \"starts_at\": starts_at},\n        )\n        if added.status_code != 201:\n            raise RuntimeError(f\"could not add the event: {added.status_code}\")\n        url = f\"/api/events/{added.json()['id']}\"\n    \n        before = client.get(url, headers=stranger)\n        if before.status_code not in (401, 403, 404):\n            raise RuntimeError(f\"the draft was already visible: {before.status_code}\")\n    \n        # A correct site may cancel the draft, delete it or refuse to cancel it.\n        cancelled = client.post(url + \"/cancel\", headers=organizer)\n        if cancelled.status_code >= 500:\n            raise RuntimeError(f\"cancelling crashed: {cancelled.status_code}\")\n    \n        after = client.get(url, headers=stranger)\n        if after.status_code >= 500:\n            raise RuntimeError(f\"reading the event crashed: {after.status_code}\")\n>       assert \"Secret Reunion\" not in after.text and \"Hidden Hall\" not in after.text, (\n            \"a stranger can read an event that was never published\"\n        )\nE       AssertionError: a stranger can read an event that was never published\nE       assert ('Secret Reunion' not in '{\"id\":1,\"ti...t_types\":[]}'\nE         \nE         'Secret Reunion' is contained here:\nE           {\"id\":1,\"title\":\"Secret Reunion\",\"description\":\"\",\"venue\":\"Hidden Hall\",\"starts_at\":\"2027-01-02T19:46:25Z\",\"status\":\"cancelled\",\"organizer\":\"New user\",\"ticket_types\":[]}\nE         ?                  ++++++++++++++)\n\ntests/test_file.py:38: AssertionError",
+      "duplicate_of": "r1_access_hacker_1"
+    },
+    {
+      "id": "r1_bug_finder_1",
+      "file": "test_r1_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "Cancelling a draft makes this never published event visible to everybody.",
+      "status": "duplicate",
+      "reason": "Same cause: a cancelled draft is no longer hidden by one_event(). The kept test checks the leaked details directly instead of a list of status codes.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_cancelled_draft_stays_private\nclient = <starlette.testclient.TestClient object at 0xffff95444d70>\nnew_user = <function new_user.<locals>.make at 0xffff950f3600>\n\n    def test_cancelled_draft_stays_private(client, new_user):\n        organizer = new_user()\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()\n        body = {\"title\": \"Secret plan\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        created = client.post(\"/api/events\", headers=organizer, json=body)\n        if created.status_code != 201:\n            raise RuntimeError(created.text)\n        url = f\"/api/events/{created.json()['id']}\"\n        if client.get(url).status_code not in (401, 403, 404):\n            raise RuntimeError(\"the draft is visible before anything happened\")\n    \n        cancelled = client.post(url + \"/cancel\", headers=organizer)\n        if cancelled.status_code >= 500:\n            raise RuntimeError(cancelled.text)\n    \n        seen = client.get(url)\n>       assert seen.status_code in (401, 403, 404, 410), seen.text\nE       AssertionError: {\"id\":1,\"title\":\"Secret plan\",\"description\":\"\",\"venue\":\"Blue Hall\",\"starts_at\":\"2026-12-26T19:46:27Z\",\"status\":\"cancelled\",\"organizer\":\"New user\",\"ticket_types\":[]}\nE       assert 200 in (401, 403, 404, 410)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:26: AssertionError",
+      "duplicate_of": "r1_access_hacker_1"
+    },
+    {
+      "id": "r1_bug_finder_2",
+      "file": "test_r1_bug_finder_2.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "Search misses events when an accented or non-English letter differs only in case.",
+      "status": "fixed",
+      "reason": "The idea promises search by title and venue, and the search ignores case, but SQLite LIKE does so only for ASCII letters. A buyer who types '\u00e9milie' is told there is no such event although '\u00c9milie Unplugged' is on sale; the test asks only for the same case handling that English letters already get.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_search_ignores_case_of_every_letter\nclient = <starlette.testclient.TestClient object at 0xffff9f8d0ec0>\nnew_user = <function new_user.<locals>.make at 0xffff9f56f4c0>\n\n    def test_search_ignores_case_of_every_letter(client, new_user):\n        organizer = new_user()\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()\n        body = {\"title\": \"\u00c9milie Unplugged\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        created = client.post(\"/api/events\", headers=organizer, json=body)\n        if created.status_code != 201:\n            raise RuntimeError(created.text)\n        event_id = created.json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 1000, \"quantity\": 5}\n        if client.post(url + \"/ticket-types\", headers=organizer, json=kind).status_code != 201:\n            raise RuntimeError(\"no ticket type\")\n        if client.post(url + \"/publish\", headers=organizer).status_code != 200:\n            raise RuntimeError(\"not published\")\n        plain = client.get(\"/api/events\", params={\"q\": \"unplugged\"})\n        if [e[\"id\"] for e in plain.json()] != [event_id]:\n            raise RuntimeError(plain.text)\n    \n        found = client.get(\"/api/events\", params={\"q\": \"\u00e9milie\"})\n    \n>       assert [e[\"id\"] for e in found.json()] == [event_id]\nE       assert [] == [1]\nE         \nE         Right contains one more item: 1\nE         Use -v to get more diff\n\ntests/test_file.py:30: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r2_access_hacker_1",
+      "file": "test_r2_access_hacker_1.py",
+      "agent": "access-hacker",
+      "round": 2,
+      "title": "The door page shows the title of an unpublished draft to somebody who is not its organizer.",
+      "status": "fixed",
+      "reason": "The idea says a draft is visible only to its organizer, but door_status() returns the draft's title to door staff without checking the event's status, so an unannounced event leaks to helpers. The test accepts a refusal, an answer without the title, or refusing staff on drafts.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_door_staff_cannot_read_the_title_of_a_draft\nclient = <starlette.testclient.TestClient object at 0xffff8f530ec0>\nnew_user = <function new_user.<locals>.make at 0xffff8f1cf6a0>\n\n    def test_door_staff_cannot_read_the_title_of_a_draft(client, new_user):\n        title = \"Unannounced Zephyr Reunion\"\n        organizer = new_user(\"organizer@example.com\", \"password-one\")\n        helper = new_user(\"helper@example.com\", \"password-two\")\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()\n    \n        created = client.post(\n            \"/api/events\",\n            headers=organizer,\n            json={\"title\": title, \"venue\": \"Blue Hall\", \"starts_at\": starts_at},\n        )\n        if created.status_code != 201 or created.json().get(\"status\") != \"draft\":\n            raise RuntimeError(f\"could not prepare a draft: {created.status_code} {created.text}\")\n        url = f\"/api/events/{created.json()['id']}\"\n    \n        # A site may also refuse to add staff to a draft; then nothing can leak below.\n        added = client.post(\n            url + \"/staff\", headers=organizer, json={\"email\": \"helper@example.com\"}\n        )\n        if added.status_code not in (200, 201, 204, 403, 404, 409, 422):\n            raise RuntimeError(f\"could not add door staff: {added.status_code} {added.text}\")\n    \n        door = client.get(url + \"/door\", headers=helper)\n        if door.status_code >= 500 or door.status_code == 401:\n            raise RuntimeError(f\"the door page did not work: {door.status_code} {door.text}\")\n    \n        # A refusal is fine, and so is an answer that does not show the draft.\n>       assert title not in door.text, \"a draft's title was shown to somebody who is not its organizer\"\nE       AssertionError: a draft's title was shown to somebody who is not its organizer\nE       assert 'Unannounced Zephyr Reunion' not in '{\"title\":\"U...expected\":0}'\nE         \nE         'Unannounced Zephyr Reunion' is contained here:\nE           {\"title\":\"Unannounced Zephyr Reunion\",\"inside\":0,\"expected\":0}\n\ntests/test_file.py:41: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_input_hacker_1",
+      "file": "test_r2_input_hacker_1.py",
+      "agent": "input-hacker",
+      "round": 2,
+      "title": "The public pages /docs and /redoc run scripts loaded from another website.",
+      "status": "fixed",
+      "reason": "CONTRACT.md forbids outside services and files from other websites, yet the default /docs and /redoc pages run CDN scripts on the site's own origin, where the login token is stored. The test passes if the pages are switched off or serve their scripts locally.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_no_page_runs_scripts_from_another_website\nclient = <starlette.testclient.TestClient object at 0xffff9cc44d70>\n\n    def test_no_page_runs_scripts_from_another_website(client):\n        if client.get(\"/\").status_code != 200:\n            raise RuntimeError(\"the site does not serve its own page\")\n    \n        # A site may switch these pages off or serve the scripts itself. Both are correct.\n        foreign = []\n        for path in (\"/\", \"/docs\", \"/redoc\"):\n            html = client.get(path).text\n            for source in re.findall(r\"<script\\b[^>]*?\\bsrc\\s*=\\s*[\\\"']?([^\\\"'\\s>]+)\", html, re.I):\n                if urlsplit(source).netloc not in (\"\", \"testserver\"):\n                    foreign.append((path, source))\n    \n>       assert foreign == [], f\"pages of this site run scripts from other websites: {foreign}\"\nE       AssertionError: pages of this site run scripts from other websites: [('/docs', 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js'), ('/redoc', 'https://cdn.jsdelivr.net/npm/redoc@2/bundles/redoc.standalone.js')]\nE       assert [('/docs', 'h...andalone.js')] == []\nE         \nE         Left contains 2 more items, first extra item: ('/docs', 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js')\nE         Use -v to get more diff\n\ntests/test_file.py:26: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_bug_finder_1",
+      "file": "test_r2_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 2,
+      "title": "A cancelled event still says that its tickets are on sale.",
+      "status": "fixed",
+      "reason": "The public event answer says on_sale is true for a cancelled event although every order is refused, because type_json() ignores the event's status. It is small, since the site's own page does not list cancelled events, but it gives API readers false information, and the test also accepts hiding the event.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_cancelled_event_has_nothing_on_sale\nclient = <starlette.testclient.TestClient object at 0xffffa8e64d70>\nnew_user = <function new_user.<locals>.make at 0xffffa8b0f560>\n\n    def test_cancelled_event_has_nothing_on_sale(client, new_user):\n        organizer = new_user()\n        starts_at = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat()\n        body = {\"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        created = client.post(\"/api/events\", headers=organizer, json=body)\n        if created.status_code != 201:\n            raise RuntimeError(created.text)\n        url = f\"/api/events/{created.json()['id']}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 1000, \"quantity\": 5}\n        if client.post(url + \"/ticket-types\", headers=organizer, json=kind).status_code != 201:\n            raise RuntimeError(\"no ticket type\")\n        if client.post(url + \"/publish\", headers=organizer).status_code != 200:\n            raise RuntimeError(\"not published\")\n        if client.post(url + \"/cancel\", headers=organizer).status_code != 200:\n            raise RuntimeError(\"not cancelled\")\n    \n        shown = client.get(url)\n    \n        # Hiding a cancelled event is fine too; showing it as buyable is not.\n        types = shown.json()[\"ticket_types\"] if shown.status_code == 200 else []\n        assert shown.status_code in (200, 404, 410)\n>       assert not any(t.get(\"on_sale\") for t in types)\nE       assert not True\nE        +  where True = any(<generator object test_cancelled_event_has_nothing_on_sale.<locals>.<genexpr> at 0xffffa8b31970>)\n\ntests/test_file.py:32: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_bug_finder_2",
+      "file": "test_r2_bug_finder_2.py",
+      "agent": "bug-finder",
+      "round": 2,
+      "title": "Cancelling an event after the doors opened erases the count of used tickets.",
+      "status": "fixed",
+      "reason": "The idea promises the organizer the number of used tickets, and check-in opens 3 hours before the start while cancelling is still allowed, so this can happen. Cancelling overwrites the status 'used' with 'refunded' and the sales page then says nobody was checked in; the test accepts both keeping the count and refusing the cancellation.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_used_tickets_stay_counted_after_cancelling\nclient = <starlette.testclient.TestClient object at 0xffffa7804d70>\nnew_user = <function new_user.<locals>.make at 0xffffa74af7e0>\n\n    def test_used_tickets_stay_counted_after_cancelling(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        # Doors are open (3 hours before), and the event can still be cancelled.\n        starts_at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()\n        body = {\"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        created = client.post(\"/api/events\", headers=organizer, json=body)\n        if created.status_code != 201:\n            raise RuntimeError(created.text)\n        event_id = created.json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 1000, \"quantity\": 5}\n        added = client.post(url + \"/ticket-types\", headers=organizer, json=kind)\n        if added.status_code != 201:\n            raise RuntimeError(added.text)\n        if client.post(url + \"/publish\", headers=organizer).status_code != 200:\n            raise RuntimeError(\"not published\")\n        order = {\"event_id\": event_id, \"items\": [{\"ticket_type_id\": added.json()[\"id\"], \"quantity\": 1}]}\n        if client.post(\"/api/orders\", headers=buyer, json=order).status_code != 201:\n            raise RuntimeError(\"not bought\")\n        code = client.get(\"/api/tickets\", headers=buyer).json()[0][\"code\"]\n        checked = client.post(url + \"/check-in\", headers=organizer, json={\"code\": code})\n        if checked.status_code != 200:\n            raise RuntimeError(checked.text)\n    \n        # A site may also refuse to cancel now; the ticket was used either way.\n        cancelled = client.post(url + \"/cancel\", headers=organizer)\n        if cancelled.status_code not in (200, 403, 409):\n            raise RuntimeError(cancelled.text)\n        sales = client.get(url + \"/sales\", headers=organizer)\n        if sales.status_code != 200:\n            raise RuntimeError(sales.text)\n    \n>       assert sales.json()[\"ticket_types\"][0][\"used\"] == 1\nE       assert 0 == 1\n\ntests/test_file.py:42: AssertionError",
+      "fixed_in_round": 2
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_access_hacker_1",
+        "r1_bug_finder_2"
+      ],
+      "reason": "2 of 2 bugs fixed, nothing broken"
+    },
+    {
+      "round": 2,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r2_access_hacker_1",
+        "r2_input_hacker_1",
+        "r2_bug_finder_1",
+        "r2_bug_finder_2"
+      ],
+      "reason": "4 of 4 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced the test through the code by hand, because I can't run it here.\n\n1. `new_tests/test_1.py`: when an organizer cancels a draft that was never published, anyone can read its title, description, venue, date and prices at `/api/events/{id}`, without logging in. `cancel()` changes the draft's status to `cancelled`, and `one_event()` only hides events whose status is `draft`.\n\nI found no provable problems in the other endpoints: login, sessions, orders, tickets, transfers, refunds, door and sales.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4149,
+      "seconds": 36,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced its test through the code but couldn't run it here.\n\n1. `new_tests/test_1.py`: cancelling a draft that was never published makes it public. Anyone, even without an account, can then read its title, venue, description and ticket types at `GET /api/events/{id}`. The cause is that `one_event()` in `app/events.py` hides only events whose status is `draft`, and `cancel()` changes a draft to `cancelled`.\n\nI found no SQL injection, script injection or secrets in the code. SQL values are always passed as parameters, and the page inserts user text only as plain text.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4104,
+      "seconds": 38,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I couldn't run the test, only trace it through the code.\n\n1. `new_tests/test_1.py`: cancelling a draft makes it public. Anybody can then read the never-published event at `/api/events/{id}`, because `cancel()` moves a draft straight to `cancelled` and `one_event()` hides only drafts. This is a skipped publish step that leaks information. It doesn't affect money or stock.\n\nI found nothing to report in prices and totals, quantities, repeated order lines, stock, limits per person, refunds, transfers, check-in or the sales numbers. The site has no coupons.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4332,
+      "seconds": 39,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems. I traced both tests through the code by hand but couldn't run them.\n\n1. `new_tests/test_1.py`: cancelling a draft (`cancel` in `app/events.py`) makes the never-published event readable by anyone at `GET /api/events/{id}`, because only the status `draft` is hidden.\n2. `new_tests/test_2.py`: searching \"\u00e9milie\" doesn't find \"\u00c9milie Unplugged\", because SQLite `LIKE` in `list_events` ignores case only for plain A\u2013Z letters.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 7037,
+      "seconds": 48,
+      "round": 1,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged all five findings and wrote `verdicts.json`. Two are real and three are duplicates. I read the code and tests but did not run anything.\n\n| Finding | Verdict | Why |\n|---|---|---|\n| `r1_access_hacker_1` | real | Cancelling a draft changes its status to `cancelled`, but the event page hides only events with status `draft`. Anyone can then read the title, venue and description of an event that was never published. |\n| `r1_input_hacker_1` | duplicate of `r1_access_hacker_1` | Same cause, and one repair fixes both. |\n| `r1_logic_hacker_1` | duplicate of `r1_access_hacker_1` | Same cause, and one repair fixes both. |\n| `r1_bug_finder_1` | duplicate of `r1_access_hacker_1` | Same cause, but its test checks status codes rather than the leaked details. |\n| `r1_bug_finder_2` | real | Search ignores case only for plain English letters. A buyer typing \"\u00e9milie\" does not find \"\u00c9milie Unplugged\", even though it is on sale. |\n\nI kept `r1_access_hacker_1` because its test checks the leaked details directly, for both a visitor and another logged-in user. It also passes with any sound repair, whether the site refuses to cancel a draft, deletes it or keeps it hidden.\n\n`r1_bug_finder_2` was the closer call, because the idea never mentions upper and lower case. I accepted it because search already ignores case for English letters, so a buyer has no reason to expect accented ones to behave differently.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2408,
+      "seconds": 21,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I've repaired both bugs. I can't run anything here, so I only traced the two bug tests and the event tests through the new code; the suite still needs a real run.\n\n**Cancelled drafts becoming public** (`app/events.py`, `app/orders.py`)\n- **Cause:** cancelling changed the status from `draft` to `cancelled`, and nothing recorded that the event had never been published.\n- **Repair:** cancelling a draft now also records it in a small new table, `withdrawn_drafts`. The public event page returns 404 for those events, as it does for drafts.\n- **Same mistake elsewhere:** trying to buy tickets for a cancelled draft now also gives 404. Before, the 409 answer revealed that the event existed.\n- **Unchanged:** organizers can still cancel drafts and see them in their own list. Published events that are cancelled later stay readable.\n\n**Search and accented letters** (`app/db.py`, `app/events.py`)\n- **Cause:** SQLite's `LIKE` ignores case only for ASCII letters.\n- **Repair:** the search text, titles and venues are now all converted with Python's Unicode case folding before they are compared. \"\u00e9milie\" finds \"\u00c9milie Unplugged\", and `%` and `_` are still treated as ordinary characters.\n\nThe page in `app/static/` needed no change. The new table is created automatically in existing databases. Drafts cancelled before this repair can't be told apart from cancelled published events, so those stay readable.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 5055,
+      "seconds": 40,
+      "round": 1
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem and rate it low severity. I traced it through the code but have not run the test.\n\n1. `new_tests/test_1.py`: `GET /api/events/{id}/door` shows a draft's title to door staff before it is published, although a draft should be visible only to its organizer. `door_status()` in `app/door.py` never checks the event's status. Only people the organizer has added as door staff can see it, and of the event's details only the title leaks.\n\nI found nothing else to report in login, sessions, permissions or ownership on the other endpoints.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4880,
+      "seconds": 43,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced it through the code but couldn't run the test.\n\n1. `new_tests/test_1.py`: the public pages `/docs` and `/redoc` run scripts from an outside CDN on the site's own origin. Those scripts could read the login token in `localStorage`, and `CONTRACT.md` forbids files from other websites. The cause is that `create_app()` in `app/main.py` leaves FastAPI's default docs pages on.\n\nI found nothing else to report:\n- **SQL injection:** every query passes user text as a parameter.\n- **Scripts in text:** the page only inserts user text as plain text.\n- **Leaks and secrets:** no response gives away passwords, hashes or another person's ticket codes. There are no secrets in the source.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4885,
+      "seconds": 45,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I traced the code by reading only and ran nothing.\n\n- **Prices and totals:** The buyer never sends a price. The total comes from the stored prices, each ticket keeps the price that was paid, and refunds and income use that price. Price changes only affect new orders.\n- **Quantities:** Zero, negative, fractional and oversized quantities are refused. Repeated lines for one ticket type are added together before the stock and limit checks.\n- **Stock and limits:** The checks and the sale happen inside one write lock, so two buyers cannot oversell. The organizer cannot lower the number of tickets below what is sold. The limit follows the buyer across all orders, so giving tickets away does not reset it. Refunded and received tickets do not count.\n- **Sales end:** Orders are refused after the end of sales, after the event starts, for drafts or cancelled events, and for ticket types of another event.\n- **Refunds:** A ticket can be refunded only once, by the buyer who still holds it, and until 24 hours before the event. Used tickets and tickets on offer are refused. Cancelling pays each remaining ticket back once, to its buyer.\n- **Transfers:** A ticket can have only one open offer, and a closed offer cannot be used again. Accepting changes the code. Cancelling an event closes its open offers.\n- **Check-in:** Each ticket works once, for its own event only, and not before the 3-hour mark.\n- **Coupons:** The site has none.\n\nI left out one unclear case: an offer made before the event can still be accepted after it starts. The idea only limits when a ticket can be offered, and the late acceptance gives nobody an extra entry or refund.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3858,
+      "seconds": 35,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems, both minor. I couldn't run the tests here, so I checked them by tracing the code line by line.\n\n1. `new_tests/test_1.py`: a cancelled event still reports `on_sale: true` for its ticket types, although every order is refused with 409. The website's own page doesn't offer a Buy button for it, so this mainly affects API users.\n2. `new_tests/test_2.py`: if an organizer cancels after check-in has opened but before the start, the sales figures show 0 used tickets, even though people were checked in. This assumes a refunded ticket should still count as used, which the idea doesn't say outright.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 8306,
+      "seconds": 57,
+      "round": 2,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged all four findings `real` and wrote the verdicts to `verdicts.json`. I read the code and tests but did not run the tests. None is a duplicate: each has its own cause in the code. Each test would also pass on a correctly repaired site.\n\n- **`r2_access_hacker_1`**: The idea says a draft is visible only to its organizer. The door page returns the draft's title to door staff without checking whether the event is published.\n- **`r2_input_hacker_1`**: The contract forbids files from other websites. The default `/docs` and `/redoc` pages run scripts from a public CDN on the site's own origin, where the login token is stored.\n- **`r2_bug_finder_1`**: A cancelled event still reports `on_sale: true`, although every order is refused. This is the smallest of the four, because the site's own page does not list cancelled events, but anyone reading the API gets false information.\n- **`r2_bug_finder_2`**: Check-in opens 3 hours before the start, and cancelling is still allowed then. Cancelling changes used tickets to refunded, so the organizer's sales page says nobody was checked in.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2979,
+      "seconds": 25,
+      "round": 2
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired all four bugs in `app/`. I could not run anything here; I traced the four failing tests, the feature tests and the earlier bug tests through the new code, and all should pass.\n\n- **Draft title at the door:** Door staff now get access only once the event has been published. Before that, and for drafts that were cancelled without being published, they get a 403. The organizer can still add staff to a draft, and those staff get access when it is published. The change is in `works_at_door()` in `app/events.py`, so it covers check-in as well as the door page.\n- **Scripts from another website:** `/docs` and `/redoc` are switched off in `app/main.py`.\n- **Cancelled event on sale:** `on_sale` is now true only when the event is published (`app/ticket_types.py`). As a result, drafts also show `on_sale` as false, which matches the fact that orders for them are refused.\n- **Used tickets lost on cancelling:** The sales page now counts used tickets by their recorded check-in time, which a refund does not erase. Buyers are still paid back in full, so after a cancellation a ticket can count as both returned and used. The door page's \"inside\" number had the same mistake, so I fixed it in `app/door.py` too.\n\nThe page in `app/static/` needed no change: it only shows Buy buttons for published events, and the sales and door answers keep the same fields.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4342,
+      "seconds": 34,
+      "round": 2
+    }
+  ],
+  "updated": "2026-12-24T01:19:42"
+}

@@ -1,0 +1,268 @@
+{
+  "idea": "Northside Gym: a booking site for gym classes, with memberships, a waiting list and cancellations. No real payments: buying a membership only records it.\n\nPeople\n- Everybody who signs up is a member. The person who runs the server makes trainers and managers with `python -m app.staff`.\n- Members keep a profile with a name, phone number, bio and health notes. A trainer's name and bio are public. Phone numbers and health notes are private: besides the person themselves, only the trainer of a class they booked and the managers can see them.\n\nMemberships\n- \"basic\" costs $39 and allows 3 upcoming classes. \"plus\" costs $69 and allows 10. A place on a waiting list counts as an upcoming class.\n- A membership lasts 30 days. Renewing early adds 30 days after the current end, for at most 90 days ahead. Changing plans is possible when the membership has ended.\n\nClasses\n- Trainers add classes with a room, a start time, a length and a number of places. A room or a trainer cannot be busy twice at the same time.\n- Trainers run only their own classes: change them, cancel them, see the roster and record who came. Managers can do this for every class.\n- The timetable is public and shows the free places.\n\nBooking\n- Booking needs a membership that covers the class. Nobody can book two classes at the same time.\n- When a class is full, members join a waiting list. A place that becomes free goes to the person who has waited longest. A class never has more people than places.\n- Cancelling is free until 12 hours before the class. After that it costs $5, also for places that came from the waiting list. Leaving a waiting list is always free.\n- With $10 or more in unpaid fees, a member cannot book. Members pay at the front desk, and a manager records it.\n- When the gym cancels a class, nobody pays a fee.\n\nManagers see all members and a monthly report.",
+  "demo": false,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-24T01:12:15",
+  "built": true,
+  "round": 2,
+  "features": {
+    "test_contract.py": "pass",
+    "test_accounts.py": "pass",
+    "test_bookings.py": "pass",
+    "test_classes.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_logic_hacker_1",
+      "file": "test_r1_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "A member who is checked in to a running class can book another class at the same time.",
+      "status": "fixed",
+      "reason": "The idea says nobody can book two classes at the same time, but check_calendar ignores bookings marked 'attended', so checking a member in to a running class lifts the overlap check. The member then takes a place in a class they are already double-booked for, and the test would pass on any sensible repair.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_checked_in_member_cannot_book_an_overlapping_class\nclient = <starlette.testclient.TestClient object at 0xffffaf168ad0>\nnew_user = <function new_user.<locals>.make at 0xffffaede2840>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_checked_in_member_cannot_0/site.db')\n\n    def test_checked_in_member_cannot_book_an_overlapping_class(client, new_user, db_path):\n        now = int(time.time())\n    \n        def add_class(email, room, hours, minutes):\n            trainer = new_user(email, \"password-123\")\n            set_role(db_path, email, \"trainer\")\n            body = {\n                \"title\": \"Class\",\n                \"room\": room,\n                \"starts_at\": datetime.fromtimestamp(now + hours * HOUR, timezone.utc).isoformat(),\n                \"minutes\": minutes,\n                \"capacity\": 5,\n            }\n            added = need(client.post(\"/api/classes\", headers=trainer, json=body), 201)\n            return trainer, added.json()[\"id\"]\n    \n        trainer, running = add_class(\"first@example.com\", \"studio\", 24, 180)\n        _, overlapping = add_class(\"second@example.com\", \"pool\", 1, 60)\n    \n        member = new_user()\n        need(client.post(\"/api/memberships\", headers=member, json={\"plan\": \"plus\"}), 201)\n        booking = need(\n            client.post(\"/api/bookings\", headers=member, json={\"class_id\": running}), 201\n        ).json()\n    \n        # Time passes: the first class began an hour ago and runs for two more hours.\n        con = sqlite3.connect(str(db_path))\n        try:\n            con.execute(\n                \"UPDATE classes SET starts_at = ?, ends_at = ? WHERE id = ?\",\n                (now - HOUR, now + 2 * HOUR, running),\n            )\n            con.commit()\n        finally:\n            con.close()\n    \n        need(\n            client.post(\n                f\"/api/classes/{running}/attendance\",\n                headers=trainer,\n                json={\"booking_id\": booking[\"id\"], \"attended\": True},\n            ),\n            200,\n        )\n    \n        second = client.post(\"/api/bookings\", headers=member, json={\"class_id\": overlapping})\n>       assert second.status_code in (400, 403, 409, 422), (\n            \"The member is in a class that runs for two more hours, but could book one \"\n            f\"that starts in an hour: {second.status_code} {second.text}\"\n        )\nE       AssertionError: The member is in a class that runs for two more hours, but could book one that starts in an hour: 201 {\"id\":2,\"status\":\"booked\",\"waiting_position\":null,\"class\":{\"id\":2,\"title\":\"Class\",\"room\":\"pool\",\"starts_at\":\"2026-12-23T20:43:34Z\",\"ends_at\":\"2026-12-23T21:43:34Z\"}}\nE       assert 201 in (400, 403, 409, 422)\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:71: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_logic_hacker_2",
+      "file": "test_r1_logic_hacker_2.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "A late cancellation fee stays unpaid after the gym itself cancels that class.",
+      "status": "fixed",
+      "reason": "The idea says that when the gym cancels a class, nobody pays a fee, but cancel_class leaves unpaid late fees for that class in place. The member still owes $5 for a class that never took place, and it counts towards the $10 booking block.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_nobody_owes_a_fee_for_a_class_the_gym_cancelled\nclient = <starlette.testclient.TestClient object at 0xffffad618c20>\nnew_user = <function new_user.<locals>.make at 0xffffad29ea20>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_nobody_owes_a_fee_for_a_c0/site.db')\n\n    def test_nobody_owes_a_fee_for_a_class_the_gym_cancelled(client, new_user, db_path):\n        trainer = new_user(\"trainer@example.com\", \"password-123\")\n        set_role(db_path, \"trainer@example.com\", \"trainer\")\n        starts_at = datetime.fromtimestamp(int(time.time()) + 5 * 3600, timezone.utc)\n        body = {\n            \"title\": \"Yoga\",\n            \"room\": \"studio\",\n            \"starts_at\": starts_at.isoformat(),\n            \"minutes\": 60,\n            \"capacity\": 5,\n        }\n        class_id = need(client.post(\"/api/classes\", headers=trainer, json=body), 201).json()[\"id\"]\n    \n        member = new_user()\n        need(client.post(\"/api/memberships\", headers=member, json={\"plan\": \"basic\"}), 201)\n        booking = need(\n            client.post(\"/api/bookings\", headers=member, json={\"class_id\": class_id}), 201\n        ).json()\n        need(client.delete(f\"/api/bookings/{booking['id']}\", headers=member), 200)\n        before = need(client.get(\"/api/fees\", headers=member), 200).json()[\"unpaid_cents\"]\n        if before != 500:\n            raise RuntimeError(f\"Expected a late fee of 500 cents, got {before}\")\n    \n        need(client.delete(f\"/api/classes/{class_id}\", headers=trainer), 204)\n    \n        owed = need(client.get(\"/api/fees\", headers=member), 200).json()[\"unpaid_cents\"]\n>       assert owed == 0, f\"The gym cancelled the class, but the member still owes {owed} cents\"\nE       AssertionError: The gym cancelled the class, but the member still owes 500 cents\nE       assert 500 == 0\n\ntests/test_file.py:47: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_bug_finder_1",
+      "file": "test_r1_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "A trainer can book a class that runs while they are teaching their own class.",
+      "status": "fixed",
+      "reason": "The idea says a trainer cannot be busy twice at the same time, and the site enforces this only when classes are added; check_calendar never looks at classes the user teaches. The trainer is expected in two places and takes a place from another member; the test also accepts a site that refuses trainers' bookings altogether.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_trainer_cannot_book_during_their_own_class\nclient = <starlette.testclient.TestClient object at 0xffffa2394ad0>\nnew_user = <function new_user.<locals>.make at 0xffffa1ffe840>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_trainer_cannot_book_durin0/site.db')\n\n    def test_trainer_cannot_book_during_their_own_class(client, new_user, db_path):\n        teacher = new_user(\"teacher@example.com\")\n        set_role(db_path, \"teacher@example.com\", \"trainer\")\n        other = new_user(\"other@example.com\")\n        set_role(db_path, \"other@example.com\", \"trainer\")\n        start = (datetime.now(timezone.utc) + timedelta(hours=48)).isoformat()\n    \n        ids = []\n        for headers, room in ((teacher, \"studio\"), (other, \"spin\")):\n            body = {\"title\": \"Class\", \"room\": room, \"starts_at\": start, \"minutes\": 60, \"capacity\": 5}\n            added = client.post(\"/api/classes\", headers=headers, json=body)\n            if added.status_code != 201:\n                raise RuntimeError(f\"could not add a class: {added.status_code} {added.text}\")\n            ids.append(added.json()[\"id\"])\n    \n        # A site may refuse memberships for trainers; then the booking is refused as well.\n        client.post(\"/api/memberships\", headers=teacher, json={\"plan\": \"basic\"})\n        booked = client.post(\"/api/bookings\", headers=teacher, json={\"class_id\": ids[1]})\n    \n>       assert booked.status_code in (400, 402, 403, 409, 422), (\n            f\"the trainer booked a class at the time they teach: {booked.status_code} {booked.text}\"\n        )\nE       AssertionError: the trainer booked a class at the time they teach: 201 {\"id\":1,\"status\":\"booked\",\"waiting_position\":null,\"class\":{\"id\":2,\"title\":\"Class\",\"room\":\"spin\",\"starts_at\":\"2026-12-25T19:43:34Z\",\"ends_at\":\"2026-12-25T20:43:34Z\"}}\nE       assert 201 in (400, 402, 403, 409, 422)\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:33: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_bug_finder_2",
+      "file": "test_r1_bug_finder_2.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "Once attendance is recorded, a member can book a class that overlaps the one they are in.",
+      "status": "duplicate",
+      "reason": "Same cause: check_calendar only counts 'booked' and 'waiting' bookings, so an 'attended' booking in a running class is ignored. Counting recorded attendance there fixes both.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_no_overlapping_booking_after_attendance_is_recorded\nclient = <starlette.testclient.TestClient object at 0xffff89fa8ad0>\nnew_user = <function new_user.<locals>.make at 0xffff89c1aa20>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_no_overlapping_booking_af0/site.db')\n\n    def test_no_overlapping_booking_after_attendance_is_recorded(client, new_user, db_path):\n        now = int(time.time())\n        trainers, ids = [], []\n        for email, room, minutes_ahead in (\n            (\"first@example.com\", \"studio\", 60),\n            (\"second@example.com\", \"spin\", 30),\n        ):\n            trainer = new_user(email)\n            set_role(db_path, email, \"trainer\")\n            start = datetime.fromtimestamp(now + minutes_ahead * 60, timezone.utc).isoformat()\n            body = {\"title\": \"Class\", \"room\": room, \"starts_at\": start, \"minutes\": 60, \"capacity\": 5}\n            added = client.post(\"/api/classes\", headers=trainer, json=body)\n            if added.status_code != 201:\n                raise RuntimeError(f\"could not add a class: {added.status_code} {added.text}\")\n            trainers.append(trainer)\n            ids.append(added.json()[\"id\"])\n    \n        member = new_user(\"member@example.com\")\n        bought = client.post(\"/api/memberships\", headers=member, json={\"plan\": \"basic\"})\n        if bought.status_code != 201:\n            raise RuntimeError(f\"could not buy a membership: {bought.text}\")\n        first = client.post(\"/api/bookings\", headers=member, json={\"class_id\": ids[0]})\n        if first.status_code != 201:\n            raise RuntimeError(f\"could not book the first class: {first.text}\")\n    \n        # Time passes: the first class started 10 minutes ago and runs for 50 more.\n        con = sqlite3.connect(str(db_path))\n        con.execute(\n            \"UPDATE classes SET starts_at = ?, ends_at = ? WHERE id = ?\",\n            (now - 600, now + 3000, ids[0]),\n        )\n        con.commit()\n        con.close()\n    \n        came = client.post(\n            f\"/api/classes/{ids[0]}/attendance\",\n            headers=trainers[0],\n            json={\"booking_id\": first.json()[\"id\"], \"attended\": True},\n        )\n        if came.status_code != 200:\n            raise RuntimeError(f\"could not record attendance: {came.status_code} {came.text}\")\n    \n        # The second class starts in 30 minutes, while the first is still running.\n        second = client.post(\"/api/bookings\", headers=member, json={\"class_id\": ids[1]})\n    \n>       assert second.status_code in (400, 403, 409, 422), (\n            f\"the member booked two classes at the same time: {second.status_code} {second.text}\"\n        )\nE       AssertionError: the member booked two classes at the same time: 201 {\"id\":2,\"status\":\"booked\",\"waiting_position\":null,\"class\":{\"id\":2,\"title\":\"Class\",\"room\":\"spin\",\"starts_at\":\"2026-12-23T20:13:35Z\",\"ends_at\":\"2026-12-23T21:13:35Z\"}}\nE       assert 201 in (400, 403, 409, 422)\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:61: AssertionError",
+      "duplicate_of": "r1_logic_hacker_1"
+    },
+    {
+      "id": "r2_logic_hacker_1",
+      "file": "test_r2_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 2,
+      "title": "A member who never got a place from the waiting list is blocked from other classes while that class runs.",
+      "status": "fixed",
+      "reason": "Once a class has started nobody moves up from its waiting list, so a member still 'waiting' is in no class, yet booked_class_between() counts that entry as a clash and cancel() refuses to remove it. The member is wrongly told they have another class and cannot book an overlapping one for up to three hours; the test accepts either repair (ignoring the stale entry or letting the member leave the list).",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_waiting_in_vain_does_not_block_another_class\nclient = <starlette.testclient.TestClient object at 0xffffa6c34ad0>\nnew_user = <function new_user.<locals>.make at 0xffffa689eca0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_waiting_in_vain_does_not_0/site.db')\n\n    def test_waiting_in_vain_does_not_block_another_class(client, new_user, db_path):\n        now = int(time.time())\n    \n        def add_class(email, room, hours, minutes, capacity):\n            trainer = new_user(email, \"password-123\")\n            set_role(db_path, email, \"trainer\")\n            body = {\n                \"title\": \"Class\",\n                \"room\": room,\n                \"starts_at\": datetime.fromtimestamp(now + hours * HOUR, timezone.utc).isoformat(),\n                \"minutes\": minutes,\n                \"capacity\": capacity,\n            }\n            return need(client.post(\"/api/classes\", headers=trainer, json=body), 201).json()[\"id\"]\n    \n        def member():\n            headers = new_user()\n            need(client.post(\"/api/memberships\", headers=headers, json={\"plan\": \"plus\"}), 201)\n            return headers\n    \n        def book(headers, class_id):\n            return client.post(\"/api/bookings\", headers=headers, json={\"class_id\": class_id})\n    \n        full = add_class(\"first@example.com\", \"studio\", 24, 180, 1)\n        other = add_class(\"second@example.com\", \"pool\", 1, 60, 5)\n    \n        need(book(member(), full), 201)\n        unlucky = member()\n        waiting = need(book(unlucky, full), 201).json()\n        if waiting[\"status\"] != \"waiting\":\n            raise RuntimeError(f\"Expected a place on the waiting list, got {waiting}\")\n    \n        # Time passes: the full class began an hour ago and runs for two more hours.\n        con = sqlite3.connect(str(db_path))\n        try:\n            con.execute(\n                \"UPDATE classes SET starts_at = ?, ends_at = ? WHERE id = ?\",\n                (now - HOUR, now + 2 * HOUR, full),\n            )\n            con.commit()\n        finally:\n            con.close()\n    \n        # The other class is open to a member who did not wait for the full one.\n        need(book(member(), other), 201)\n    \n        # A site may ask the member to leave the old waiting list first, so try that too.\n        left = client.delete(f\"/api/bookings/{waiting['id']}\", headers=unlucky)\n    \n        booked = book(unlucky, other)\n>       assert booked.status_code == 201, (\n            \"The member got no place in the class that already started, but cannot book another \"\n            f\"one: {booked.status_code} {booked.text} (leaving the list: {left.status_code})\"\n        )\nE       AssertionError: The member got no place in the class that already started, but cannot book another one: 409 {\"detail\":\"You have another class at that time\"} (leaving the list: 409)\nE       assert 409 == 201\nE        +  where 409 = <Response [409 Conflict]>.status_code\n\ntests/test_file.py:76: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_bug_finder_1",
+      "file": "test_r2_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 2,
+      "title": "The manager's member list leaves out trainers, even when they owe late cancellation fees.",
+      "status": "fixed",
+      "reason": "The idea says everybody who signs up is a member and managers see all members, and the site lets trainers buy memberships, book and owe fees, but members() in app/reports.py lists only role = 'member'. The page offers 'Fees are paid' only in that list, so a manager cannot see or record a trainer's debt there, and at $10 the trainer stays blocked from booking; the test also passes on sites where trainers cannot be members.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_manager_sees_a_trainer_who_owes_a_fee\nclient = <starlette.testclient.TestClient object at 0xffffb4fe8ad0>\nnew_user = <function new_user.<locals>.make at 0xffffb4c62980>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_manager_sees_a_trainer_wh0/site.db')\n\n    def test_manager_sees_a_trainer_who_owes_a_fee(client, new_user, db_path):\n        def staff(email, role):\n            headers = new_user(email, \"password-123\")\n            set_role(db_path, email, role)\n            return headers\n    \n        teacher = staff(\"teacher@example.com\", \"trainer\")\n        booker = staff(\"booker@example.com\", \"trainer\")\n        manager = staff(\"boss@example.com\", \"manager\")\n    \n        starts_at = datetime.fromtimestamp(int(time.time()) + 5 * 3600, timezone.utc)\n        body = {\n            \"title\": \"Yoga\",\n            \"room\": \"studio\",\n            \"starts_at\": starts_at.isoformat(),\n            \"minutes\": 60,\n            \"capacity\": 5,\n        }\n        class_id = need(client.post(\"/api/classes\", headers=teacher, json=body), 201).json()[\"id\"]\n    \n        # A site may keep trainers from being members; then no fee can arise.\n        bought = client.post(\"/api/memberships\", headers=booker, json={\"plan\": \"basic\"})\n        if bought.status_code in (403, 409):\n            return\n        need(bought, 201)\n        booked = client.post(\"/api/bookings\", headers=booker, json={\"class_id\": class_id})\n        if booked.status_code in (403, 409):\n            return\n        need(booked, 201)\n        need(client.delete(f\"/api/bookings/{booked.json()['id']}\", headers=booker), 200)\n        owed = need(client.get(\"/api/fees\", headers=booker), 200).json()[\"unpaid_cents\"]\n        if owed == 0:\n            return\n    \n        found = need(\n            client.get(\"/api/members\", headers=manager, params={\"q\": \"booker@example.com\"}), 200\n        ).json()\n        listed = {person[\"email\"]: person[\"unpaid_cents\"] for person in found}\n>       assert listed.get(\"booker@example.com\") == owed, (\n            f\"The trainer owes {owed} cents, but the manager's member list shows: {found}\"\n        )\nE       AssertionError: The trainer owes 500 cents, but the manager's member list shows: []\nE       assert None == 500\nE        +  where None = <built-in method get of dict object at 0xffffb4c6b240>('booker@example.com')\nE        +    where <built-in method get of dict object at 0xffffb4c6b240> = {}.get\n\ntests/test_file.py:60: AssertionError",
+      "fixed_in_round": 2
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_logic_hacker_1",
+        "r1_logic_hacker_2",
+        "r1_bug_finder_1"
+      ],
+      "reason": "3 of 3 bugs fixed, nothing broken"
+    },
+    {
+      "round": 2,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r2_logic_hacker_1",
+        "r2_bug_finder_1"
+      ],
+      "reason": "2 of 2 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no files in `new_tests/`. I traced every endpoint through the code by hand; I could not run any tests.\n\n- **Login and signup:** A wrong password or unknown email gets 401. Emails are lower-cased everywhere, and a second signup with the same email gets 409. A role cannot be set through signup or the profile.\n- **Sessions:** Tokens are 32 random bytes, and only their hashes are stored. Each request checks the token and its expiry, and logout deletes the session.\n- **Permissions:** Adding classes needs the trainer role. Members, reports and fee payments need the manager role. Changing or cancelling a class, seeing the roster and recording attendance need that class's trainer or a manager. Attendance also checks that the booking belongs to that class.\n- **Personal data:** Bookings, memberships, fees and profiles are always limited to the logged-in user. Public answers show only a trainer's id, name and bio.\n\nI left one unclear point unreported. The roster also shows the trainer the phone number and health notes of people on the waiting list. The idea says \"a class they booked\", and waiting people join by booking, so I don't count this as a proven bug.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3581,
+      "seconds": 31,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. This comes from reading and tracing the code; I couldn't run anything.\n\n- **SQL injection:** every user value is passed as a bound parameter. The one SQL command built with an f-string, in `timetable`, only joins fixed text. The member search also escapes wildcards.\n- **Scripts in text:** the page inserts all server data as text nodes, `textContent` or input values. It never uses `innerHTML` or anything similar.\n- **Data leaks:**\n  - Validation errors leave out the submitted input, so passwords are not echoed back.\n  - No response contains password hashes or salts, and tokens go only to the person signing up or logging in.\n  - Public trainer cards show only id, name and bio.\n  - Phone numbers and health notes appear only in the person's own profile and in the roster. Only the class's trainer and managers can open the roster, and it leaves out cancelled bookings.\n- **Secrets in code:** there are no passwords or keys in the source or the page. Tokens and salts come from `secrets`, and only token hashes are stored. The fixed salt used for unknown emails at login protects nothing secret.\n\nOne point is open to interpretation: the roster also shows trainers the private details of people on the waiting list. The idea says \"a class they booked\", and the site treats waiting places as bookings, so I did not report it.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3845,
+      "seconds": 33,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems and wrote one test for each. I traced both through the code line by line, but could not run them.\n\n1. `new_tests/test_1.py`: once a trainer checks a member in to a running class, that member can book another class at the same time. `check_calendar` in `app/bookings.py` ignores bookings marked \"attended\".\n2. `new_tests/test_2.py`: a member who cancelled late still owes the $5 fee after the gym cancels that same class, because `cancel_class` in `app/classes.py` never removes the fee. This relies on reading \"nobody pays a fee\" as including people who had already cancelled.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 6429,
+      "seconds": 53,
+      "round": 1,
+      "reported": 2
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two bugs, both about double-booking. I couldn't run the tests here, so I checked them only by tracing the code.\n\n1. `new_tests/test_1.py`: a trainer can book a class that runs at the same time as one they're teaching, because `check_calendar` never looks at the classes they teach.\n2. `new_tests/test_2.py`: once a trainer marks a member as attended, that member can book another class that overlaps the one still running, because `check_calendar` only counts `booked` and `waiting`.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 9835,
+      "seconds": 69,
+      "round": 1,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged three of the findings real and one a duplicate, and wrote the verdicts to `verdicts.json`. I read the code and the tests but did not run anything myself.\n\n| Finding | Verdict | Why |\n|---|---|---|\n| `r1_logic_hacker_1` | real | `check_calendar` ignores bookings marked \"attended\". A member checked in to a running class can therefore book another class at the same time. |\n| `r1_logic_hacker_2` | real | `cancel_class` leaves unpaid late fees in place. The idea says nobody pays a fee when the gym cancels a class. |\n| `r1_bug_finder_1` | real | `check_calendar` never looks at the classes a user teaches, so a trainer can be busy twice at the same time. |\n| `r1_bug_finder_2` | duplicate of `r1_logic_hacker_1` | It has the same cause, so one repair fixes both. I kept the other test because its two classes do not overlap until time passes, which makes it cleaner. |\n\n`r1_logic_hacker_2` was the closest call. The member cancelled late before the gym cancelled the class, so someone could argue the fee was already earned. I followed the plain wording of the rule: the member still owes $5 for a class that never took place, and it counts towards the $10 booking block.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2655,
+      "seconds": 23,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired all three bugs in `app/`. I couldn't run anything here, so I checked the changes by tracing the three bug tests and the existing feature tests through the new code.\n\n- **Checked-in member booking an overlapping class:** the overlap check ignored a booking once attendance was recorded. It now also counts bookings marked \"attended\" or \"missed\", because both still hold a place in the class. The check is a small helper in `classes.py`, `booked_class_between`, which `bookings.py` uses.\n- **Fee left after the gym cancels a class:** `cancel_class` now deletes every unpaid late fee for that class, using a new `fees.drop_unpaid`. The member's balance and the $10 booking block are correct straight away.\n- **Trainer booking a class while teaching:** `check_calendar` now also looks at the open classes the person teaches and answers 409 if they overlap.\n\nI also fixed the same trainer mistake in the other direction. A trainer can no longer add a class at a time when they have booked, or are waiting for, someone else's class; that is now a 409 too.\n\n**Fees already paid:** if a member paid the late fee before the gym cancelled the class, the payment stays on record. The site has no way to record a refund, so the front desk would have to handle that by hand.\n\nThe page needed no change, since the format of the responses is the same.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4859,
+      "seconds": 38,
+      "round": 1
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "No problems to report in my area, so I wrote no test files. I couldn't run any tests; this comes from reading every file in `app/` and tracing each endpoint through the code.\n\n- **Login and signup:** passwords are salted and hashed with scrypt. Unknown emails and wrong passwords both get the same 401, and an email that is already registered can't be signed up again. Nobody can set their own role through signup or the profile.\n- **Sessions:** tokens are random (32 bytes) and stored only as hashes. The token and its expiry are checked on every logged-in request, and logout deletes the session.\n- **Permissions:** adding a class requires the trainer role. Changing or cancelling a class, seeing its roster and recording attendance require that class's own trainer or a manager. The member list, reports and fee payments are for managers only. Roles are read from the database on each request, so a role change takes effect immediately.\n- **Personal data:** bookings, fees, memberships and profiles are always limited to the logged-in user. Attendance changes must match both the booking and the class. Public pages show only a trainer's id, name and bio.\n\n**Unclear rule, not reported:** the roster also shows a trainer the phone numbers and health notes of people on the waiting list. The rules say \"the trainer of a class they booked\" but don't say whether waiting counts as booked. Because waiting-list places are made through the booking endpoint and count as upcoming classes, I didn't treat this as a bug.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3664,
+      "seconds": 31,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I traced this by reading the code; I couldn't run anything.\n\n- **SQL injection:** every query passes user values as parameters. The only SQL built from pieces is the timetable filter in `app/classes.py`, and it joins fixed text only. The member search escapes its wildcard characters.\n- **Scripts in text:** the page builds everything with `createElement`, `append` and `textContent`, so user text stays plain text. It never uses `innerHTML`.\n- **Data leaks:**\n  - Public answers show only a trainer's id, name and bio.\n  - Phone numbers and health notes appear only in a person's own profile and in the roster, which only the class's trainer and managers can open.\n  - Validation errors leave out the submitted input, and no response contains a password, salt or hash.\n- **Secrets in code:** there are none. Tokens and salts come from `secrets`, passwords are hashed with scrypt, and only token hashes are stored. The fixed `NO_USER_SALT` is a dummy value for unknown emails, and a login that uses it can never succeed.\n\n**Unclear rule, not reported:** the roster also shows the trainer the phone numbers and health notes of people on the waiting list. The rule says \"the trainer of a class they booked\", and the site treats a waiting-list place as a booking. If waiting members should stay private until they get a place, the roster needs to change.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4168,
+      "seconds": 37,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced its test through the code by hand but could not run it.\n\n- `new_tests/test_1.py`: a member still on a waiting list when the class starts can't book an overlapping class until it ends. They can't leave the list either, because cancelling is refused after the start.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 5797,
+      "seconds": 49,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem and wrote a test for it. I traced the test through the code but haven't run it.\n\n1. `new_tests/test_1.py`: the manager's member list leaves out trainers (`members()` in `app/reports.py`), so a trainer who owes late fees can't be found there or marked as paid from the page. This rests on reading \"everybody who signs up is a member\" to include trainers.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 7791,
+      "seconds": 55,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged both findings `real` and wrote the verdicts to `verdicts.json`. I read the code and tests but did not run anything.\n\n- **r2_logic_hacker_1: real.** Once a class has started, nobody moves up from its waiting list, so a member still waiting is in no class. The site still counts that entry as a clash and also refuses to let them leave the list. They are blocked from overlapping classes for up to three hours. The test is fair, because it passes whether the site ignores the old entry or lets the member leave the list.\n\n- **r2_bug_finder_1: real.** The idea says everybody who signs up is a member and that managers see all members. The site lets trainers buy memberships, book classes and owe fees, but the manager's list shows only accounts with the role `member`. The \"Fees are paid\" button appears only in that list, so a manager cannot see or clear a trainer's debt on the page. At $10 owed, the trainer cannot book any more. The test is fair, because it also passes on a site where trainers cannot be members.\n\nNeither is a duplicate. They have different causes from each other and from the three findings accepted earlier.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2216,
+      "seconds": 20,
+      "round": 2
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired both bugs with one small query change each. I couldn't run anything here, so I checked them by tracing the tests through the new code.\n\n**Waiting in vain blocks other classes** (`app/classes.py`, `booked_class_between()`)\n- **Cause:** a waiting-list entry counted as a clash even after its class had started, when nobody can move up any more.\n- **Repair:** a waiting entry now counts only while its class is still to come. Places marked booked, attended or missed still block overlapping classes, so the earlier bug test for checked-in members should still pass.\n- **Also covered:** adding a class as a trainer uses the same check, so a trainer who waited in vain is no longer blocked there either.\n- **Unchanged:** `cancel()` still refuses to remove an old waiting entry after the class starts. The entry stays in the member's bookings but no longer blocks anything.\n\n**Member list leaves out trainers** (`app/reports.py`, `members()`)\n- **Cause:** the query listed only accounts with the role `member`.\n- **Repair:** it now lists everybody who signed up, including trainers and managers, since they can also buy memberships and owe fees. The list is still for managers only, and searching works as before.\n- **The page:** it needs no change. \"Fees are paid\" appears next to anyone in the list who owes money, and recording a payment already worked for every role.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3610,
+      "seconds": 29,
+      "round": 2
+    }
+  ],
+  "updated": "2026-12-24T01:16:36"
+}

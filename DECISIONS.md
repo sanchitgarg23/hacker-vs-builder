@@ -18,3 +18,19 @@
 - **Opening a site:** `open_site.py` runs it in Docker, because AI wrote the code.
 - **Test D uses the default 2 rounds,** two runs at a time. The report also says in which round the planted bug was found.
 - **Site settings:** `open_site.py` reads `site.env` in the site folder, because the candle store takes its owner's login from outside.
+
+## v2
+
+- **Shared code in the four apps:** they use the same small modules for accounts, sessions, time and the database. Everything else is different.
+- **Clean apps:** v1's hackers attacked each one for 2 rounds (`evidence/v2/clean_*`). Real problems were repaired, and two repairs (search in all alphabets, no `/docs` pages) were also made in the apps where nobody reported them.
+- **Buggy and scoring versions are generated** by `benchmark/answers/make_versions.py` from the clean apps and one list, so every version differs only in the hidden bugs. After any change there, run that script and Check A again.
+- **Leftovers are hints:** code that is unused only because of a hidden bug is removed from the buggy apps.
+- **Hidden type "input"** covers hostile input and data leaks.
+- **One task text:** v1's hackers and the benchmark use the same `attack_prompt()`. Only the limit differs (4 and 10). The model is set in the agent's temporary copy, so v1's agent files did not change.
+- **What `run.py` gained:** the shared functions, and token and cost numbers in its log. The loop is the same.
+- **A test that proves two bugs at once** scores only if repairing one bug makes it pass. Otherwise it goes to review.
+- **A timeout is a result, a technical failure is not.** Failed runs are noted and repeated at the next start. Tests written before a timeout count.
+- **More than 10 findings:** only the first 10 are scored.
+- **Frozen instructions:** `benchmark/results/frozen.txt` is a fingerprint of the agents, the task, the contract and the apps. `benchmark.py` refuses to go on if they changed.
+- **Three runs at a time.** Seconds are the sum of all runs in a setup, so they do not depend on this.
+- **Small test:** the gym app, because it is first in the list.

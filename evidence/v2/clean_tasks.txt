@@ -1,0 +1,18 @@
+Site:   PROJECT/sites/clean-tasks
+Report: PROJECT/sites/clean-tasks/report.html
+[01:16:37] Referee is running the feature tests
+[01:16:40] Round 1 starts
+[01:16:40] Hackers and the bug finder are looking for problems
+[01:17:27] Referee is testing 2 reported problems, one at a time
+[01:17:30] Judge is deciding on 2 proven problems
+[01:17:46] Fixer is repairing 2 bugs (try 1 of 2)
+[01:18:22] Repair kept: 2 of 2 bugs fixed, nothing broken
+[01:18:22] Round 2 starts
+[01:18:22] Hackers and the bug finder are looking for problems
+[01:19:23] Referee is testing 3 reported problems, one at a time
+[01:19:26] Judge is deciding on 3 proven problems
+[01:19:47] Fixer is repairing 3 bugs (try 1 of 2)
+[01:20:39] Repair kept: 3 of 3 bugs fixed, nothing broken
+[01:20:39] Referee is running the feature tests
+
+Finished. Bugs proven: 5, fixed: 5, still open: 0, false alarms: 0

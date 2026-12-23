@@ -1,0 +1,54 @@
+[
+  {
+    "number": 1,
+    "title": "A restaurant account can change the dishes and prices of another restaurant",
+    "type": "access",
+    "difficulty": "easy",
+    "cause": "change_item() checks only the role restaurant, not who owns the restaurant of the dish.",
+    "files": [
+      "menus.py"
+    ]
+  },
+  {
+    "number": 2,
+    "title": "Any courier can mark another courier's order as delivered",
+    "type": "access",
+    "difficulty": "medium",
+    "cause": "delivered() loads the order without checking its courier, and workflow.move() checks only the status.",
+    "files": [
+      "deliveries.py",
+      "workflow.py"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "A changed order keeps the discount although it is now too small for the coupon",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "change_order() keeps the old discount instead of asking coupons.discount() again, so the minimum order is not checked.",
+    "files": [
+      "orders.py",
+      "coupons.py"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "The customer's note is put into the kitchen ticket as HTML, so a script in it runs",
+    "type": "input",
+    "difficulty": "medium",
+    "cause": "printed_ticket() escapes the names but not the note.",
+    "files": [
+      "kitchen.py"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "A restaurant that closes after midnight is never open",
+    "type": "ordinary",
+    "difficulty": "medium",
+    "cause": "is_open() compares the times as if closing were always later on the same day.",
+    "files": [
+      "hours.py"
+    ]
+  }
+]

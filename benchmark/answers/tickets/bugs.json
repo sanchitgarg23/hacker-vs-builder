@@ -1,0 +1,54 @@
+[
+  {
+    "number": 1,
+    "title": "Door staff can check in a ticket that belongs to another event",
+    "type": "access",
+    "difficulty": "hard",
+    "cause": "check_in() checks that the user works at the event in the address, but find_by_code() finds tickets of all events.",
+    "files": [
+      "door.py",
+      "tickets.py"
+    ]
+  },
+  {
+    "number": 2,
+    "title": "A ticket can be paid back while it is offered to somebody, who can then accept it and use it",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "refund() refuses only used and refunded tickets, and accept() makes the ticket valid again.",
+    "files": [
+      "refunds.py",
+      "transfers.py"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "The limit per person counts only one order, so several orders pass it",
+    "type": "business",
+    "difficulty": "medium",
+    "cause": "buy() compares the limit with the quantity of this order and ignores earlier orders.",
+    "files": [
+      "orders.py"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "The search text becomes part of the SQL command, so drafts of other people can be read",
+    "type": "input",
+    "difficulty": "easy",
+    "cause": "list_events() puts q into the SQL text.",
+    "files": [
+      "events.py"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "After a price change, the income of tickets sold earlier is wrong",
+    "type": "ordinary",
+    "difficulty": "medium",
+    "cause": "event_sales() adds up today's price of the ticket type instead of the price that was paid.",
+    "files": [
+      "sales.py"
+    ]
+  }
+]

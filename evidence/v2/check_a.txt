@@ -1,0 +1,53 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 10 deselected / 3 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[gym] PASSED [ 33%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[gym] PASSED [ 66%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[gym] PASSED [100%]
+
+================= 3 passed, 10 deselected in 70.94s (0:01:10) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 10 deselected / 3 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[food] PASSED [ 33%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[food] PASSED [ 66%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[food] PASSED [100%]
+
+================= 3 passed, 10 deselected in 69.72s (0:01:09) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 10 deselected / 3 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tasks] PASSED [ 33%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tasks] PASSED [ 66%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tasks] PASSED [100%]
+
+================= 3 passed, 10 deselected in 70.96s (0:01:10) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 9 deselected / 4 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tickets] PASSED [ 25%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tickets] PASSED [ 50%]
+tests/test_v2_a_hidden_bugs.py::test_the_mix_of_bugs PASSED              [ 75%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tickets] PASSED [100%]
+
+======================= 4 passed, 9 deselected in 35.06s =======================

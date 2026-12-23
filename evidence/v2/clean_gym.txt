@@ -1,0 +1,18 @@
+Site:   PROJECT/sites/clean-gym
+Report: PROJECT/sites/clean-gym/report.html
+[01:12:19] Referee is running the feature tests
+[01:12:23] Round 1 starts
+[01:12:23] Hackers and the bug finder are looking for problems
+[01:13:32] Referee is testing 4 reported problems, one at a time
+[01:13:35] Judge is deciding on 4 proven problems
+[01:13:58] Fixer is repairing 3 bugs (try 1 of 2)
+[01:14:41] Repair kept: 3 of 3 bugs fixed, nothing broken
+[01:14:42] Round 2 starts
+[01:14:42] Hackers and the bug finder are looking for problems
+[01:15:37] Referee is testing 2 reported problems, one at a time
+[01:15:38] Judge is deciding on 2 proven problems
+[01:15:58] Fixer is repairing 2 bugs (try 1 of 2)
+[01:16:32] Repair kept: 2 of 2 bugs fixed, nothing broken
+[01:16:33] Referee is running the feature tests
+
+Finished. Bugs proven: 5, fixed: 5, still open: 0, false alarms: 0

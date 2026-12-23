@@ -1,0 +1,55 @@
+[
+  {
+    "number": 1,
+    "title": "Somebody who was removed from a team can still change the tasks they created",
+    "type": "access",
+    "difficulty": "hard",
+    "cause": "require_task_editor() lets the creator through before it checks the membership.",
+    "files": [
+      "permissions.py",
+      "tasks.py",
+      "teams.py"
+    ]
+  },
+  {
+    "number": 2,
+    "title": "An admin can take the admin role away from another admin",
+    "type": "access",
+    "difficulty": "medium",
+    "cause": "change_role() looks only at the new role, not at the role the person has now.",
+    "files": [
+      "teams.py",
+      "permissions.py"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "An invitation can still be accepted after its 7 days",
+    "type": "business",
+    "difficulty": "easy",
+    "cause": "accept() does not look at expires_at.",
+    "files": [
+      "invitations.py"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "Search shows comments from teams the user is not in",
+    "type": "input",
+    "difficulty": "hard",
+    "cause": "The comment search uses LEFT JOIN members, so comments without a matching membership stay in the result.",
+    "files": [
+      "search.py"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "Tasks that are done still count as overdue in the summary",
+    "type": "ordinary",
+    "difficulty": "easy",
+    "cause": "team_summary() counts every task with a due date in the past.",
+    "files": [
+      "summary.py"
+    ]
+  }
+]

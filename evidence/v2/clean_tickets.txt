@@ -1,0 +1,18 @@
+Site:   PROJECT/sites/clean-tickets
+Report: PROJECT/sites/clean-tickets/report.html
+[01:15:32] Referee is running the feature tests
+[01:15:35] Round 1 starts
+[01:15:35] Hackers and the bug finder are looking for problems
+[01:16:23] Referee is testing 5 reported problems, one at a time
+[01:16:27] Judge is deciding on 5 proven problems
+[01:16:48] Fixer is repairing 2 bugs (try 1 of 2)
+[01:17:32] Repair kept: 2 of 2 bugs fixed, nothing broken
+[01:17:33] Round 2 starts
+[01:17:33] Hackers and the bug finder are looking for problems
+[01:18:30] Referee is testing 4 reported problems, one at a time
+[01:18:32] Judge is deciding on 4 proven problems
+[01:18:57] Fixer is repairing 4 bugs (try 1 of 2)
+[01:19:38] Repair kept: 4 of 4 bugs fixed, nothing broken
+[01:19:39] Referee is running the feature tests
+
+Finished. Bugs proven: 6, fixed: 6, still open: 0, false alarms: 0

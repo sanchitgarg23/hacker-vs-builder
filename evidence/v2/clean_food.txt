@@ -1,0 +1,18 @@
+Site:   PROJECT/sites/clean-food
+Report: PROJECT/sites/clean-food/report.html
+[01:12:19] Referee is running the feature tests
+[01:12:23] Round 1 starts
+[01:12:23] Hackers and the bug finder are looking for problems
+[01:13:13] Referee is testing 4 reported problems, one at a time
+[01:13:16] Judge is deciding on 4 proven problems
+[01:13:35] Fixer is repairing 2 bugs (try 1 of 2)
+[01:14:03] Repair kept: 2 of 2 bugs fixed, nothing broken
+[01:14:04] Round 2 starts
+[01:14:04] Hackers and the bug finder are looking for problems
+[01:14:54] Referee is testing 1 reported problems, one at a time
+[01:14:56] Judge is deciding on 1 proven problems
+[01:15:07] Fixer is repairing 1 bugs (try 1 of 2)
+[01:15:28] Repair kept: 1 of 1 bugs fixed, nothing broken
+[01:15:29] Referee is running the feature tests
+
+Finished. Bugs proven: 3, fixed: 3, still open: 0, false alarms: 0

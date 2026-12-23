@@ -1,0 +1,253 @@
+{
+  "idea": "Quick Bites: a site for ordering food from local restaurants, with menus, coupons and order status. No real payments: customers pay the courier.\n\nPeople\n- There are three roles. Everybody who signs up is a customer. The person who runs the server gives the roles restaurant and courier with `python -m app.staff`.\n\nRestaurants\n- A restaurant account can run one or more restaurants, and changes only its own: details, menu, coupons and orders.\n- Opening hours are in UTC and can go past midnight, like 18:00 to 02:00. The same time twice means open all day. A closed or paused restaurant takes no orders.\n\nOrders\n- An order has dishes from one restaurant, an address and an optional note. The dishes must reach the restaurant's minimum. The delivery fee comes on top.\n- The steps are placed, accepted, ready, on the way, delivered. The restaurant accepts or rejects an order and says when it is ready.\n- The customer can change the dishes or cancel until the restaurant accepts. A changed order follows the same rules as a new one, with today's prices.\n- Customers see only their own orders. The restaurant sees the customer's name, the dishes and the note, but not the address. It can print a kitchen ticket.\n\nCoupons\n- Each restaurant makes its own coupons: a percentage or a fixed amount off the dishes, never off the delivery fee. A coupon can have a minimum order, an end date and a highest number of uses.\n- A customer can use each coupon once. A cancelled or rejected order gives the use back.\n\nCouriers\n- Couriers see orders that are ready, pick them up and deliver them, at most 3 at a time. Only the courier who picked up an order can mark it as delivered.\n- The address is shown only to that courier, and only while the order is on the way.\n\nAfter delivery the customer can rate the order once. Ratings are public and without names.",
+  "demo": false,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-24T01:12:15",
+  "built": true,
+  "round": 2,
+  "features": {
+    "test_contract.py": "pass",
+    "test_orders.py": "pass",
+    "test_restaurants.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_logic_hacker_1",
+      "file": "test_r1_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "A customer can get a bigger discount from a coupon that has already ended by changing an order.",
+      "status": "fixed",
+      "reason": "The idea says a changed order follows the same rules as a new one, but change_order() never checks the coupon's end date, so the restaurant pays a much larger discount after its offer has ended. The test accepts any sensible repair: refusing the change, dropping the coupon or not letting the discount grow.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_ended_coupon_gives_no_extra_discount_on_a_changed_order\nclient = <starlette.testclient.TestClient object at 0xffff9fd70ec0>\nnew_user = <function new_user.<locals>.make at 0xffff9f9ef880>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_ended_coupon_gives_no_ext0/site.db')\n\n    def test_ended_coupon_gives_no_extra_discount_on_a_changed_order(client, new_user, db_path):\n        owner = new_user(\"luigi@example.com\")\n        set_role(db_path, \"luigi@example.com\", \"restaurant\")\n        customer = new_user(\"ana@example.com\")\n        place = must(\n            client.post(\n                \"/api/restaurants\",\n                headers=owner,\n                json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n            ),\n            201,\n        )[\"id\"]\n        pizza = must(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1000},\n            ),\n            201,\n        )[\"id\"]\n        coupon = must(\n            client.post(\n                f\"/api/restaurants/{place}/coupons\",\n                headers=owner,\n                json={\n                    \"code\": \"HALF\",\n                    \"kind\": \"percent\",\n                    \"value\": 50,\n                    \"expires_at\": \"2099-01-01T00:00:00Z\",\n                },\n            ),\n            201,\n        )[\"id\"]\n        order = must(\n            client.post(\n                \"/api/orders\",\n                headers=customer,\n                json={\n                    \"restaurant_id\": place,\n                    \"address\": \"5 Oak Road\",\n                    \"items\": [{\"item_id\": pizza, \"quantity\": 1}],\n                    \"coupon\": \"HALF\",\n                },\n            ),\n            201,\n        )\n        if order[\"discount_cents\"] != 500:\n            raise RuntimeError(f\"unexpected first discount: {order}\")\n    \n        # The end date of the coupon passes (1 January 2001).\n        con = sqlite3.connect(str(db_path))\n        try:\n            changed = con.execute(\n                \"UPDATE coupons SET expires_at = 978307200 WHERE id = ?\", (coupon,)\n            ).rowcount\n            con.commit()\n        finally:\n            con.close()\n        if changed != 1:\n            raise RuntimeError(\"could not end the coupon\")\n    \n        client.put(\n            f\"/api/orders/{order['id']}/items\",\n            headers=customer,\n            json={\"items\": [{\"item_id\": pizza, \"quantity\": 20}]},\n        )\n    \n        # The site may refuse the change or drop the coupon. The discount must not grow.\n        after = must(client.get(f\"/api/orders/{order['id']}\", headers=customer), 200)\n>       assert after[\"discount_cents\"] <= 500, (\n            f\"the ended coupon now takes off {after['discount_cents']} cents instead of 500\"\n        )\nE       AssertionError: the ended coupon now takes off 10000 cents instead of 500\nE       assert 10000 <= 500\n\ntests/test_file.py:92: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_logic_hacker_2",
+      "file": "test_r1_logic_hacker_2.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "A customer can add dishes to an order while the restaurant is paused or closed.",
+      "status": "fixed",
+      "reason": "A closed or paused restaurant takes no orders and a changed order follows the same rules as a new one, but change_order() never calls restaurants.takes_orders(), so a paused restaurant's waiting order can grow from 1 to 50 dishes. The test checks only the stored order, not an exact status code.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_order_cannot_grow_while_the_restaurant_is_paused\nclient = <starlette.testclient.TestClient object at 0xffffaa010ec0>\nnew_user = <function new_user.<locals>.make at 0xffffa9c8f9c0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_order_cannot_grow_while_t0/site.db')\n\n    def test_order_cannot_grow_while_the_restaurant_is_paused(client, new_user, db_path):\n        owner = new_user(\"luigi@example.com\")\n        set_role(db_path, \"luigi@example.com\", \"restaurant\")\n        customer = new_user(\"ana@example.com\")\n        place = must(\n            client.post(\n                \"/api/restaurants\",\n                headers=owner,\n                json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n            ),\n            201,\n        )[\"id\"]\n        pizza = must(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1000},\n            ),\n            201,\n        )[\"id\"]\n        order_body = {\n            \"restaurant_id\": place,\n            \"address\": \"5 Oak Road\",\n            \"items\": [{\"item_id\": pizza, \"quantity\": 1}],\n        }\n        order = must(client.post(\"/api/orders\", headers=customer, json=order_body), 201)\n    \n        must(client.patch(f\"/api/restaurants/{place}\", headers=owner, json={\"paused\": True}), 200)\n        if client.post(\"/api/orders\", headers=customer, json=order_body).status_code < 400:\n            raise RuntimeError(\"the paused restaurant still takes new orders\")\n    \n        client.put(\n            f\"/api/orders/{order['id']}/items\",\n            headers=customer,\n            json={\"items\": [{\"item_id\": pizza, \"quantity\": 50}]},\n        )\n    \n        after = must(client.get(f\"/api/orders/{order['id']}\", headers=customer), 200)\n        quantity = sum(line[\"quantity\"] for line in after[\"items\"])\n>       assert quantity == 1, f\"the order grew to {quantity} dishes at a paused restaurant\"\nE       AssertionError: the order grew to 50 dishes at a paused restaurant\nE       assert 50 == 1\n\ntests/test_file.py:59: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_bug_finder_1",
+      "file": "test_r1_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "A paused or closed restaurant still takes changes that add dishes to a placed order.",
+      "status": "duplicate",
+      "reason": "Same cause: change_order() does not call restaurants.takes_orders(). The kept test checks the resulting order instead of a list of status codes.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_paused_restaurant_takes_no_changed_order\nclient = <starlette.testclient.TestClient object at 0xffffa67fcec0>\nnew_user = <function new_user.<locals>.make at 0xffffa647f7e0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_paused_restaurant_takes_n0/site.db')\n\n    def test_paused_restaurant_takes_no_changed_order(client, new_user, db_path):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        set_role(db_path, \"owner@example.com\", \"restaurant\")\n        customer = new_user()\n        body = {\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"}\n        place = client.post(\"/api/restaurants\", headers=owner, json=body)\n        if place.status_code != 201:\n            raise RuntimeError(place.text)\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\",\n            headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(dish.text)\n        dish_id = dish.json()[\"id\"]\n        order = client.post(\n            \"/api/orders\",\n            headers=customer,\n            json={\n                \"restaurant_id\": place_id,\n                \"address\": \"5 Oak Road\",\n                \"items\": [{\"item_id\": dish_id, \"quantity\": 1}],\n            },\n        )\n        if order.status_code != 201:\n            raise RuntimeError(order.text)\n        paused = client.patch(\n            f\"/api/restaurants/{place_id}\", headers=owner, json={\"paused\": True}\n        )\n        if paused.status_code != 200:\n            raise RuntimeError(paused.text)\n    \n        changed = client.put(\n            f\"/api/orders/{order.json()['id']}/items\",\n            headers=customer,\n            json={\"items\": [{\"item_id\": dish_id, \"quantity\": 20}]},\n        )\n    \n>       assert changed.status_code in (403, 409, 422), changed.text\nE       AssertionError: {\"id\":1,\"restaurant\":{\"id\":1,\"name\":\"Luigi\"},\"status\":\"placed\",\"address\":\"5 Oak Road\",\"note\":\"\",\"items\":[{\"item_id\":1,\"name\":\"Pizza\",\"price_cents\":1200,\"quantity\":20}],\"subtotal_cents\":24000,\"discount_cents\":0,\"delivery_fee_cents\":0,\"total_cents\":24000,\"stars\":null,\"created_at\":\"2026-12-23T19:43:14Z\"}\nE       assert 200 in (403, 409, 422)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:50: AssertionError",
+      "duplicate_of": "r1_logic_hacker_2"
+    },
+    {
+      "id": "r1_bug_finder_2",
+      "file": "test_r1_bug_finder_2.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "Changing an order applies its coupon to the new dishes even after the coupon's end date.",
+      "status": "duplicate",
+      "reason": "Same cause: change_order() loads the coupon by id and calls only coupons.discount(), which does not check expires_at. The kept test checks the resulting discount and accepts more valid repairs.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_expired_coupon_gives_nothing_on_a_changed_order\nclient = <starlette.testclient.TestClient object at 0xffffa4150ec0>\nnew_user = <function new_user.<locals>.make at 0xffffa3dcf7e0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_expired_coupon_gives_noth0/site.db')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xffffa41216e0>\n\n    def test_expired_coupon_gives_nothing_on_a_changed_order(client, new_user, db_path, monkeypatch):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        set_role(db_path, \"owner@example.com\", \"restaurant\")\n        customer = new_user()\n        body = {\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"}\n        place = client.post(\"/api/restaurants\", headers=owner, json=body)\n        if place.status_code != 201:\n            raise RuntimeError(place.text)\n        place_id = place.json()[\"id\"]\n        dish = client.post(\n            f\"/api/restaurants/{place_id}/menu\",\n            headers=owner,\n            json={\"name\": \"Pizza\", \"price_cents\": 1200},\n        )\n        if dish.status_code != 201:\n            raise RuntimeError(dish.text)\n        dish_id = dish.json()[\"id\"]\n        end = datetime.fromtimestamp(int(time.time()) + 3600, timezone.utc).isoformat()\n        coupon = client.post(\n            f\"/api/restaurants/{place_id}/coupons\",\n            headers=owner,\n            json={\"code\": \"HALF\", \"kind\": \"percent\", \"value\": 50, \"expires_at\": end},\n        )\n        if coupon.status_code != 201:\n            raise RuntimeError(coupon.text)\n        order = client.post(\n            \"/api/orders\",\n            headers=customer,\n            json={\n                \"restaurant_id\": place_id,\n                \"address\": \"5 Oak Road\",\n                \"coupon\": \"HALF\",\n                \"items\": [{\"item_id\": dish_id, \"quantity\": 1}],\n            },\n        )\n        if order.status_code != 201:\n            raise RuntimeError(order.text)\n        later = int(time.time()) + 7200\n        monkeypatch.setattr(\"app.clock.now\", lambda: later)\n    \n        changed = client.put(\n            f\"/api/orders/{order.json()['id']}/items\",\n            headers=customer,\n            json={\"items\": [{\"item_id\": dish_id, \"quantity\": 20}]},\n        )\n    \n        # Refusing the change and changing it without the discount are both right.\n>       assert changed.status_code in (403, 409, 422) or (\n            changed.status_code == 200 and changed.json()[\"discount_cents\"] == 0\n        ), changed.text\nE       AssertionError: {\"id\":1,\"restaurant\":{\"id\":1,\"name\":\"Luigi\"},\"status\":\"placed\",\"address\":\"5 Oak Road\",\"note\":\"\",\"items\":[{\"item_id\":1,\"name\":\"Pizza\",\"price_cents\":1200,\"quantity\":20}],\"subtotal_cents\":24000,\"discount_cents\":12000,\"delivery_fee_cents\":0,\"total_cents\":12000,\"stars\":null,\"created_at\":\"2026-12-23T19:43:15Z\"}\nE       assert (200 in (403, 409, 422) or (200 == 200 and 12000 == 0))\nE        +  where 200 = <Response [200 OK]>.status_code\nE        +  and   200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:61: AssertionError",
+      "duplicate_of": "r1_logic_hacker_1"
+    },
+    {
+      "id": "r2_logic_hacker_1",
+      "file": "test_r2_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 2,
+      "title": "A changed order keeps the old delivery fee instead of today's fee.",
+      "status": "fixed",
+      "reason": "The idea says a changed order follows the same rules as a new one, with today's prices, but change_order() reprices the dishes and keeps the old delivery fee, so the total differs from an identical new order. The customer or the courier loses the difference, and the test would pass once today's fee is used.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_changed_order_pays_todays_delivery_fee\nclient = <starlette.testclient.TestClient object at 0xffff8302cec0>\nnew_user = <function new_user.<locals>.make at 0xffff82cafc40>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_changed_order_pays_todays0/site.db')\n\n    def test_changed_order_pays_todays_delivery_fee(client, new_user, db_path):\n        owner = new_user(\"luigi@example.com\", \"password-1\")\n        set_role(db_path, \"luigi@example.com\", \"restaurant\")\n        customer = new_user(\"ana@example.com\", \"password-2\")\n        other_customer = new_user(\"ben@example.com\", \"password-3\")\n        place = must(\n            client.post(\n                \"/api/restaurants\",\n                headers=owner,\n                json={\n                    \"name\": \"Luigi\",\n                    \"opens\": \"00:00\",\n                    \"closes\": \"00:00\",\n                    \"delivery_fee_cents\": 100,\n                },\n            ),\n            201,\n        )[\"id\"]\n        pizza = must(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1000},\n            ),\n            201,\n        )[\"id\"]\n    \n        def order_body(quantity):\n            return {\n                \"restaurant_id\": place,\n                \"address\": \"5 Oak Road\",\n                \"items\": [{\"item_id\": pizza, \"quantity\": quantity}],\n            }\n    \n        order = must(client.post(\"/api/orders\", headers=customer, json=order_body(1)), 201)\n        if order[\"total_cents\"] != 1100:\n            raise RuntimeError(f\"unexpected first total: {order}\")\n    \n        must(\n            client.patch(\n                f\"/api/restaurants/{place}\", headers=owner, json={\"delivery_fee_cents\": 900}\n            ),\n            200,\n        )\n        # What the same dishes cost as a new order today.\n        new = must(client.post(\"/api/orders\", headers=other_customer, json=order_body(3)), 201)\n        if new[\"total_cents\"] != 3900:\n            raise RuntimeError(f\"unexpected total of a new order: {new}\")\n    \n        must(\n            client.put(\n                f\"/api/orders/{order['id']}/items\",\n                headers=customer,\n                json={\"items\": [{\"item_id\": pizza, \"quantity\": 3}]},\n            ),\n            200,\n        )\n        after = must(client.get(f\"/api/orders/{order['id']}\", headers=customer), 200)\n>       assert after[\"total_cents\"] == new[\"total_cents\"], (\n            f\"the changed order costs {after['total_cents']} cents, \"\n            f\"but a new order with the same dishes costs {new['total_cents']}\"\n        )\nE       AssertionError: the changed order costs 3100 cents, but a new order with the same dishes costs 3900\nE       assert 3100 == 3900\n\ntests/test_file.py:79: AssertionError",
+      "fixed_in_round": 2
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_logic_hacker_1",
+        "r1_logic_hacker_2"
+      ],
+      "reason": "2 of 2 bugs fixed, nothing broken"
+    },
+    {
+      "round": 2,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r2_logic_hacker_1"
+      ],
+      "reason": "1 of 1 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no access problems, so I wrote no test files. I traced every endpoint by reading the code; nothing was run.\n\n- **Login and signup:** Passwords are salted, hashed and compared safely. An unknown email always gets a 401. Signup can't set a role or take over an existing email.\n- **Sessions:** Tokens are random and stored only as hashes. Expiry is checked on every request that needs login, and logout deletes the session.\n- **Restaurants, menus, coupons, sales, kitchen orders and tickets:** Each one that changes something or shows private data checks both the restaurant role and ownership of that restaurant. Kitchen responses leave out the address.\n- **Customer orders:** Viewing, changing, cancelling and rating all check that the order belongs to the logged-in customer.\n- **Deliveries:** Every endpoint requires the courier role. Only the courier who picked up an order can mark it delivered, and the address is shown only to that courier while the order is on the way.\n- **Public endpoints:** Restaurant lists, menus and ratings show no owner, customer or order identity.\n\n**Outside my area:** `change_order` in `app/orders.py` does not check whether the restaurant is closed or paused. It also keeps the old delivery fee and does not recheck the coupon's end date or whether it is still active. That may conflict with \"a changed order follows the same rules as a new one\". It is an order-rule question rather than an access one, so I did not report it as a problem.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3767,
+      "seconds": 32,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I checked this by reading and tracing the code, because I can't run tests here.\n\n- **SQL injection:** every value from a user goes into SQL through a `?` placeholder. The restaurant sort order comes from a fixed list, and the search text is escaped for `LIKE`. The optional extra condition in the coupon query is fixed text.\n- **Scripts in text:** the kitchen ticket escapes the customer's name, the dish names and the note, and everything else in it is a number. The page adds all server data as plain text, through `textContent` or `append`, and never through `innerHTML`.\n- **Data leaks:**\n    - Kitchen responses leave out the address.\n    - Courier responses include the address only while the order is on the way, and only for the courier who picked it up.\n    - Public ratings have no names or order numbers.\n    - Restaurant responses don't show the owner.\n    - Validation errors don't return the submitted values as a field, so a rejected password is not sent back.\n    - Login gives the same error for an unknown email and a wrong password.\n- **Secrets in code:** there are no passwords or keys in the source or the page. Login tokens and salts come from Python's `secrets` module. Passwords are stored as salted scrypt hashes, and tokens are stored only as SHA-256 hashes. The fixed all-zero salt is used only when the email has no account, and that login always fails.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3522,
+      "seconds": 30,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems, both in `change_order()` in `app/orders.py`. I traced each test through the code by hand, because I couldn't run them.\n\n1. `new_tests/test_1.py`: After a coupon has ended, a customer can still make a waiting order bigger and get a bigger discount from that coupon.\n2. `new_tests/test_2.py`: A customer can add dishes to a waiting order while the restaurant is paused or closed.\n\nI did not report one unclear point: a changed order keeps its original delivery fee. The idea doesn't say whether \"today's prices\" includes the fee.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 6240,
+      "seconds": 50,
+      "round": 1,
+      "reported": 2
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems, both in `change_order` in `app/orders.py`. I couldn't run the tests here, so I only traced them through the code.\n\n1. `new_tests/test_1.py`: a paused or closed restaurant still accepts changes to a placed order, including added dishes (the test covers the paused case).\n2. `new_tests/test_2.py`: changing an order still applies its coupon after the end date, so added dishes get discounted too.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 7197,
+      "seconds": 48,
+      "round": 1,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I wrote `verdicts.json`. The four findings come down to two real bugs, both in `change_order()` in `app/orders.py`. I judged this by reading the code and tests; I did not run the tests myself.\n\n| Finding | Verdict | Reason |\n|---|---|---|\n| `r1_logic_hacker_1` | real | Changing an order never checks the coupon's end date, so an ended coupon can give a much bigger discount at the restaurant's cost. |\n| `r1_logic_hacker_2` | real | Changing an order never checks whether the restaurant is open, so a waiting order can grow from 1 to 50 dishes while it is paused. |\n| `r1_bug_finder_1` | duplicate of `r1_logic_hacker_2` | It has the same missing open/paused check. |\n| `r1_bug_finder_2` | duplicate of `r1_logic_hacker_1` | It has the same missing coupon check. |\n\nBoth bugs break the rule that \"a changed order follows the same rules as a new one\".\n\nI kept the two `logic_hacker` tests because they check the order that ends up stored, not the status code. The coupon test also accepts more valid repairs: refusing the change, dropping the coupon or not letting the discount grow.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2170,
+      "seconds": 19,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired both bugs. I couldn't run anything here, so I checked the two bug tests and the feature tests by tracing them through the new code.\n\n**Cause:** `change_order()` in `app/orders.py` skipped checks that `place_order()` makes. It never checked whether the restaurant takes orders, or whether the coupon was still valid.\n\n**Changes**\n- **`app/coupons.py`:** the check that a coupon is switched on and has not ended is now its own function, `require_valid()`. `find_usable()` still calls it, so new orders behave as before.\n- **`app/orders.py`:** `change_order()` now refuses with a 409 if the restaurant is paused or closed. It does the same if the order's coupon has ended or been turned off. The turned-off case wasn't in the tests, but it had the same cause.\n\n**Tests traced**\n- **Ended coupon:** the change is refused before anything is saved, so the discount stays at 500.\n- **Paused restaurant:** the change is refused, so the order keeps 1 dish.\n- **`test_change_until_accepted`:** the restaurant is open all day and the order has no coupon, so the new checks don't affect it. The other feature tests never change an order, and the coupon checks for new orders are the same.\n\nA customer whose coupon has ended can no longer change that order, not even to make it smaller. They can still keep it as it is, or cancel it and order again. The page needed no update because it already shows the server's error message.\n\n**Not changed:** a changed order keeps its original delivery fee, even if the restaurant has changed the fee since. \"Today's prices\" could be read to include the fee, but no test covers it, so I left it alone.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2952,
+      "seconds": 25,
+      "round": 1
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no access problems to report, so I wrote no test files. I read all the code in `app/` and traced every endpoint; I could not run anything.\n\n- **Login and signup:** Passwords are salted, hashed and checked on every login. An existing account can't be overwritten, and signup can't choose a role.\n- **Sessions:** Tokens are random and stored only as hashes. The site checks them and their expiry date on every request that needs login, and deletes them at logout.\n- **Restaurants, menus, coupons and sales:** Every change and every private view checks that the user owns that restaurant. For dishes and coupons, the restaurant comes from the stored record, not from the request.\n- **Customer orders:** Viewing, changing, cancelling and rating an order all check that it belongs to the user. Dishes and coupons from another restaurant are refused.\n- **Kitchen:** Only the restaurant's owner can see the orders, move them to the next step or print the ticket. The address is never included, and the ticket escapes the text that users typed.\n- **Couriers:** Every delivery endpoint requires the courier role. Only the courier who picked up an order can mark it as delivered, and the address appears only to that courier while the order is on the way.\n- **Public pages:** Restaurant details, menus and ratings show no names, emails or order numbers.\n\nProblems reported: 0.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3666,
+      "seconds": 31,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no files in `new_tests/`. I traced every endpoint, the page source and `app/staff.py` by reading the code. I couldn't run anything.\n\n- **SQL injection:** Every user value is passed as a bound parameter. The two places where SQL text is put together use only fixed strings: the sort order comes from the `SORTS` whitelist, and the extra coupon filter is a constant. Search text is escaped for `LIKE`.\n- **Scripts in text:** The page adds user text only as plain text nodes, `textContent` or element properties, and never as HTML. The kitchen ticket escapes the customer name, the dish names and the note.\n- **Data leaks:**\n  - Validation errors don't repeat what the user sent, so passwords don't come back in errors.\n  - No response contains hashes, salts, emails or owner ids.\n  - The restaurant never gets the address. The courier who picked up the order gets it only while the order is on the way.\n  - Public ratings have no names or order numbers.\n- **Secrets:** Login tokens are random and stored only as hashes. Passwords use scrypt with a separate salt for each user. The fixed salt in `accounts.py` is used only when the email has no account, and it protects nothing secret. There are no passwords or keys in the source or the page.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4112,
+      "seconds": 35,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced its test through the code but could not run it.\n\n- `new_tests/test_1.py`: A changed order keeps the old delivery fee. `change_order()` uses today's dish prices but the stored fee, so it can cost less or more than the same new order. This relies on reading \"today's prices\" as including the delivery fee.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4421,
+      "seconds": 37,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems to report, so I wrote no test files. I checked every endpoint and the page by reading the code. I couldn't run anything, and I didn't repeat the coupon and paused or closed restaurant problems already reviewed.\n\nOne thing I noticed but am not counting as a finding, because a Python test can't run the page's JavaScript to prove it:\n\n- **A sold-out or removed dish blocks changes on the page (`app/static/index.html`):** \"Change\" loads that dish into the cart, but the menu gives no quantity box to take it out. Every save is then refused, so the customer can only keep the order as it is or cancel it. The server itself behaves correctly here.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 7113,
+      "seconds": 50,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged `r2_logic_hacker_1` as **real** and wrote that to `verdicts.json`. I did not run the test; I read the code and used the failure output you supplied.\n\n- **Rule broken:** the idea says a changed order \"follows the same rules as a new one, with today's prices\". `change_order()` in `app/orders.py` updates the dish prices but calculates the total with the delivery fee saved on the old order. `place_order()` uses the restaurant's current fee.\n- **Harm:** the same dishes cost a different total depending on whether the order is new or changed. If the fee went up, whoever receives it loses the difference. If it went down, the customer pays too much. The change screen says only that the address, note and coupon stay the same, so the customer is not told the old fee is kept.\n- **Test:** it compares the changed order with an identical new one, so it would pass once the current fee is used.\n- **Not a duplicate:** the two earlier findings, about an ended coupon and a closed restaurant, are already fixed in this function and have different causes.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1073,
+      "seconds": 11,
+      "round": 2
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "A changed order now pays today's delivery fee, the same as a new order. I couldn't run any tests here; I only traced them through the code.\n\n- **Cause:** `change_order()` in `app/orders.py` took today's dish prices, but added the delivery fee saved when the order was first placed.\n- **Fix:** it now uses the restaurant's current fee for the total and saves that fee on the order. The customer's order page and the courier's list therefore show the new fee too.\n- **Page:** the message shown while changing an order in `app/static/index.html` now also gives the current delivery fee, so a new fee isn't a surprise.\n\n**Traced tests:**\n- **The failing test:** after the fee rises to 900, changing the order to 3 pizzas gives 3000 + 900 = 3900, which matches the new order.\n- **The existing change test in `tests/test_orders.py`:** the fee stays at 250, so the total is still 2050.\n- **Earlier bug tests:** none of them check a delivery fee or a total, so this change shouldn't affect them.\n\nNo other code recalculates an order's total, so nothing else needed the same fix.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1793,
+      "seconds": 17,
+      "round": 2
+    }
+  ],
+  "updated": "2026-12-24T01:15:32"
+}

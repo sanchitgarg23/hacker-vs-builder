@@ -1,0 +1,255 @@
+{
+  "idea": "Team Tasks: a site where teams plan their work together, with invitations, roles, tasks and comments.\n\nTeams and roles\n- Everybody can start a team and becomes its owner. A team has exactly one owner, who can give the team to another member and then becomes an admin.\n- Admins run the team: rename it, invite and remove people, and edit all tasks. Only the owner can make somebody an admin, take that role away from an admin, or remove an admin.\n- Members create tasks and edit the ones they created or that are assigned to them. Guests can only read and comment.\n- People outside a team see nothing of it. When somebody leaves or is removed, all their access to the team ends at once, and their tasks become unassigned.\n\nInvitations\n- Owners and admins invite people by email. Only the account with that email can accept. This version does not send mail or check that an email belongs to the person: invitations are shown on the site.\n- An invitation is valid for 7 days.\n\nTasks\n- A task has a title, a description, a status (todo, doing, done), and can have a due date and one assignee. Guests cannot be assignees.\n- A task can wait for another task of the same team. It can be done only when that other task is done.\n- Managers and the person who created a task can delete it.\n- A task is overdue when its due date has passed and it is not done.\n\nComments\n- Everybody in the team can comment. People edit their own comments. They can delete their own, and managers can delete all.\n\nSearch finds tasks and comments in all teams of the user, and in no others. The team page shows a summary, the open tasks of each member and the latest activity.",
+  "demo": false,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-24T01:12:15",
+  "built": true,
+  "round": 2,
+  "features": {
+    "test_contract.py": "pass",
+    "test_tasks.py": "pass",
+    "test_teams.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_logic_hacker_1",
+      "file": "test_r1_logic_hacker_1.py",
+      "agent": "logic-hacker",
+      "round": 1,
+      "title": "A task stays done after the task it waits for is reopened, so the waiting rule can be cheated.",
+      "status": "fixed",
+      "reason": "The idea says a waiting task can be done only when the other task is done, and change_task already refuses to make a done task wait for an unfinished one, yet reopening the first task silently creates that same forbidden state and misleads the team about finished work. The test is fair: it accepts refusing the reopening, reopening the waiting task or ending the waiting.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_reopening_a_task_does_not_leave_a_waiting_task_done\nclient = <starlette.testclient.TestClient object at 0xffffa065cc20>\nnew_user = <function new_user.<locals>.make at 0xffffa02cede0>\n\n    def test_reopening_a_task_does_not_leave_a_waiting_task_done(client, new_user):\n        owner = new_user()\n    \n        def send(method, url, status, body=None):\n            response = client.request(method, url, headers=owner, json=body)\n            if response.status_code != status:\n                raise RuntimeError(f\"{method} {url}: {response.status_code} {response.text}\")\n            return response.json()\n    \n        team = send(\"POST\", \"/api/teams\", 201, {\"name\": \"Crew\"})[\"id\"]\n        tasks = f\"/api/teams/{team}/tasks\"\n        first = send(\"POST\", tasks, 201, {\"title\": \"Build\"})[\"id\"]\n        second = send(\"POST\", tasks, 201, {\"title\": \"Ship\", \"waits_for\": first})[\"id\"]\n        send(\"PATCH\", f\"/api/tasks/{first}\", 200, {\"status\": \"done\"})\n        send(\"PATCH\", f\"/api/tasks/{second}\", 200, {\"status\": \"done\"})\n    \n        # The site may refuse this, reopen the waiting task too, or end the waiting.\n        client.patch(f\"/api/tasks/{first}\", headers=owner, json={\"status\": \"todo\"})\n    \n        build = send(\"GET\", f\"/api/tasks/{first}\", 200)\n        ship = send(\"GET\", f\"/api/tasks/{second}\", 200)\n>       assert not (\n            ship[\"status\"] == \"done\"\n            and ship[\"waits_for\"] == first\n            and build[\"status\"] != \"done\"\n        ), \"a task is done although the task it waits for is not done\"\nE       AssertionError: a task is done although the task it waits for is not done\nE       assert not ('done' == 'done'\nE         \nE           done and 1 == 1 and 'todo' != 'done')\n\ntests/test_file.py:36: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_bug_finder_1",
+      "file": "test_r1_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 1,
+      "title": "Search misses tasks and comments when an accented or non-Latin letter differs only in case.",
+      "status": "fixed",
+      "reason": "Search is meant to ignore case (the site's own test finds 'blue' with 'BLUE'), but SQLite's LIKE does so only for ASCII letters, so a user searching '\u00fcber' is told that the existing task '\u00dcber den Plan' does not exist. The test checks only plain case differences in ordinary words, which any Unicode-aware repair satisfies.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_search_ignores_case_of_non_ascii_letters\nclient = <starlette.testclient.TestClient object at 0xffffae8dcc20>\nnew_user = <function new_user.<locals>.make at 0xffffae54f100>\n\n    def test_search_ignores_case_of_non_ascii_letters(client, new_user):\n        headers = new_user()\n        team = client.post(\"/api/teams\", json={\"name\": \"B\u00fcro\"}, headers=headers)\n        if team.status_code != 201:\n            raise RuntimeError(\"could not create the team\")\n        task = client.post(\n            f\"/api/teams/{team.json()['id']}/tasks\", json={\"title\": \"\u00dcber den Plan\"}, headers=headers\n        )\n        if task.status_code != 201:\n            raise RuntimeError(\"could not create the task\")\n        task_id = task.json()[\"id\"]\n        comment = client.post(\n            f\"/api/tasks/{task_id}/comments\", json={\"text\": \"\u00c9crire demain\"}, headers=headers\n        )\n        if comment.status_code != 201:\n            raise RuntimeError(\"could not create the comment\")\n    \n        by_title = client.get(\"/api/search\", params={\"q\": \"\u00fcber\"}, headers=headers)\n        by_comment = client.get(\"/api/search\", params={\"q\": \"\u00e9crire\"}, headers=headers)\n    \n        assert by_title.status_code == 200 and by_comment.status_code == 200\n>       assert [t[\"task_id\"] for t in by_title.json()[\"tasks\"]] == [task_id]\nE       assert [] == [1]\nE         \nE         Right contains one more item: 1\nE         Use -v to get more diff\n\ntests/test_file.py:33: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r2_input_hacker_1",
+      "file": "test_r2_input_hacker_1.py",
+      "agent": "input-hacker",
+      "round": 2,
+      "title": "The site serves pages at /docs and /redoc that run scripts from another website.",
+      "status": "fixed",
+      "reason": "CONTRACT.md forbids outside services and files from other websites, but FastAPI's default /docs and /redoc pages load scripts from cdn.jsdelivr.net on the site's own origin, where the login token sits in localStorage. The test accepts any fair repair: pages switched off, refused or using only own files.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_no_page_runs_scripts_from_another_website\nclient = <starlette.testclient.TestClient object at 0xffff8d94cad0>\n\n    def test_no_page_runs_scripts_from_another_website(client):\n        if client.get(\"/\").status_code != 200:\n            raise RuntimeError(\"the site does not serve its page\")\n    \n        foreign = []\n        for path in (\"/\", \"/docs\", \"/redoc\"):\n            response = client.get(path)\n            if response.status_code != 200:\n                continue  # the page does not exist or is refused: fine\n            own = str(response.url)\n            for source in re.findall(r\"<script[^>]*\\ssrc\\s*=\\s*[\\\"']([^\\\"']+)\", response.text, re.I):\n                address = urljoin(own, source)\n                if urlsplit(address).netloc != urlsplit(own).netloc:\n                    foreign.append((path, address))\n    \n>       assert foreign == [], f\"scripts from other websites run on this site: {foreign}\"\nE       AssertionError: scripts from other websites run on this site: [('/docs', 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js'), ('/redoc', 'https://cdn.jsdelivr.net/npm/redoc@2/bundles/redoc.standalone.js')]\nE       assert [('/docs', 'h...andalone.js')] == []\nE         \nE         Left contains 2 more items, first extra item: ('/docs', 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js')\nE         Use -v to get more diff\n\ntests/test_file.py:33: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_bug_finder_1",
+      "file": "test_r2_bug_finder_1.py",
+      "agent": "bug-finder",
+      "round": 2,
+      "title": "The page gives no way to change a task's title, description or due date.",
+      "status": "fixed",
+      "reason": "The idea says members and managers edit tasks, but the page only ever saves status and assignee, so a typo or a moved deadline can only be fixed by deleting the task and losing its comments. The test reads the source, but it recognises the usual repairs (a title sent from a prompt or a second form field).",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_page_can_change_a_task_title\nclient = <starlette.testclient.TestClient object at 0xffff97bfcad0>\n\n    def test_page_can_change_a_task_title(client):\n        response = client.get(\"/\")\n        if response.status_code != 200 or \"/tasks\" not in response.text:\n            raise RuntimeError(\"the page could not be read\")\n    \n        title_as_data = re.findall(\n            r\"\"\"\\btitle\\s*:\"\"\"                  # { title: ... }\n            r\"\"\"|[{,]\\s*title\\s*(?=[,}])\"\"\"     # { title }\n            r\"\"\"|\\bname\\s*[=:]\\s*[\"']title[\"']\"\"\"  # a form field called title\n            r\"\"\"|\\.title\\s*=(?!=)[^;\\n]*prompt\"\"\",\n            response.text,\n        )\n    \n        # Now: the new-task input and the body it sends. Editing needs at least one more.\n>       assert len(title_as_data) > 2, \"the page has no way to change the title of a task\"\nE       AssertionError: the page has no way to change the title of a task\nE       assert 2 > 2\nE        +  where 2 = len(['name=\"title\"', 'title:'])\n\ntests/test_file.py:28: AssertionError",
+      "fixed_in_round": 2
+    },
+    {
+      "id": "r2_bug_finder_2",
+      "file": "test_r2_bug_finder_2.py",
+      "agent": "bug-finder",
+      "round": 2,
+      "title": "The page gives no way to rename a team.",
+      "status": "fixed",
+      "reason": "The idea says admins can rename the team and the API supports it, but no control on the page calls PATCH /api/teams/{id}, so owners and admins cannot do it on the site. This is a separate missing control from task editing, and a normal repair using the page's api('PATCH', ...) helper passes the test.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_page_can_rename_a_team\nclient = <starlette.testclient.TestClient object at 0xffff88104c20>\n\n    def test_page_can_rename_a_team(client):\n        response = client.get(\"/\")\n        if response.status_code != 200:\n            raise RuntimeError(\"the page could not be read\")\n    \n        targets = re.findall(r\"\"\"[\"'`]PATCH[\"'`]\\s*,\\s*([^,\\n]+?)\\s*,\"\"\", response.text)\n        if not targets:\n            raise RuntimeError(\"the page's PATCH requests could not be found\")\n    \n        team_targets = [\n            target\n            for target in targets\n            if not (\"/tasks/\" in target or \"/comments/\" in target\n                    or \"members\" in target or target.startswith(\"url\"))\n        ]\n    \n>       assert team_targets, \"the page never sends the request that renames a team\"\nE       AssertionError: the page never sends the request that renames a team\nE       assert []\n\ntests/test_file.py:27: AssertionError",
+      "fixed_in_round": 2
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_logic_hacker_1",
+        "r1_bug_finder_1"
+      ],
+      "reason": "2 of 2 bugs fixed, nothing broken"
+    },
+    {
+      "round": 2,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r2_input_hacker_1",
+        "r2_bug_finder_1",
+        "r2_bug_finder_2"
+      ],
+      "reason": "3 of 3 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I read all of `app/` and traced every endpoint by hand; nothing was run.\n\n- **Login and signup:** Passwords are salted, hashed with scrypt and compared safely. An unknown email can't log in, and a second signup with the same email gets 409. Emails are normalised the same way for signup, login and invitations.\n- **Sessions:** Tokens are random 256-bit values, and only their hashes are stored. The token and its expiry are checked on every logged-in request. Logout deletes the session.\n- **Teams and roles:** Only the owner can make, demote or remove an admin, or give the team away. The owner can't be removed or demoted. Someone who is removed loses access at once, and their tasks become unassigned.\n- **Invitations:** Only the account with the invited email can accept or decline. Expired, closed and taken-back invitations are refused. An admin can't invite another admin. A removed member has no older invitation left to get back in with.\n- **Tasks:** Reading requires membership. Creating, editing and deleting follow the role, creator and assignee rules. Assignees and \"waits for\" tasks are checked against the same team.\n- **Comments:** Every action checks team membership. Only the author can edit, and only the author or a manager can delete.\n- **Search, summary and activity:** All three are limited to teams the user belongs to at that moment.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3543,
+      "seconds": 32,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no files in `new_tests/`. I traced the code by reading it; nothing was run.\n\n- **SQL injection:** every value from a user is passed as a `?` parameter. The one SQL command built with an f-string, the task list filter, joins only fixed text. Search escapes `!`, `%` and `_`.\n- **Scripts in text:** the page inserts user text only through `textContent` or `append` with strings, so it is never read as HTML. It has no `innerHTML` and builds no links from user text.\n- **Data leaks:**\n  - Every endpoint for a team, task or comment checks membership, and outsiders get 404. Search returns only results from the user's own teams.\n  - Invitations are visible only to the invited account and to the team's owner and admins.\n  - No response includes password hashes, salts or stored token hashes. Validation errors return only the field and the message, never the submitted value.\n  - Login does the same hashing work and gives the same answer for an unknown email as for a wrong password.\n- **Secrets in code:** there are none. Tokens and salts come from the `secrets` module, passwords are stored with salted scrypt, and session tokens are stored only as hashes. `NO_USER_SALT` is a constant, but it is only used for accounts that don't exist, so it protects nothing.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3495,
+      "seconds": 33,
+      "round": 1,
+      "reported": 0
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem. I traced it through the code by hand but couldn't run the test.\n\n1. `new_tests/test_1.py`: a finished task stays done after the task it waits for is reopened. `change_task` in `app/tasks.py` never checks the tasks waiting on the one being changed, so the rule \"done only when the other task is done\" can be bypassed.\n\nI also went through the other endpoints (accounts, teams and roles, invitations, comments, search, activity and summary) and found nothing in my area that I could prove.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4018,
+      "seconds": 37,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem worth filing. I traced its test through the code but haven't run it.\n\n1. `new_tests/test_1.py`: search ignores case only for A\u2013Z, so \"\u00fcber\" doesn't find \"\u00dcber\" and \"\u00e9crire\" doesn't find \"\u00c9crire\".\n\nNot filed, because a test that reads the HTML couldn't accept every correct way of building it: `app/static/index.html` has no control for renaming a team, or for editing a task's title, description or due date, although the server supports all of these.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 6429,
+      "seconds": 47,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged both findings `real` and wrote the verdicts to `verdicts.json`. I read the code and the tests but did not run anything.\n\n- **`r1_logic_hacker_1`: real.** The idea says a task can be done only when the task it waits for is done. `change_task` already refuses to make a done task wait for an unfinished one. Reopening the first task still creates that same state, so the team sees finished work that isn't allowed to be finished. The test is fair, because it accepts any of three repairs: refusing the reopening, reopening the waiting task, or ending the waiting.\n- **`r1_bug_finder_1`: real.** Search ignores case for the letters A to Z only, because it relies on SQLite's `LIKE`. Someone searching \"\u00fcber\" gets no result although the task \"\u00dcber den Plan\" exists. The site's own test expects \"BLUE\" to find \"blue\", so ignoring case is intended. The test checks only simple case differences, which any repair that handles all alphabets would pass.\n\nThey have separate causes, in `app/tasks.py` and `app/search.py`, so neither is a duplicate.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1681,
+      "seconds": 16,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired both bugs in `app/`. I couldn't run anything here; I traced the two bug tests and the affected feature tests through the new code, and they should pass.\n\n**Reopening a task (`app/tasks.py`)**\n- **Cause:** `change_task` only checked the task being changed, never the done tasks waiting for it.\n- **Repair:** moving a done task back to todo or doing is now refused with status 409 while a done task still waits for it. The message says which task to reopen first. Nothing is changed when it refuses, so \"Build\" stays done in the test.\n- **Why refuse:** the alternative was to reopen the waiting tasks automatically. That would change other people's tasks without them asking.\n\n**Search (`app/db.py`, `app/search.py`)**\n- **Cause:** SQLite's `LIKE` ignores case only for the letters A to Z.\n- **Repair:** search now uses a small `contains` function that ignores case in all alphabets. It covers task titles, descriptions and comments, so \"\u00fcber\" finds \"\u00dcber den Plan\" and \"\u00e9crire\" finds \"\u00c9crire demain\".\n- **Unchanged:** `%` and `_` are still matched as ordinary characters, and results still come only from the user's own teams. I removed the old `like` helper because nothing else used it.\n\nThe page needed no change: it already shows the server's error messages, and search results have the same format.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4012,
+      "seconds": 32,
+      "round": 1
+    },
+    {
+      "agent": "access-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I read `CONTRACT.md` and all of `app/`, and checked every endpoint for access problems. I found none I could prove, so I wrote no test files. I could not run anything; this comes from tracing the code.\n\n- **Login and signup:** passwords are salted and hashed, and an unknown email never matches. A second signup with the same email gets 409, including when only the letter case differs.\n- **Sessions:** tokens are random and stored only as hashes. Every request that needs login checks the token and its expiry, and logout deletes the session.\n- **Teams and roles:** every team endpoint checks membership first. Only the owner can make, demote or remove an admin, or give the team away. Removing someone ends their access and unassigns their tasks in one step.\n- **Invitations:** only the account with the invited email can accept or decline. Expired or closed invitations cannot be accepted, and admins cannot invite someone as admin.\n- **Tasks and comments:** permissions are checked against the team stored with the task, including for comments. Guests cannot create, edit, delete or be assigned tasks. People edit only their own comments, and only the author or a manager can delete one.\n- **Search, summary and activity:** results are limited to teams the user currently belongs to.\n\nI also considered that invitations sent by an admin stay valid after that admin is removed. The idea does not forbid this, and the remaining managers can see those invitations and take them back, so I did not report it.\n\nProblems reported: none.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3538,
+      "seconds": 32,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "input-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem, and it is low severity. I traced the test through the code but could not run it.\n\n1. `new_tests/test_1.py`: `/docs` and `/redoc` run scripts from `cdn.jsdelivr.net` on this site's origin, where the login token sits in `localStorage`. The contract forbids files from other websites. The cause is the FastAPI defaults left on in `create_app` in `app/main.py`. It only does harm if someone opens one of those pages and the outside file has been tampered with.\n\nI found no SQL injection, no user text that runs as script, no private data in responses or errors, and no secrets in the code.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 5162,
+      "seconds": 47,
+      "round": 2,
+      "reported": 1
+    },
+    {
+      "agent": "logic-hacker",
+      "ok": true,
+      "stop": null,
+      "summary": "I found no problems in my area, so I wrote no test files. I couldn't run anything; this comes from reading and tracing the code. The site has no shop, so I looked for ways to cheat the team, invitation and task rules.\n\n- **Roles and ownership:**\n  - An admin can't promote anyone to admin, or demote or remove another admin, including through an invitation.\n  - The owner can't leave or be demoted.\n  - Giving the team away swaps both roles in one transaction, so there is always exactly one owner.\n- **Invitations:**\n  - An invitation can't be accepted twice, or after it has expired, been declined or been taken back.\n  - Only the account with the invited email can accept it.\n  - A person can't have two valid invitations to the same team.\n- **Assignees:** guests and outsiders can't be assigned tasks. Becoming a guest, leaving or being removed unassigns a person's tasks.\n- **Waiting tasks:**\n  - Circles and tasks from other teams are refused.\n  - A task can't be finished early, even if one request changes both its status and the task it waits for.\n  - The fix for reopening a task holds. Deleting a task clears the wait on it, which the existing tests expect.\n- **Comments, search, summary and activity:** each checks team membership. Comment edit and delete rights match the rules, and the overdue and open-task counts are correct.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 3556,
+      "seconds": 31,
+      "round": 2,
+      "reported": 0
+    },
+    {
+      "agent": "bug-finder",
+      "ok": true,
+      "stop": null,
+      "summary": "I found two problems, both features from the idea that the page doesn't offer. I couldn't run the tests here, so I only traced them by hand. Both read the page source, so a fix written in an unusual style could still fail them.\n\n1. `new_tests/test_1.py`: the page can't change a task's title, description or due date, so fixing one means deleting the task, and its comments, and adding it again.\n2. `new_tests/test_2.py`: the page has no way for owners or admins to rename a team, although the server supports it.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 8485,
+      "seconds": 61,
+      "round": 2,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged all three findings `real`, with no duplicates, and wrote the verdicts to `verdicts.json`. I read the code and tests but didn't run anything.\n\n- **r2_input_hacker_1: real.** The contract says \"no files from other websites\". FastAPI's default `/docs` and `/redoc` pages load scripts from `cdn.jsdelivr.net` on the site's own origin. The login token is kept in `localStorage` there, so a replaced script could read it. The test accepts any fair repair, such as switching the pages off or using only own files.\n- **r2_bug_finder_1: real.** The idea lets members and managers edit tasks, but the page only ever saves status and assignee. To fix a typo or move a deadline, people must delete the task and lose its comments. The test only reads the page's source, so an unusual repair, such as reusing the new-task form for editing, could still fail it. The common repairs pass.\n- **r2_bug_finder_2: real.** The idea lets admins rename the team and the API supports it, but nothing on the page sends that request. It needs its own control, so it isn't a duplicate of the task-editing finding. A normal repair using the page's own `api('PATCH', ...)` helper would pass the test.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2296,
+      "seconds": 21,
+      "round": 2
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I repaired all three bugs. I couldn't run anything here, so I checked the three tests by tracing them through the new code.\n\n- **Scripts from another website:** the built-in `/docs` and `/redoc` pages are now switched off in `app/main.py`. Both return 404, so no page on the site loads outside scripts.\n- **Editing a task:** each task in `app/static/index.html` now has an \"Edit\" button. It opens a form in the task panel, already filled with the title, description and due date.\n    - The due date is only sent if you changed it, and clearing the field removes it.\n    - If saving fails, what you typed stays in the form.\n- **Renaming a team:** owners and admins now see a \"Rename team\" button under the team name. Cancelling the prompt changes nothing.\n\nThe API routes, their permission checks and the database are unchanged, so the earlier feature and bug tests should not be affected.\n\n- **Edit button visibility:** \"Edit\" shows for everyone, like the other task buttons, and the server refuses people who may not edit that task.\n- **Not fixed:** the page still can't change which task an existing task waits for, although the API allows it. That wasn't in the reported bugs, so I left it.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 5621,
+      "seconds": 46,
+      "round": 2
+    }
+  ],
+  "updated": "2026-12-24T01:20:42"
+}

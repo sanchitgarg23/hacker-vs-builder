@@ -111,6 +111,8 @@ def call_agent(claude, name, prompt, folder):
         entry["summary"] = text[-2000:]
         entry["models"] = sorted(answer.get("modelUsage") or {})
         entry["output_tokens"] = (answer.get("usage") or {}).get("output_tokens")
+        entry["usage"] = answer.get("modelUsage")
+        entry["cost_usd"] = answer.get("total_cost_usd")
         if not entry["ok"]:
             if re.search(r"\blimit\b.*\breset|hit your .*limit|usage limit|out of .*usage", text, re.I | re.S):
                 entry["stop"] = "Claude usage limit reached: " + text[:300]
@@ -120,6 +122,7 @@ def call_agent(claude, name, prompt, folder):
         os.killpg(process.pid, signal.SIGKILL)
         process.communicate()
         entry["summary"] = f"Stopped after the time limit of {minutes} minutes."
+        entry["timed_out"] = True
     except KeyboardInterrupt:
         stop_agents()
         raise
@@ -128,6 +131,40 @@ def call_agent(claude, name, prompt, folder):
             running.discard(process)
     entry["seconds"] = round(time.time() - started)
     return entry
+
+
+# ---------- What an agent gets ----------
+
+
+def prepare_folder(folder, site, agent):
+    """Fill an agent's folder: the site, its tests, the contract and the agent's own instructions."""
+    (folder / ".claude/agents").mkdir(parents=True)
+    shutil.copy(HERE / ".claude/agents" / f"{agent}.md", folder / ".claude/agents")
+    shutil.copy(HERE / "CONTRACT.md", folder)
+    for part in ("tests", "bugs", "new_tests"):
+        (folder / part).mkdir()
+    if (site / "app").exists():
+        referee.copy_app(site / "app", folder / "app")
+    for test in site.glob("tests/test_*.py"):
+        shutil.copy(test, folder / "tests")
+
+
+def attack_prompt(idea, limit):
+    """The task for everybody who looks for bugs. All hackers get the same words."""
+    return (
+        f"The site in app/ was built from this idea: {idea}\n\n"
+        f"Look for problems in your area. Report at most {limit}, the most serious first. "
+        "Reporting none is a valid result.\n\n"
+        "For each problem write one file: new_tests/test_1.py, new_tests/test_2.py and so on. In each file:\n"
+        "- Start with a docstring. Its first line says what is wrong in one short sentence. "
+        "Then say who is harmed and which code causes it.\n"
+        "- Write exactly one test function. It must pass on a correct site and fail with an `assert` on this one.\n"
+        "- Use a plain `raise RuntimeError(...)` if the preparation goes wrong, so that only the problem itself "
+        "can fail an `assert`.\n"
+        "- Accept every correct answer the site could give. For example, a refusal may be 403 or 404.\n"
+        "- Use only the fixtures described in CONTRACT.md. Do not skip or mark tests.\n\n"
+        "Changes to app/ and tests/ are ignored. Finish with one short line for each problem."
+    )
 
 
 # ---------- One run ----------
@@ -163,15 +200,7 @@ class Run:
         """A temporary copy of the site, with nothing else from this project in it."""
         with tempfile.TemporaryDirectory(prefix="hvb-agent-") as name:
             folder = Path(name).resolve()
-            (folder / ".claude/agents").mkdir(parents=True)
-            shutil.copy(HERE / ".claude/agents" / f"{agent}.md", folder / ".claude/agents")
-            shutil.copy(HERE / "CONTRACT.md", folder)
-            for part in ("tests", "bugs", "new_tests"):
-                (folder / part).mkdir()
-            if (self.site / "app").exists():
-                referee.copy_app(self.site / "app", folder / "app")
-            for test in self.site.glob("tests/test_*.py"):
-                shutil.copy(test, folder / "tests")
+            prepare_folder(folder, self.site, agent)
             for part, findings in (("bugs", bugs), ("new_tests", new_tests)):
                 for finding in findings:
                     shutil.copy(self.bug_file(finding), folder / part)
@@ -245,20 +274,7 @@ class Run:
         self.say("Hackers and the bug finder are looking for problems")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
         known = "\n".join(f"- {f['title']} ({f['status'].replace('_', ' ')})" for f in reviewed)
-        prompt = (
-            f"The site in app/ was built from this idea: {self.state['idea']}\n\n"
-            f"Look for problems in your area. Report at most {MAX_FINDINGS}, the most serious first. "
-            "Reporting none is a valid result.\n\n"
-            "For each problem write one file: new_tests/test_1.py, new_tests/test_2.py and so on. In each file:\n"
-            "- Start with a docstring. Its first line says what is wrong in one short sentence. "
-            "Then say who is harmed and which code causes it.\n"
-            "- Write exactly one test function. It must pass on a correct site and fail with an `assert` on this one.\n"
-            "- Use a plain `raise RuntimeError(...)` if the preparation goes wrong, so that only the problem itself "
-            "can fail an `assert`.\n"
-            "- Accept every correct answer the site could give. For example, a refusal may be 403 or 404.\n"
-            "- Use only the fixtures described in CONTRACT.md. Do not skip or mark tests.\n\n"
-            "Changes to app/ and tests/ are ignored. Finish with one short line for each problem."
-        )
+        prompt = attack_prompt(self.state['idea'], MAX_FINDINGS)
         if known:
             prompt += "\n\nThese were already reviewed. Do not report them again:\n" + known
         with ThreadPoolExecutor(len(HACKERS)) as pool:

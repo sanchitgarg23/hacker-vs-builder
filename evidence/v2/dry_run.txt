@@ -1,0 +1,38 @@
+DRY RUN: stand-in agents. These numbers say nothing about real agents.
+0 of 18 runs are done, 18 to go
+gym 1 general-1                  finished, 4 findings, 2 hidden bugs, 1 s
+gym 1 general-4                  finished, 4 findings, 2 hidden bugs, 1 s
+gym 1 access-hacker              finished, 1 findings, 1 hidden bugs, 1 s
+gym 1 general-3                  finished, 4 findings, 2 hidden bugs, 1 s
+gym 1 general-2                  finished, 4 findings, 2 hidden bugs, 1 s
+gym 1 input-hacker               finished, 1 findings, 1 hidden bugs, 1 s
+gym 1 general-cheap              finished, 4 findings, 2 hidden bugs, 1 s
+gym 1 logic-hacker               finished, 2 findings, 2 hidden bugs, 1 s
+gym 1 bug-finder                 finished, 1 findings, 1 hidden bugs, 1 s
+tasks 1 general-1                finished, 4 findings, 2 hidden bugs, 1 s
+tasks 1 general-4                finished, 4 findings, 2 hidden bugs, 1 s
+tasks 1 access-hacker            finished, 2 findings, 2 hidden bugs, 1 s
+tasks 1 general-3                finished, 4 findings, 2 hidden bugs, 1 s
+tasks 1 general-2                finished, 4 findings, 2 hidden bugs, 1 s
+tasks 1 input-hacker             finished, 1 findings, 1 hidden bugs, 1 s
+tasks 1 general-cheap            finished, 4 findings, 2 hidden bugs, 1 s
+tasks 1 logic-hacker             finished, 1 findings, 1 hidden bugs, 1 s
+tasks 1 bug-finder               finished, 1 findings, 1 hidden bugs, 1 s
+
+Bugs found of 10. Averages over the complete repeats.
+
+Setup            Repeats  Found  Range     False alarms  For review  Seconds  Output tokens
+One agent        1        4.0    4 to 4    2.0           0.0         2        200
+Same agent x4    1        4.0    4 to 4    8.0           0.0         8        800
+Team             1        10.0   10 to 10  0.0           0.0         8        800
+One cheap agent  1        4.0    4 to 4    2.0           0.0         2        200
+
+Kind      Hidden  One agent  Same agent x4  Team  One cheap agent
+access    3       3.0        3.0            3.0   3.0
+business  3       1.0        1.0            3.0   1.0
+input     2       0.0        0.0            2.0   0.0
+ordinary  2       0.0        0.0            2.0   0.0
+easy      3       0.0        0.0            3.0   0.0
+medium    4       2.0        2.0            4.0   2.0
+hard      3       2.0        2.0            3.0   2.0
+
