@@ -35,3 +35,11 @@
 - **Three runs at a time.** Seconds are the sum of all runs in a setup, so they do not depend on this.
 - **Small test:** the gym app, because it is first in the list.
 - **`--setups`** picks setups by name. It changes only which runs are started and shown, so the fingerprint and all earlier results stay valid.
+
+## v2 hard test
+
+These rules come from `V2_HARD_PLAN.md`. They were written here before the first real run and must not change.
+
+- **Pilot:** "One agent" and "One cheap agent" once each. The better of the two decides. 11 or 12 of 12 bugs: too easy, no more runs, the report says that one agent is enough at this size. 3 to 10: good, wait for "continue". 0 to 2: too hard or unfair, stop and show the missed bugs.
+- **Full test, 3 repeats:** the team wins if it finds at least 2 more bugs on average than "Same agent x4". It loses if it finds at least 2 fewer. Anything else is too close to tell, and then the cheaper setup is the better choice.
+- **This is the last attempt.** The test is not made harder again to let the team win.
