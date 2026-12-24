@@ -54,7 +54,7 @@ Some sites have an owner's login that is set from outside; the top of `app/main.
 
 `--rounds` sets the number of rounds. The default is 2.
 
-One hunter on Sonnet looks for every kind of bug. To send the four specialists on Opus instead (access, input, logic and ordinary bugs), add `--team` to any of these commands:
+One hunter on Sonnet looks for every kind of bug. To send the four specialists instead (access, input and logic bugs on Opus, ordinary bugs on Sonnet), add `--team` to any of these commands:
 
 ```bash
 .venv/bin/python run.py --demo --rounds 1 --team

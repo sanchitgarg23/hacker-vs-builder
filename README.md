@@ -20,7 +20,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | What was tested | Result |
 |---|---|
 | Hidden bugs found by one low-cost agent | **32 of 32**, across 5 apps, with 0 false alarms |
-| Real, unplanted bugs found while building those apps | **34**, all proven by a test and then fixed |
+| Real, unplanted bugs found while building those apps | **34**, found by the four specialists (not the single hunter), all proven by a test and then fixed |
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Automated tests of the project itself | 73 pass |
 
@@ -87,4 +87,4 @@ Each run writes a `report.html` that updates while the agents work. All commands
 - It tests the server. It does not click through pages in a browser.
 - Finding no bugs does not prove that a site is safe.
 
-Built with Python, Docker, pytest, FastAPI and Claude Code.
+Built with Python, Docker, pytest, FastAPI and Claude Code. MIT licence, see [LICENSE](LICENSE).
