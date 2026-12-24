@@ -86,3 +86,6 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 
 - **`hunter-v5.md`** is `hunter.md` word for word, plus two parts: uploaded files and payments. It is another version of the one hunter, not another agent, so only one of the two is ever the default. It was committed before the print shop or any of its bugs existed. It does not change after that.
 - **Its two new parts are general questions** about any site with uploads or payments, written without a site in mind.
+- **The print shop** is in `print_shop/`, with the same small modules for accounts, sessions, time and the database as the benchmark apps. Its picture checks read the structure of PNG and JPEG files with the standard library, because the referee's image has no picture library and `requirements.txt` stays as it is.
+- **The simulated bank** is a part of the site (`bank.py`). It gives the shop a token for a card. The full number and the security code are never stored.
+- **`run.py --demo-prints [buggy|clean]`** starts from the print shop, like `--demo-pages` does from the page store.

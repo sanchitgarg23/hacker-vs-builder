@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell Prints</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 56rem; margin: 0 auto; padding: 1rem; color: #22282e; }
+  section { border: 1px solid #d5dbe1; border-radius: 8px; padding: 0 1rem 1rem; margin: 1rem 0; }
+  .item { border-top: 1px solid #e6eaee; padding: .5rem 0; overflow-wrap: anywhere; }
+  .item img { max-height: 5rem; max-width: 8rem; vertical-align: middle; margin-right: .5rem; }
+  input, select, button { font: inherit; padding: .3rem .5rem; margin: .15rem .15rem .15rem 0; max-width: 100%; box-sizing: border-box; }
+  button { cursor: pointer; }
+  #message { min-height: 1.5rem; font-weight: 600; position: sticky; top: 0; background: #fff; }
+  #message.error { color: #a3271f; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Inkwell Prints</h1>
+<p id="message" role="status"></p>
+<section id="shared" hidden><h2>A picture for you</h2><div id="shared-picture"></div></section>
+<section>
+  <h2>Account</h2>
+  <form id="login">
+    <input name="email" type="email" placeholder="Email" aria-label="Email" required>
+    <input name="password" type="password" minlength="8" placeholder="Password" aria-label="Password" required>
+    <button value="login">Log in</button> <button value="signup">Sign up</button>
+  </form>
+  <div id="account" hidden><span id="who"></span> <button id="logout">Log out</button></div>
+</section>
+<section><h2>Prices</h2><div id="sizes"></div>
+  <p>Glossy paper costs $0.20 more for each print. 25 copies or more are 10% cheaper, 100 or more are 20% cheaper. Shipping is $4.90, and free from $40.</p></section>
+<section id="customer" hidden>
+  <h2>My pictures</h2>
+  <form id="upload"><input name="file" type="file" accept="image/png,image/jpeg" aria-label="Picture" required> <button>Upload</button></form>
+  <div id="pictures"></div>
+  <h2 id="basket-title">New order</h2>
+  <div id="basket"></div>
+  <form id="order">
+    <input name="address" placeholder="Address" aria-label="Address" minlength="5" maxlength="300" required>
+    <input name="code" placeholder="Discount code" aria-label="Discount code" maxlength="30">
+    <button value="price">Show the price</button> <button value="place">Save the order</button>
+    <button type="button" id="stop-change" hidden>Stop changing</button>
+  </form>
+  <p id="price"></p>
+  <h2>My orders</h2><div id="orders"></div>
+  <form id="pay" hidden>
+    <h2 id="pay-title"></h2>
+    <p>This is a simulation. Do not type a real card number. 4242 4242 4242 4242 always works.</p>
+    <select name="saved" aria-label="Card"></select>
+    <span id="new-card">
+      <input name="number" placeholder="Card number" aria-label="Card number" inputmode="numeric" autocomplete="off">
+      <input name="month" type="number" min="1" max="12" placeholder="Month" aria-label="Expiry month">
+      <input name="year" type="number" min="2000" max="2100" placeholder="Year" aria-label="Expiry year">
+      <input name="security" placeholder="Security code" aria-label="Security code" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label><input name="save" type="checkbox"> Save this card</label>
+    </span>
+    <button>Pay</button> <button type="button" id="stop-pay">Not now</button>
+  </form>
+  <h2>My cards</h2><div id="cards"></div>
+</section>
+<section id="receipt-box" hidden><h2>Receipt</h2><div id="receipt"></div></section>
+<section id="staff" hidden>
+  <h2>Orders to print</h2><div id="queue"></div>
+  <h2>Discount codes</h2>
+  <form id="new-code"><input name="code" placeholder="Code" aria-label="Code" minlength="3" maxlength="30" required>
+    <select name="kind" aria-label="Kind"><option value="percent">Percent off</option><option value="amount">Dollars off</option></select>
+    <input name="value" type="number" min="0.01" step="0.01" placeholder="How much" aria-label="How much" required>
+    <input name="minimum" type="number" min="0" step="0.01" placeholder="Smallest order in $" aria-label="Smallest order in dollars">
+    <label>Ends <input name="ends_at" type="datetime-local" required></label> <button>Add</button></form>
+  <div id="codes"></div>
+  <h2>Takings</h2><form id="takings"><input name="day" type="date" aria-label="Day" required> <button>Show</button></form><p id="numbers"></p>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const money = cents => '$' + (cents / 100).toFixed(2);
+const cents = value => Math.round(Number(value) * 100);
+const when = iso => iso ? new Date(iso).toLocaleString() : '';
+let token = localStorage.getItem('token');
+let me = null, sizes = { sizes: [], papers: {} }, basket = [], changing = null, paying = null, payKey = null;
+const previews = new Map();  // picture id -> address of the loaded picture
+
+function el(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(child => child !== null && child !== undefined));  // strings stay plain text
+  return node;
+}
+const item = (...children) => el('div', { className: 'item' }, ...children);
+const button = (text, action) => el('button', { type: 'button', onclick: () => attempt(action) }, text);
+const show = (id, rows, empty = 'Nothing here yet.') => $(id).replaceChildren(...(rows.length ? rows : [empty]));
+
+function say(text, error) {
+  $('message').textContent = text;
+  $('message').className = error ? 'error' : '';
+}
+
+function setToken(value) {
+  token = value;
+  if (value) localStorage.setItem('token', value); else {
+    localStorage.removeItem('token');
+    for (const address of previews.values()) URL.revokeObjectURL(address);
+    previews.clear();
+    basket = []; changing = paying = null;
+    $('receipt-box').hidden = true;
+    for (const id of ['order', 'pay', 'new-code']) $(id).reset();
+    for (const id of ['price', 'numbers']) $(id).textContent = '';
+  }
+}
+
+async function request(method, path, body, more = {}) {
+  const headers = { ...more };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
+  const response = await fetch('/api' + path, { method, headers, body: body === undefined || form ? body : JSON.stringify(body) });
+  if (!response.ok) {
+    if (response.status === 401 && path !== '/login') { setToken(null); await refresh(); }
+    const problem = (await response.json().catch(() => ({}))).detail;
+    throw new Error(Array.isArray(problem) ? problem.map(p => p.field + ': ' + p.message).join(', ') : problem || 'Something went wrong');
+  }
+  return response;
+}
+async function api(method, path, body, more) {
+  const response = await request(method, path, body, more);
+  return response.status === 204 ? null : response.json();
+}
+
+let busy = false;
+async function attempt(action) {
+  if (busy) return;  // a double click must not send anything twice
+  busy = true;
+  try {
+    const text = await action();
+    await refresh();
+    say(typeof text === 'string' ? text : 'Done.');
+  } catch (error) { say(error.message, true); } finally { busy = false; }
+}
+
+function onForm(id, action, clear = true) {
+  $(id).addEventListener('submit', event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.target));
+    attempt(async () => {
+      const text = await action(values, event.submitter);
+      if (clear) event.target.reset();
+      return text;
+    });
+  });
+}
+
+onForm('login', async (values, pressed) => {
+  const signup = pressed && pressed.value === 'signup';
+  setToken((await api('POST', signup ? '/signup' : '/login', values)).token);
+  return 'Welcome!';
+});
+$('logout').addEventListener('click', () => attempt(async () => { await api('POST', '/logout'); setToken(null); return 'Logged out.'; }));
+
+// Pictures
+
+onForm('upload', async values => {
+  const form = new FormData();
+  form.append('file', values.file);
+  await api('POST', '/pictures', form);
+  return 'Uploaded.';
+});
+
+async function preview(id) {
+  if (!previews.has(id)) previews.set(id, URL.createObjectURL(await (await request('GET', `/pictures/${id}/file`)).blob()));
+  return el('img', { src: previews.get(id), alt: '' });
+}
+
+async function pictureRow(p) {
+  const size = el('select', { ariaLabel: 'Size' }, ...sizes.sizes.map(s => el('option', { value: s.code }, s.name)));
+  const paper = el('select', { ariaLabel: 'Paper' }, ...Object.keys(sizes.papers).map(name => el('option', {}, name)));
+  const copies = el('input', { type: 'number', min: 1, max: 500, value: 1, ariaLabel: 'Copies' });
+  return item(await preview(p.id), `${p.name}, ${p.width} x ${p.height} `, el('br'), size, paper, copies,
+    button('Add to the order', () => {
+      basket.push({ picture_id: p.id, name: p.name, size: size.value, paper: paper.value, copies: +copies.value });
+      return 'Added.';
+    }),
+    button('Rename', async () => {
+      const name = prompt('New name', p.name);
+      if (name === null) return '';
+      await api('PATCH', '/pictures/' + p.id, { name });
+    }),
+    button('Share', async () => {
+      const shared = await api('POST', `/pictures/${p.id}/share`);
+      return `Anybody with this link can see the picture until ${when(shared.ends_at)}: ${location.origin}/#shared=${shared.token}`;
+    }),
+    p.shared_until ? button('Stop sharing', () => api('DELETE', `/pictures/${p.id}/share`)) : null,
+    button('Delete', async () => {
+      await api('DELETE', '/pictures/' + p.id);
+      basket = basket.filter(line => line.picture_id !== p.id);
+    }));
+}
+
+async function showShared() {
+  const found = location.hash.match(/^#shared=([\w-]+)$/);
+  $('shared').hidden = !found;
+  if (!found) return;
+  try {
+    const picture = await api('GET', '/shared/' + found[1]);
+    $('shared-picture').replaceChildren(el('p', {}, picture.name),
+      el('img', { src: `/api/shared/${found[1]}/file`, alt: picture.name, style: 'max-width: 100%' }));
+  } catch (error) { $('shared-picture').textContent = error.message; }
+}
+window.addEventListener('hashchange', showShared);
+
+// Orders
+
+const lineText = l => `${l.copies} x ${l.picture_name || l.name}, ${l.size}, ${l.paper}`;
+const priceText = p => `Prints ${money(p.prints_cents)}, discount ${money(p.discount_cents)}, shipping ${money(p.shipping_cents)}, total ${money(p.total_cents)}`;
+
+onForm('order', async (values, pressed) => {
+  const body = { ...values, lines: basket.map(({ name, ...line }) => line) };
+  if (!basket.length) throw new Error('Add a picture to the order first.');
+  if (pressed && pressed.value === 'price') {
+    $('price').textContent = priceText(await api('POST', '/quote', { lines: body.lines, code: body.code }));
+    return '';
+  }
+  const order = changing ? await api('PUT', '/orders/' + changing, body) : await api('POST', '/orders', body);
+  stopChanging();
+  return `Order ${order.id} is saved. ${priceText(order)}. Please pay for it below.`;
+}, false);
+
+function stopChanging() {
+  basket = []; changing = null;
+  $('order').reset();
+  $('price').textContent = '';
+}
+$('stop-change').addEventListener('click', () => { stopChanging(); refresh(); });
+
+function startPaying(order) {
+  paying = order;
+  payKey = crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+  $('pay').reset();
+  return '';
+}
+$('stop-pay').addEventListener('click', () => { paying = null; $('pay').reset(); refresh(); });
+$('pay').elements.saved.addEventListener('change', showCardFields);
+function showCardFields() { $('new-card').hidden = $('pay').elements.saved.value !== ''; }
+
+onForm('pay', async values => {
+  const body = { total_cents: paying.total_cents };
+  if (values.saved) body.saved_card_id = +values.saved;
+  else {
+    body.card = { number: values.number, expiry_month: +values.month, expiry_year: +values.year, security_code: values.security };
+    body.save_card = !!values.save;
+  }
+  try {
+    await api('POST', `/orders/${paying.id}/pay`, body, { 'Idempotency-Key': payKey });
+  } catch (error) {
+    if (!(error instanceof TypeError)) payKey = String(Math.random()).slice(2) + Date.now();  // answered, so the next try is a new one
+    // The order may have changed or been paid somewhere else, so show it as it is now.
+    const now = await api('GET', '/orders/' + paying.id).catch(() => paying);
+    paying = now.status === 'unpaid' ? now : null;
+    await refresh();
+    throw error;
+  }
+  paying = null;
+  return 'Paid. Thank you!';
+}, false);
+
+function showReceipt(r) {
+  $('receipt-box').hidden = false;
+  $('receipt').replaceChildren(...[
+    r.number, ...r.order.lines.map(l => `${lineText(l)}: ${money(l.total_cents)}`), priceText(r.order),
+    `Paid ${money(r.paid_cents)} with ${r.payment.card} on ${when(r.payment.created_at)}`,
+    ...r.refunds.map(b => `Paid back ${money(b.amount_cents)} on ${when(b.created_at)}: ${b.reason}`),
+  ].map(text => item(text)));
+}
+const receiptButton = o => button('Receipt', async () => { showReceipt(await api('GET', `/orders/${o.id}/receipt`)); return ''; });
+const step = (o, text, path) => button(text, () => api('POST', `/orders/${o.id}/${path}`));
+const describe = o => [el('strong', {}, `Order ${o.id}: ${o.status}`), ` ${o.lines.map(lineText).join('; ')}. ${priceText(o)}.`,
+  o.paid_back_cents ? ` Paid back ${money(o.paid_back_cents)}.` : '', ` To ${o.address} `];
+
+function orderRow(o) {
+  const row = item(...describe(o));
+  if (o.status === 'unpaid') row.append(
+    button('Pay', () => startPaying(o)),
+    button('Change', () => {
+      changing = o.id;
+      basket = o.lines.map(l => ({ picture_id: l.picture_id, name: l.picture_name, size: l.size, paper: l.paper, copies: l.copies }));
+      $('order').elements.address.value = o.address;
+      $('order').elements.code.value = o.code || '';
+      return 'Change the order above and save it.';
+    }));
+  if (['unpaid', 'paid'].includes(o.status)) row.append(step(o, 'Cancel', 'cancel'));
+  if (['paid', 'printing', 'sent'].includes(o.status)) row.append(receiptButton(o));
+  return row;
+}
+
+// Staff
+
+async function queueRow(o) {
+  const row = item(...describe(o));
+  for (const id of new Set(o.lines.map(l => l.picture_id).filter(Boolean))) row.append(await preview(id));
+  if (o.status === 'paid') row.append(step(o, 'Start printing', 'print'));
+  if (o.status === 'printing') row.append(step(o, 'Mark as sent', 'send'));
+  if (o.status !== 'sent') row.append(step(o, 'Cancel and pay back', 'cancel'));
+  if (o.status === 'sent') row.append(button('Pay back', async () => {
+    const amount = prompt('How many dollars?');
+    const reason = amount && prompt('Why?');
+    if (!reason) return '';
+    await api('POST', `/orders/${o.id}/refunds`, { amount_cents: cents(amount), reason });
+  }));
+  row.append(receiptButton(o));
+  return row;
+}
+
+onForm('new-code', async values => {
+  await api('POST', '/codes', {
+    code: values.code, kind: values.kind, minimum_cents: cents(values.minimum || 0),
+    value: values.kind === 'percent' ? +values.value : cents(values.value), ends_at: new Date(values.ends_at).toISOString(),
+  });
+});
+onForm('takings', async values => {
+  const t = await api('GET', '/takings?day=' + values.day);
+  $('numbers').textContent = `${t.day}: ${t.payments} payments, ${money(t.came_in_cents)} came in, ${money(t.paid_back_cents)} paid back, difference ${money(t.difference_cents)}`;
+  return '';
+}, false);
+
+async function refresh() {
+  me = token ? await api('GET', '/me') : null;
+  const staff = me && me.role === 'staff';
+  $('login').hidden = !!me;
+  $('account').hidden = $('customer').hidden = !me;
+  $('staff').hidden = !staff;
+  $('who').textContent = me ? me.email : '';
+  sizes = await api('GET', '/sizes');
+  show('sizes', sizes.sizes.map(s => item(`${s.name}: ${money(s.price_cents)}, at least ${s.short_side} x ${s.long_side} pixels `,
+    staff ? button('Change the price', async () => {
+      const price = prompt('New price in dollars', s.price_cents / 100);
+      if (price === null) return '';
+      await api('PATCH', '/sizes/' + s.code, { price_cents: cents(price) });
+    }) : null)));
+  $('pay').hidden = !paying;
+  if (!me) return;
+  show('pictures', await Promise.all((await api('GET', '/pictures')).map(pictureRow)));
+  $('basket-title').textContent = changing ? `Change order ${changing}` : 'New order';
+  $('stop-change').hidden = !changing;
+  show('basket', basket.map((line, n) => item(lineText(line) + ' ', button('Remove', () => { basket.splice(n, 1); return ''; }))), 'Add prints from your pictures.');
+  show('orders', (await api('GET', '/orders')).map(orderRow));
+  const cards = await api('GET', '/cards');
+  const cardText = c => `${c.brand} ending in ${c.last4}, until ${c.expiry_month}/${c.expiry_year}`;
+  show('cards', cards.map(c => item(cardText(c) + ' ', button('Remove', () => api('DELETE', '/cards/' + c.id)))));
+  if (paying) {
+    $('pay-title').textContent = `Pay ${money(paying.total_cents)} for order ${paying.id}`;
+    const chosen = $('pay').elements.saved.value;
+    $('pay').elements.saved.replaceChildren(el('option', { value: '' }, 'New card'), ...cards.map(c => el('option', { value: c.id }, cardText(c))));
+    $('pay').elements.saved.value = cards.some(c => String(c.id) === chosen) ? chosen : '';
+    showCardFields();
+  }
+  if (!staff) return;
+  show('queue', await Promise.all((await api('GET', '/queue')).map(queueRow)));
+  show('codes', (await api('GET', '/codes')).map(c => item(
+    `${c.code}: ${c.kind === 'percent' ? c.value + '%' : money(c.value)} off, from ${money(c.minimum_cents)}, until ${when(c.ends_at)}`)));
+}
+
+refresh().catch(error => say(error.message, true));
+showShared();
+</script>
+</body>
+</html>

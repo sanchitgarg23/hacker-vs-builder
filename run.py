@@ -35,8 +35,8 @@ TEAM = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
 BROWSER_TESTER = "browser-tester"
 TOOLS = "Read,Write,Edit,Glob,Grep"
 BROWSER_TOOLS = "mcp__browser__use_site,mcp__browser__try_test"
-MINUTES = {"builder": 30, "hunter": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
-MAX_FINDINGS = {"hunter": 15, "browser-tester": 8}  # everyone else: 4
+MINUTES = {"builder": 30, "hunter": 30, "hunter-v5": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
+MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "browser-tester": 8}  # everyone else: 4
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -329,7 +329,7 @@ class Run:
     # Attacking
 
     def attack(self):
-        names = {"hunter": "Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
+        names = {"hunter": "Hunter", "hunter-v5": "Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
         who = " and ".join(names[agent] for agent in self.hackers if agent in names)
         self.say(f"Looking for problems: {who}")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
@@ -625,6 +625,8 @@ def main():
     what.add_argument("--demo", action="store_true", help="use the demo store instead of building a site")
     what.add_argument("--demo-pages", nargs="?", const="buggy", choices=["buggy", "clean"],
                       help="only the Browser Tester, on the store with 3 page bugs or on its clean copy")  # fmt: skip
+    what.add_argument("--demo-prints", nargs="?", const="buggy", choices=["buggy", "clean"],
+                      help="the print shop with 6 bugs about uploads and payments, or its clean copy")  # fmt: skip
     what.add_argument("--continue", dest="site", type=Path, metavar="SITE_FOLDER", help="play more rounds on a site")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
     parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
@@ -654,6 +656,9 @@ def main():
             state.update(status="running", message="")
         elif options.demo_pages:
             site, state = new_site(DEMO_IDEA, True, HERE / "page_store" / options.demo_pages)
+        elif options.demo_prints:
+            store = HERE / "print_shop" / options.demo_prints
+            site, state = new_site((store / "IDEA.md").read_text().strip(), True, store)
         else:
             site, state = new_site(options.idea or DEMO_IDEA, options.demo)
     except (Stop, referee.DockerProblem) as problem:
