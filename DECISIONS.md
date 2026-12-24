@@ -43,3 +43,10 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Pilot:** "One agent" and "One cheap agent" once each. The better of the two decides. 11 or 12 of 12 bugs: too easy, no more runs, the report says that one agent is enough at this size. 3 to 10: good, wait for "continue". 0 to 2: too hard or unfair, stop and show the missed bugs.
 - **Full test, 3 repeats:** the team wins if it finds at least 2 more bugs on average than "Same agent x4". It loses if it finds at least 2 fewer. Anything else is too close to tell, and then the cheaper setup is the better choice.
 - **This is the last attempt.** The test is not made harder again to let the team win.
+- **Own folder:** everything is in `benchmark/hard/`, so the first benchmark's files and fingerprint stay as they were. The switch is `--hard`.
+- **Time limit:** 30 minutes for every agent, also the cheap one. It is part of this test's fingerprint.
+- **Market app:** card payments are simulated, like in v1. Its agents see feature tests that pass with and without the hidden bugs.
+- **One text field per bug quotes the closest sentence of `IDEA.md`,** and Check A2 (`tests/test_v2_c_hard.py`) checks that it is really there. That no sentence states a broken rule directly was checked by reading.
+- **Decoys** are noted in `benchmark/hard/answers/market/decoys.json`. Whether a false alarm reports a decoy is decided by reading it, because plain code cannot tell.
+- **Attack on the clean app:** all 15 repairs were adopted. By hand I simplified one of them (a column instead of a second table), fixed a crash the judge had rejected as harmless (a huge `shop_id` in a URL), and removed two comments of the fixer that named rules which hidden bugs break. One finding stays rejected: an owner can receive a sixth shop by hand-over.
+- **Two decoys were replaced:** one was a real bug (paying after the 30 minutes), the other got a visible check in a repair.

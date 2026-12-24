@@ -47,13 +47,14 @@ def find_mine(con, dispute_id: int, user: dict):
     return case
 
 
-def case_json(con, case) -> dict:
+def case_json(con, case, user_id: int) -> dict:
+    """The case, as this supporter may see it."""
     order = orders.find(con, case["order_id"])
     return {
         **disputes.dispute_json(con, case),
         "assigned_to": case["assigned_to"],
         "order": orders.order_json(con, order),
-        "timeline": timeline.for_support(con, order["id"]),
+        "timeline": timeline.for_support(con, order["id"], user_id),
     }
 
 
@@ -89,7 +90,7 @@ def show_case(dispute_id: Id, db: Db, user: User):
     with db.read() as con:
         case = disputes.find(con, dispute_id)
         require_neutral(con, user["id"], case)
-        return case_json(con, case)
+        return case_json(con, case, user["id"])
 
 
 @router.post("/{dispute_id}/take")
@@ -102,7 +103,7 @@ def take_case(dispute_id: Id, db: Db, user: User):
         timeline.add(
             con, case["order_id"], f"{user['name']} took the case", case["shop_order_id"], internal=True
         )
-        return case_json(con, disputes.find(con, dispute_id))
+        return case_json(con, disputes.find(con, dispute_id), user["id"])
 
 
 @router.post("/{dispute_id}/notes", status_code=201)
@@ -110,9 +111,10 @@ def add_note(dispute_id: Id, body: disputes.Message, db: Db, user: User):
     """A note for colleagues."""
     with db.write() as con:
         case = find_mine(con, dispute_id, user)
+        require_neutral(con, user["id"], case)
         text_ = f"{user['name']}: {body.text}"
         timeline.add(con, case["order_id"], text_, case["shop_order_id"], internal=True)
-        return case_json(con, case)
+        return case_json(con, case, user["id"])
 
 
 @router.post("/{dispute_id}/messages", status_code=201)
@@ -120,10 +122,11 @@ def write_message(dispute_id: Id, body: disputes.Message, db: Db, user: User):
     """A message that the buyer and the shop can read."""
     with db.write() as con:
         case = find_mine(con, dispute_id, user)
-        disputes.add_message(con, dispute_id, user["id"], body.text)
+        require_neutral(con, user["id"], case)
+        disputes.add_message(con, dispute_id, user["id"], "support", body.text)
         tell(con, case["buyer_id"], f"The support wrote about dispute {dispute_id}")
         tell_shop(con, case["shop_id"], f"The support wrote about dispute {dispute_id}")
-        return case_json(con, case)
+        return case_json(con, case, user["id"])
 
 
 @router.post("/{dispute_id}/hand-over")
@@ -140,7 +143,7 @@ def hand_over(dispute_id: Id, body: HandOver, db: Db, user: User):
         text_ = f"{user['name']} to {colleague['name']}: {body.note}"
         timeline.add(con, case["order_id"], text_, case["shop_order_id"], internal=True)
         tell(con, colleague["id"], f"You have a new case: dispute {dispute_id}")
-        return case_json(con, disputes.find(con, dispute_id))
+        return case_json(con, disputes.find(con, dispute_id), user["id"])
 
 
 @router.post("/{dispute_id}/decide")
@@ -153,8 +156,8 @@ def decide(dispute_id: Id, body: Decision, db: Db, user: User):
             pay_back_all(con, part_id, "Decided by the support")
         elif body.outcome == "pay back a part":
             refunds.pay_back_part(con, part_id, body.cents, "Decided by the support")
-        disputes.add_message(con, dispute_id, user["id"], body.message)
+        disputes.add_message(con, dispute_id, user["id"], "support", body.message)
         disputes.close(con, case, body.outcome)
         tell(con, case["buyer_id"], f"Dispute {dispute_id} is decided: {body.outcome}")
         tell_shop(con, case["shop_id"], f"Dispute {dispute_id} is decided: {body.outcome}")
-        return case_json(con, disputes.find(con, dispute_id))
+        return case_json(con, disputes.find(con, dispute_id), user["id"])

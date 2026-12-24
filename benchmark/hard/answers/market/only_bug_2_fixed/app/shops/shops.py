@@ -141,8 +141,9 @@ def close_shop(shop_id: Id, db: Db, user: User):
         if shop["status"] == "closed":
             raise conflict("This shop is closed")
         running = con.execute(
-            "SELECT COUNT(*) FROM shop_orders WHERE shop_id = ? "
-            "AND status NOT IN ('delivered', 'cancelled')",
+            "SELECT COUNT(*) FROM shop_orders JOIN orders ON orders.id = order_id "
+            "WHERE shop_id = ? AND shop_orders.status NOT IN ('delivered', 'cancelled') "
+            "AND orders.status NOT IN ('cancelled', 'expired')",
             (shop_id,),
         ).fetchone()[0]
         if running:

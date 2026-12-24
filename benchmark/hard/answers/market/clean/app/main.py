@@ -7,12 +7,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from .aftersales import cases, disputes, goodwill, returns
-from .buying import cancellations, cart, checkout, coupons, orders, shop_view, timeline
+from .buying import cancellations, cart, checkout, coupons, expiry, orders, shop_view, timeline
 from .catalog import (
     browse, categories, importer, pages, products, questions, reviews, variants, wishlist,
 )  # fmt: skip
 from .core import audit, idempotency
-from .core.db import Database
+from .core.db import Database, Db
 from .delivery import shipments
 from .money import cards, gift_cards, ledger, payments, payouts, points, refunds, wallet
 from .people import accounts, addresses, notifications, profiles
@@ -54,6 +54,13 @@ FOR_ADMINS = (coupons.market_router, platform.router)
 FOR_SUPPORT = (cases.router,)
 
 
+def up_to_date(db: Db) -> None:
+    """Before every request: do what became due by time alone, so that everybody sees the truth."""
+    expiry.tidy(db)
+    shipments.settle_old(db)
+    idempotency.tidy(db)
+
+
 def invalid_request(request: Request, error: RequestValidationError):
     problems = [
         {"field": ".".join(str(p) for p in item["loc"][1:]), "message": item["msg"]}
@@ -80,7 +87,7 @@ def create_app(db_path) -> FastAPI:
     )
     for routers, checks in groups:
         for router in routers:
-            app.include_router(router, dependencies=checks)
+            app.include_router(router, dependencies=[Depends(up_to_date), *checks])
     app.add_exception_handler(RequestValidationError, invalid_request)
     app.add_exception_handler(sqlite3.IntegrityError, broken_rule)
 

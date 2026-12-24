@@ -29,7 +29,8 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 
 - [x] Decision rules written into `DECISIONS.md`
 - [x] Part 1: `market` written (5,743 lines of Python in 70 files), page tried by hand, 53 feature tests pass. It is in `benchmark/hard/answers/market/clean`.
-- [ ] Part 1: 2 rounds of attack on `sites/clean-market`, then copy the repaired app back
-- [ ] Part 2: 12 bugs, 8 decoys, Check A2
-- [ ] Part 3: `benchmark.py --hard`
-- [ ] Part 4: pilot with 2 runs, then STOP
+- [x] Part 1: v1's agents attacked the clean app for 2 rounds and proved 15 real mistakes of mine; all are repaired in the clean version (`evidence/v2_hard/clean_market.txt`). None was one of the 12 hidden bugs.
+- [x] Part 2: 12 bugs, 8 decoys; Check A2 passed 19/19 (`evidence/v2_hard/check_a2.txt`)
+- [x] Part 3: `benchmark.py --hard`; dry run with stand-ins works. The earlier tests still pass: 16, 9, 13 and 12.
+- [ ] Part 4: pilot with 2 runs, then STOP:
+  `.venv/bin/python benchmark.py --hard --repeats 1 --setups "One agent,One cheap agent"`

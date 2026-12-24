@@ -66,7 +66,7 @@ Each run has its own folder in `sites/`:
 
 ## Check the project itself
 
-These tests (v1's Tests A and B, v2's Checks A and B) need Docker but no Claude usage:
+These tests (v1's Tests A and B, v2's Checks A, B and A2) need Docker but no Claude usage:
 
 ```bash
 .venv/bin/python -m pytest tests -v
@@ -100,7 +100,13 @@ Show the results so far:
 .venv/bin/python benchmark.py --report
 ```
 
-Do not open `benchmark/answers/` if you want to look for the bugs yourself.
+A harder test has one large online marketplace with 12 bugs. Add `--hard` to any of these commands:
+
+```bash
+.venv/bin/python benchmark.py --hard --report
+```
+
+Do not open `benchmark/answers/` or `benchmark/hard/answers/` if you want to look for the bugs yourself.
 
 ## Good to know
 

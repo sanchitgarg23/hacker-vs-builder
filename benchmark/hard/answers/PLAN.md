@@ -21,7 +21,7 @@ After planting: look for leftovers (unused imports/functions/comments that hint)
 
 ## Decoys (correct code that looks suspicious)
 
-1. payments.pay() does not look at `expires_at`. Safe: the goods stay reserved until expiry.close_overdue() sets the status to expired, and pay() refuses that status.
+1. payouts.request_payout() reads the balance, then takes the money: looks like a race. Safe: db.write() uses BEGIN IMMEDIATE. (The first idea, pay() without a check of expires_at, was a real bug: proven in the attack on the clean app and repaired.)
 2. browse.search() puts SORTS[sort] and other text into the SQL. Safe: only fixed texts, `sort` is a Literal and all values are parameters.
 3. warehouses, products, variants, coupons and goodwill endpoints show no permission check. Safe: main.py adds team_only / managers_only to the whole group, and find() uses shop_id.
 4. pages.product_page() puts description_html into the page without escaping. Safe: markup.to_html() escapes first, and products.insert/update are the only writers (import too).

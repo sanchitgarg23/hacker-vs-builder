@@ -31,7 +31,8 @@ class QuoteRequest(BaseModel):
 
 
 def check_balances(con, user_id: int, body: Checkout, total: int) -> None:
-    if body.points > points.balance(con, user_id):
+    # The balance can be below zero. That does not matter for an order without points.
+    if body.points and body.points > points.balance(con, user_id):
         raise conflict("You do not have so many points")
     if body.wallet_cents > wallet.balance(con, user_id):
         raise conflict("There is not so much money in your wallet")
@@ -83,7 +84,7 @@ def show_quote(body: QuoteRequest, db: Db, user: User):
     with db.read() as con:
         address = addresses.find_own(con, body.address_id, user["id"])
         items = cart.ready(con, user["id"])
-        quote = pricing.quote(con, items, address["country"], body.coupon)
+        quote = pricing.quote(con, user["id"], items, address["country"], body.coupon)
     keys = ("items_cents", "discount_cents", "shipping_cents", "total_cents")
     parts = [
         {"shop": part["shop_name"], **{key: part[key] for key in keys}} for part in quote["parts"]
@@ -100,7 +101,7 @@ def place_order(body: Checkout, db: Db, user: User, key: idempotency.Key = None)
         expiry.close_overdue(con)
         address = addresses.find_own(con, body.address_id, user["id"])
         items = cart.ready(con, user["id"])
-        quote = pricing.quote(con, items, address["country"], body.coupon)
+        quote = pricing.quote(con, user["id"], items, address["country"], body.coupon)
         total = quote["total_cents"]
         check_balances(con, user["id"], body, total)
         now = clock.now()

@@ -56,7 +56,7 @@ def held(con, order_id: int) -> int:
 
 def take(con, user_id: int, order_id: int, amount: int) -> None:
     """Use points for an order. It is safe to call this twice."""
-    if held(con, order_id):
+    if amount == 0 or held(con, order_id):
         return
     if amount > balance(con, user_id):
         raise conflict("You do not have so many points")

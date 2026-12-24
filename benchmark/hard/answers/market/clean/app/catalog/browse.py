@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from ..buying import expiry
 from ..core.db import Db, like
 from ..core.errors import missing
-from ..core.fields import MAX_CENTS, Id, Page, Search
+from ..core.fields import MAX_CENTS, MAX_ID, Id, Page, Search
 from ..core.paging import paged, window
 from ..stock import levels
 from .categories import Category
@@ -42,7 +42,7 @@ def search(
     db: Db,
     q: Search = "",
     category: Category | None = None,
-    shop_id: Annotated[int | None, Query(ge=1)] = None,
+    shop_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
     min_cents: PriceLimit = None,
     max_cents: PriceLimit = None,
     sort: Literal["newest", "cheapest", "dearest", "best"] = "newest",

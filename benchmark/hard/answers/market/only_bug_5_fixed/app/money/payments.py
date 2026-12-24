@@ -49,6 +49,8 @@ def pay(order_id: Id, body: Payment, db: Db, user: User):
             return orders.order_json(con, order)
         if order["status"] != "unpaid":
             raise conflict(f"This order is {order['status']}")
+        if order["expires_at"] <= clock.now():
+            raise conflict("The time to pay for this order is over")
         if order["card_cents"] and body.card is None:
             raise wrong_input("Choose a card for the rest of the price")
         points.take(con, user["id"], order_id, order["points_cents"])

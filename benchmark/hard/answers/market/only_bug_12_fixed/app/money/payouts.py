@@ -10,7 +10,6 @@ from ..core import audit, cents, clock, idempotency
 from ..core.db import Db
 from ..core.errors import conflict
 from ..core.fields import Id, Price, text
-from ..delivery import shipments
 from ..people.accounts import User
 from ..people.permissions import require_owner
 from . import ledger
@@ -99,7 +98,6 @@ def set_bank_account(body: BankAccount, db: Db, user: User):
 
 @router.get("")
 def show_payouts(shop_id: Id, db: Db, user: User):
-    shipments.settle_old(db, shop_id)
     with db.read() as con:
         require_owner(con, user, shop_id)
         rows = con.execute(
@@ -113,7 +111,6 @@ def request_payout(
     shop_id: Id, body: PayoutRequest, db: Db, user: User, key: idempotency.Key = None
 ):
     """Without an amount, everything that is available is sent."""
-    shipments.settle_old(db, shop_id)
     action = f"payout:{shop_id}"
     with db.write() as con:
         require_owner(con, user, shop_id)
@@ -137,6 +134,7 @@ def request_payout(
             "VALUES (?, ?, ?, ?, ?)",
             (shop_id, user["id"], amount, account["iban"][-4:], clock.now()),
         ).lastrowid
-        audit.write(con, shop_id, user["id"], "asked for a payout", cents.show(amount))
+        # Managers read the diary too, but the amount is only for the owner.
+        audit.write(con, shop_id, user["id"], "asked for a payout")
         row = con.execute("SELECT * FROM payouts WHERE id = ?", (payout_id,)).fetchone()
         return idempotency.remember(con, user["id"], action, key, body, payout_json(row))

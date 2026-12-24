@@ -48,5 +48,13 @@ def for_shop(con, part_id: int) -> list[dict]:
     return _entries(con, "shop_order_id = ? AND internal = 0", part_id)
 
 
-def for_support(con, order_id: int) -> list[dict]:
-    return _entries(con, "order_id = ?", order_id)
+def for_support(con, order_id: int, user_id: int) -> list[dict]:
+    """Everything, but no internal entries about a shop that this supporter works for."""
+    return _entries(
+        con,
+        "order_id = ? AND (internal = 0 OR NOT EXISTS (SELECT 1 FROM shop_orders "
+        "JOIN shop_members ON shop_members.shop_id = shop_orders.shop_id "
+        "WHERE shop_orders.id = timeline.shop_order_id AND shop_members.user_id = ?))",
+        order_id,
+        user_id,
+    )

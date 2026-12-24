@@ -1,10 +1,10 @@
 [
   {
-    "looks": "payments.pay() does not look at expires_at, so an order could be paid too late.",
-    "safe": "The goods stay reserved until expiry.close_overdue() sets the status to expired, and pay() refuses that status.",
+    "looks": "request_payout() first reads the balance and then takes the money, so two requests at once could take it twice.",
+    "safe": "db.write() starts with BEGIN IMMEDIATE, so only one request at a time can read and change the balance.",
     "files": [
-      "money/payments.py",
-      "buying/expiry.py"
+      "money/payouts.py",
+      "core/db.py"
     ]
   },
   {
@@ -59,12 +59,12 @@
     ]
   },
   {
-    "looks": "Checkout never asks whether the buyer has used the coupon before.",
-    "safe": "coupon_uses has the primary key (coupon_id, user_id), so a second use is refused with 409.",
+    "looks": "Deleting an address does not check whether a running order still has to be sent there.",
+    "safe": "Checkout copies the whole address into the order, so the order does not need the saved one.",
     "files": [
+      "people/addresses.py",
       "buying/checkout.py",
-      "buying/coupons.py",
-      "main.py"
+      "buying/orders.py"
     ]
   }
 ]

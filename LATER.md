@@ -5,3 +5,4 @@
 - Rate-limit and timing attacks.
 - A benchmark in which the agents also repair what they find.
 - More apps and more repeats, for differences too small to see with 20 bugs.
+- Count reported decoys automatically.

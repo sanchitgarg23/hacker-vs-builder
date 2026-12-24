@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS orders (
     expires_at INTEGER NOT NULL,
     paid_at INTEGER
 );
+CREATE INDEX IF NOT EXISTS orders_to_pay ON orders (expires_at) WHERE status = 'unpaid';
 CREATE TABLE IF NOT EXISTS shop_orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL REFERENCES orders(id),

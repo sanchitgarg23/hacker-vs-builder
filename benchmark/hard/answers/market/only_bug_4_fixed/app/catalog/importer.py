@@ -40,13 +40,15 @@ ROW = TypeAdapter(Row)
 
 def read_rows(content: str) -> list[Row]:
     reader = csv.DictReader(io.StringIO(content))
-    if tuple(reader.fieldnames or ()) != COLUMNS:
-        raise wrong_input(f"The first line must be: {','.join(COLUMNS)}")
     rows, seen = [], set()
     try:
+        if tuple(reader.fieldnames or ()) != COLUMNS:
+            raise wrong_input(f"The first line must be: {','.join(COLUMNS)}")
         for number, values in enumerate(reader, 2):
             if len(rows) >= MOST_ROWS:
                 raise wrong_input(f"Send at most {MOST_ROWS} rows at a time")
+            if None in values:  # DictReader puts everything after the last column here.
+                raise wrong_input(f"Line {number}: there are more than {len(COLUMNS)} values")
             try:
                 row = ROW.validate_python(values)
             except ValidationError as error:

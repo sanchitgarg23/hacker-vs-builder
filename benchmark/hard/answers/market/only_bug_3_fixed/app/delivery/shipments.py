@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS shipments (
     delivered_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS shipments_by_part ON shipments (shop_order_id);
+CREATE INDEX IF NOT EXISTS shipments_on_the_way ON shipments (sent_at) WHERE delivered_at IS NULL;
 CREATE TABLE IF NOT EXISTS shipment_lines (
     shipment_id INTEGER NOT NULL REFERENCES shipments(id),
     line_id INTEGER NOT NULL REFERENCES order_lines(id),
@@ -98,17 +99,24 @@ def arrived(con, shipment) -> None:
     fulfilment.refresh(con, part["id"])
 
 
-def settle_old(db: Database, shop_id: int) -> None:
-    """Some buyers never say that a parcel has arrived. After two weeks it counts as arrived."""
-    with db.write() as con:
-        rows = con.execute(
-            "SELECT shipments.* FROM shipments JOIN shop_orders ON shop_orders.id = shop_order_id "
-            "WHERE shop_id = ? AND shipments.delivered_at IS NULL AND sent_at <= ? "
-            "ORDER BY shipments.id",
-            (shop_id, clock.now() - SURELY_THERE),
-        ).fetchall()
-        for row in rows:
-            arrived(con, row)
+def surely_there(con):
+    return con.execute(
+        "SELECT * FROM shipments WHERE delivered_at IS NULL AND sent_at <= ? ORDER BY id",
+        (clock.now() - SURELY_THERE,),
+    ).fetchall()
+
+
+def settle_old(db: Database) -> None:
+    """Some buyers never say that a parcel has arrived. After two weeks it counts as arrived.
+
+    It writes only if there is something to do.
+    """
+    with db.read() as con:
+        found = surely_there(con)
+    if found:
+        with db.write() as con:
+            for row in surely_there(con):
+                arrived(con, row)
 
 
 @shop_router.get("")

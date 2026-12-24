@@ -79,7 +79,8 @@ def count_uses(con, coupon_id: int) -> int:
     ).fetchone()[0]
 
 
-def find_usable(con, code: str):
+def find_usable(con, code: str, user_id: int):
+    """The coupon with this code, if this buyer can use it now."""
     coupon = con.execute("SELECT * FROM coupons WHERE code = ?", (code.upper(),)).fetchone()
     if coupon is None or not coupon["active"]:
         raise conflict("This coupon is not valid")
@@ -88,6 +89,11 @@ def find_usable(con, code: str):
         raise conflict("This coupon is not valid yet")
     if coupon["ends_at"] is not None and now >= coupon["ends_at"]:
         raise conflict("This coupon has ended")
+    used = con.execute(
+        "SELECT 1 FROM coupon_uses WHERE coupon_id = ? AND user_id = ?", (coupon["id"], user_id)
+    ).fetchone()
+    if used:
+        raise conflict("You have already used this coupon")
     if coupon["max_uses"] is not None and count_uses(con, coupon["id"]) >= coupon["max_uses"]:
         raise conflict("This coupon is used up")
     return coupon

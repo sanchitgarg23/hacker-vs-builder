@@ -56,6 +56,8 @@ def held(con, order_id: int) -> int:
 
 def take(con, user_id: int, order_id: int, amount: int) -> None:
     """Use points for an order. It is safe to call this twice."""
+    if amount == 0:
+        return
     done = con.execute(
         "SELECT 1 FROM point_moves WHERE order_id = ? AND kind = 'spent'", (order_id,)
     ).fetchone()

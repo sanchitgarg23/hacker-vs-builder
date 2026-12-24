@@ -58,6 +58,8 @@ def find(con, shop_id: int, variant_id: int):
 
 
 def insert(con, shop_id: int, product_id: int, name: str, sku: str, price: int, grams: int) -> int:
+    if len(products.variant_rows(con, product_id)) >= MOST:
+        raise conflict(f"A product can have at most {MOST} variants")
     try:
         return con.execute(
             "INSERT INTO variants (product_id, shop_id, name, sku, price_cents, grams) "
@@ -82,8 +84,6 @@ def update(con, variant, changes: dict) -> None:
 def add_variant(shop_id: Id, product_id: Id, body: NewVariant, db: Db, user: User):
     with db.write() as con:
         product = products.find(con, shop_id, product_id)
-        if len(products.variant_rows(con, product_id)) >= MOST:
-            raise conflict(f"A product can have at most {MOST} variants")
         insert(con, shop_id, product_id, body.name, body.sku, body.price_cents, body.grams)
         audit.write(con, shop_id, user["id"], "added a variant", f"{product['title']}: {body.name}")
         return products.team_json(con, product)

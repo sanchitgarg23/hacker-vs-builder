@@ -21,9 +21,9 @@ def shop_part(con, shop_id: int, items: list[dict], country: str) -> dict:
     }
 
 
-def quote(con, items: list[dict], country: str, code: str | None) -> dict:
-    """The price of an order, with one part for each shop."""
-    coupon = coupons.find_usable(con, code) if code else None
+def quote(con, user_id: int, items: list[dict], country: str, code: str | None) -> dict:
+    """The price of an order for this buyer, with one part for each shop."""
+    coupon = coupons.find_usable(con, code, user_id) if code else None
     discounts = coupons.discounts(coupon, items) if coupon else [0] * len(items)
     items = [{**item, "discount_cents": cut} for item, cut in zip(items, discounts)]
     items.sort(key=lambda item: item["shop_id"])

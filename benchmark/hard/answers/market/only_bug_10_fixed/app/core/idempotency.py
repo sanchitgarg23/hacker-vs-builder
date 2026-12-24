@@ -25,11 +25,24 @@ CREATE TABLE IF NOT EXISTS answers (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (user_id, action, key)
 );
+CREATE INDEX IF NOT EXISTS answers_by_age ON answers (created_at);
 """
 
 Key = Annotated[
     str | None, Header(alias="Idempotency-Key", min_length=1, max_length=100)
 ]
+
+
+def tidy(db) -> None:
+    """Forget answers that are too old to be used. They can hold secrets, like gift card codes."""
+    oldest = clock.now() - KEEP
+    with db.read() as con:
+        found = con.execute(
+            "SELECT 1 FROM answers WHERE created_at <= ? LIMIT 1", (oldest,)
+        ).fetchone()
+    if found:
+        with db.write() as con:
+            con.execute("DELETE FROM answers WHERE created_at <= ?", (oldest,))
 
 
 def _hash(body: BaseModel | None) -> str:

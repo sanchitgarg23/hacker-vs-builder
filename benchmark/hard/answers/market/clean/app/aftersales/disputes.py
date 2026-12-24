@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS dispute_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     dispute_id INTEGER NOT NULL REFERENCES disputes(id),
     user_id INTEGER NOT NULL REFERENCES users(id),
+    side TEXT NOT NULL CHECK (side IN ('buyer', 'shop', 'support')),
     text TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
@@ -61,17 +62,13 @@ def find_for_party(con, dispute_id: int, user_id: int):
     return row
 
 
-def add_message(con, dispute_id: int, user_id: int, content: str) -> None:
+def add_message(con, dispute_id: int, user_id: int, side: str, content: str) -> None:
+    """The side is written down, because the case can go to another supporter later."""
     con.execute(
-        "INSERT INTO dispute_messages (dispute_id, user_id, text, created_at) VALUES (?, ?, ?, ?)",
-        (dispute_id, user_id, content, clock.now()),
+        "INSERT INTO dispute_messages (dispute_id, user_id, side, text, created_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (dispute_id, user_id, side, content, clock.now()),
     )
-
-
-def side_of(row, user_id: int) -> str:
-    if user_id == row["buyer_id"]:
-        return "buyer"
-    return "support" if user_id == row["assigned_to"] else "shop"
 
 
 def dispute_json(con, row) -> dict:
@@ -87,7 +84,7 @@ def dispute_json(con, row) -> dict:
         "closed_at": clock.iso(row["closed_at"]),
         "messages": [
             {
-                "from": side_of(row, message["user_id"]),
+                "from": message["side"],
                 "text": message["text"],
                 "at": clock.iso(message["created_at"]),
             }
@@ -132,7 +129,7 @@ def open_dispute(part_id: Id, body: Message, db: Db, user: User):
             ).lastrowid
         except sqlite3.IntegrityError:
             raise conflict("There is already a dispute about this order")
-        add_message(con, dispute_id, user["id"], body.text)
+        add_message(con, dispute_id, user["id"], "buyer", body.text)
         timeline.add(con, part["order_id"], "The buyer opened a dispute", part_id)
         tell_shop(con, part["shop_id"], f"The buyer opened a dispute about order {part_id}")
         return dispute_json(con, find(con, dispute_id))
@@ -162,8 +159,9 @@ def write_message(dispute_id: Id, body: Message, db: Db, user: User):
         row = find_for_party(con, dispute_id, user["id"])
         if row["status"] == "closed":
             raise conflict("This dispute is closed")
-        add_message(con, dispute_id, user["id"], body.text)
-        if user["id"] == row["buyer_id"]:
+        side = "buyer" if user["id"] == row["buyer_id"] else "shop"
+        add_message(con, dispute_id, user["id"], side, body.text)
+        if side == "buyer":
             tell_shop(con, row["shop_id"], f"New message in dispute {dispute_id}")
         else:
             tell(con, row["buyer_id"], f"New message in dispute {dispute_id}")

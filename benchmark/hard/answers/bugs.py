@@ -34,9 +34,9 @@ MARKET = [
         "files": ["aftersales/cases.py", "people/permissions.py", "shops/invitations.py"],
         "requests": ["open a dispute", "take the case", "accept an invitation to the shop", "decide"],
         "closest": "If the two sides do not agree, the buyer opens a dispute, and neutral support staff decide it.",
-        "edits": [("aftersales/cases.py", '''        case = find_mine(con, dispute_id, user)
-        require_neutral(con, user["id"], case)
-''', '''        case = find_mine(con, dispute_id, user)
+        "edits": [("aftersales/cases.py", '''        require_neutral(con, user["id"], case)
+        part_id = case["shop_order_id"]
+''', '''        part_id = case["shop_order_id"]
 ''')],
     },
     {
@@ -86,9 +86,11 @@ MARKET = [
         "files": ["money/points.py", "money/payments.py", "buying/checkout.py"],
         "requests": ["order with points", "pay with a card that is declined", "pay with a good card"],
         "closest": "After a declined card, the buyer can try again.",
-        "edits": [("money/points.py", '''    if held(con, order_id):
+        "edits": [("money/points.py", '''    if amount == 0 or held(con, order_id):
         return
-''', '''    done = con.execute(
+''', '''    if amount == 0:
+        return
+    done = con.execute(
         "SELECT 1 FROM point_moves WHERE order_id = ? AND kind = 'spent'", (order_id,)
     ).fetchone()
     if done:
@@ -174,9 +176,9 @@ BUGS = {"market": MARKET}
 
 DECOYS = {
     "market": [
-        {"looks": "payments.pay() does not look at expires_at, so an order could be paid too late.",
-         "safe": "The goods stay reserved until expiry.close_overdue() sets the status to expired, and pay() refuses that status.",
-         "files": ["money/payments.py", "buying/expiry.py"]},
+        {"looks": "request_payout() first reads the balance and then takes the money, so two requests at once could take it twice.",
+         "safe": "db.write() starts with BEGIN IMMEDIATE, so only one request at a time can read and change the balance.",
+         "files": ["money/payouts.py", "core/db.py"]},
         {"looks": "browse.search() puts SORTS[sort] and other text into the SQL command.",
          "safe": "Only fixed texts go in: sort is a Literal in the request, and all values are parameters.",
          "files": ["catalog/browse.py", "catalog/sorting.py"]},
@@ -195,8 +197,8 @@ DECOYS = {
         {"looks": "Checkout uses the price that is stored in the cart, which can be old.",
          "safe": "cart.ready() refuses the order if that price is not today's price.",
          "files": ["buying/pricing.py", "buying/checkout.py", "buying/cart.py"]},
-        {"looks": "Checkout never asks whether the buyer has used the coupon before.",
-         "safe": "coupon_uses has the primary key (coupon_id, user_id), so a second use is refused with 409.",
-         "files": ["buying/checkout.py", "buying/coupons.py", "main.py"]},
+        {"looks": "Deleting an address does not check whether a running order still has to be sent there.",
+         "safe": "Checkout copies the whole address into the order, so the order does not need the saved one.",
+         "files": ["people/addresses.py", "buying/checkout.py", "buying/orders.py"]},
     ]
 }
