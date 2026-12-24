@@ -97,3 +97,14 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] `V5_REPORT.md` written, README and `docs/USAGE.md` updated
 
 **DONE. This is the last version. Nothing is pushed.**
+
+# Final version for GitHub, 2026-12-25
+
+- [x] README, Limits: passing tests do not prove that a repair is good
+- [x] Backup of the full old history as a git bundle outside this folder, checked by restoring it
+- [x] History rewritten: private email and folder path replaced in every commit, quoted commit ids updated
+- [x] All files and the whole history searched for private data, passwords, keys and tokens
+- [x] All 3 fingerprints match (benchmark, hard test, v5 comparison)
+- [x] All tests pass: 119 of 119
+
+**DONE. Nothing is pushed.**

@@ -98,3 +98,9 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Frozen after this:** both hunters, the judge, the contract, both copies of the shop, the answers, the referee and the scoring. `evidence/v5/frozen.txt` is their fingerprint, and `compare_hunters.py` refuses to run if it does not match.
 - **The 6 bugs** were designed after `hunter-v5.md` was committed, by the same author who wrote it. That is a weakness that the report must name.
 - **Result:** 6 bugs each, and 1 false alarm of the new hunter on the clean copy. By the rule, `hunter.md` stays the default. `hunter-v5.md` stays in the project as part of the test.
+
+## Final version for GitHub, 2026-12-25
+
+- **The git history was rewritten once,** to take a private email and a private folder path out of it. The commits now carry a GitHub private address, and the folder path is `PROJECT` in every version of every file. The order, dates, messages and all other content are the same. A backup of the old history is kept outside the project and is not published.
+- **Rewriting gives every commit a new id.** The ids quoted in `PROGRESS.md`, the reports and three files in `evidence/` were changed to the new id of the same commit. Nothing else in `evidence/` changed in this step.
+- **This project's own git setting** uses the same private address, so later commits do not bring the old one back. The computer's general git setting is unchanged.
