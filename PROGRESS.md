@@ -84,3 +84,7 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] `V4_REPORT.md` written, README and `docs/USAGE.md` updated
 
 **DONE. Nothing is pushed and v5 is not started.**
+
+# v5: uploads and simulated payments, 2026-12-24
+
+- [x] Step 1: `hunter-v5.md` written and committed before any bug was designed

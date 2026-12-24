@@ -81,3 +81,8 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **`--browser` is an option,** because the browser image takes a few minutes to build and each round gets longer. `--demo-pages` sends only the Browser Tester, so its result is its own.
 - **The clean copy** starts from the demo store without v1's planted bug. I repaired page weaknesses before planting: a message that could be off the screen, long addresses, a double click that ordered twice, and a password left in the form after logging in. The trial run found the same mistakes in the plain demo store, except the message, and one that I had missed: the old stock count after a refused order. That is repaired too.
 - **The 3 bugs** are a wrong number, a missing message and a layout that does not fit a phone. A broken button was not planted as a kind of its own. They are in `answer_key/pages/`, which `run.py` never reads. `check_pages.py` scores a run with them.
+
+## v5: uploads and simulated payments
+
+- **`hunter-v5.md`** is `hunter.md` word for word, plus two parts: uploaded files and payments. It is another version of the one hunter, not another agent, so only one of the two is ever the default. It was committed before the print shop or any of its bugs existed. It does not change after that.
+- **Its two new parts are general questions** about any site with uploads or payments, written without a site in mind.
