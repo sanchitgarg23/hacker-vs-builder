@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 119 pass |
+| Automated tests of the project itself | 134 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -75,7 +75,10 @@ You need a Mac, Python 3.11 or newer, Docker Desktop, and Claude Code signed in 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# Watch it find and fix a planted bug (about a minute)
+# Open the page: type an idea, then watch the agents build it, attack it and fix it
+.venv/bin/python studio.py
+
+# Or work in the terminal. Watch it find and fix a planted bug (about a minute)
 .venv/bin/python run.py --demo --rounds 1
 
 # Watch the Browser Tester find 3 page bugs (the first time, it builds a browser image)
@@ -94,6 +97,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 
 | Path | What it is |
 |---|---|
+| `studio.py`, `studio.html` | The page where you type an idea, follow the run and open the finished site |
 | `run.py` | The loop: build, hunt, judge, fix |
 | `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
 | `browser.py`, `browser_tool.py` | The same for browser tests, and the Browser Tester's browser |

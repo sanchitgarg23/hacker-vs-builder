@@ -108,3 +108,13 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All tests pass: 119 of 119
 
 **DONE. Nothing is pushed.**
+
+# The page, 2026-12-25
+
+- [x] `studio.py` and `studio.html`: type an idea, follow the run, see each bug with its proof, open the site
+- [x] The Builder is asked for a designed page
+- [x] Looked at on wide, narrow and phone sizes, light and dark
+- [x] Real run from the page: a yoga booking site, built and attacked in about 3 minutes, no bugs found
+- [x] All 3 fingerprints match; all tests pass: 134 of 134, 15 of them new (`tests/test_studio.py`)
+
+**DONE. Nothing is pushed.**

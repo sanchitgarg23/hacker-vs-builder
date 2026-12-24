@@ -1,0 +1,390 @@
+"""The page for Hacker vs Builder: type an idea, watch the agents build, attack and fix the site.
+
+    python studio.py [PORT]
+
+It opens http://localhost:7700 and works only on this computer. Ctrl-C stops it, and a run that is still going.
+The work itself is done by run.py and open_site.py. This file only starts them and shows what they save.
+"""
+import atexit
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from report import counts
+from run import SITES
+
+HERE = Path(__file__).resolve().parent
+PAGE = HERE / "studio.html"
+LONGEST_AGENT = 31 * 60  # seconds; a run that saved nothing for longer than this is not working any more
+LOW_DISK_GB = 5
+PAGE_RULES = (
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; "
+    "img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+)
+
+
+def stop_group(process, *signals):
+    """Ask a program and everything it started to stop, more firmly each time."""
+    for number in signals:
+        if process.poll() is not None:
+            return
+        try:
+            os.killpg(process.pid, number)
+            process.wait(15)
+        except ProcessLookupError:
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+class Job:
+    """One run of run.py. Its output becomes the log that the page shows."""
+
+    def __init__(self, arguments, site=None):
+        self.site, self.lines, self.stopping = site, [], False
+        self.started = time.time()
+        self.process = subprocess.Popen(
+            [sys.executable, "-u", str(HERE / "run.py"), *arguments], cwd=HERE, text=True, start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )  # fmt: skip
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
+
+    def read(self):
+        for line in self.process.stdout:
+            line = line.rstrip()
+            if line.startswith("Site:   "):
+                self.site = Path(line[8:]).name
+                self.keep(*self.lines)
+            elif line and not line.startswith(("Report: ", "To go on later: ")):
+                self.lines.append(line)
+                self.keep(line)
+        self.process.wait()
+
+    def keep(self, *lines):
+        if self.site and lines:
+            with (SITES / self.site / "log.txt").open("a") as file:
+                file.writelines(line + "\n" for line in lines)
+
+    @property
+    def alive(self):
+        return self.process.poll() is None or self.reader.is_alive()
+
+    def stop(self):
+        self.stopping = True
+        # Only run.py itself gets the signal: it stops its agents and saves its state.
+        if self.process.poll() is None:
+            self.process.terminate()
+
+
+class Shown:
+    """One finished site, open in the browser through open_site.py."""
+
+    def __init__(self, site):
+        self.site, self.port = site, free_port()
+        self.output = tempfile.TemporaryFile("w+")
+        self.process = subprocess.Popen(
+            [sys.executable, "-u", str(HERE / "open_site.py"), str(SITES / site), str(self.port)], cwd=HERE,
+            start_new_session=True, stdin=subprocess.DEVNULL, stdout=self.output, stderr=subprocess.STDOUT,
+        )  # fmt: skip
+
+    def wait(self, seconds=45):
+        """Empty if the site answers, otherwise what went wrong."""
+        end = time.time() + seconds
+        while time.time() < end and self.process.poll() is None:
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{self.port}/", timeout=2).close()
+                return ""
+            except urllib.error.HTTPError:
+                return ""  # it answers, even if its first page has a problem
+            except OSError:
+                time.sleep(0.3)
+        self.output.seek(0)
+        return self.output.read()[-1500:].strip() or "The site did not start."
+
+    def stop(self):
+        stop_group(self.process, signal.SIGINT, signal.SIGTERM, signal.SIGKILL)
+
+
+def free_port():
+    for port in range(8000, 8100):
+        with socket.socket() as test:
+            if test.connect_ex(("127.0.0.1", port)):  # nobody answers there
+                return port
+    raise HTTPException(503, "No free port between 8000 and 8099.")
+
+
+class Start(BaseModel):
+    idea: str = Field("", max_length=6000)
+    demo: bool = False
+    site: str = ""
+    rounds: int = Field(2, ge=1, le=5)
+    browser: bool = False
+    team: bool = False
+
+
+class Chosen(BaseModel):
+    site: str
+
+
+class Settings(Chosen):
+    values: dict[str, str]
+
+
+def folder_of(site):
+    """The folder of a saved run. A name that is not exactly one of them is refused."""
+    folder = SITES / site
+    if site in ("", ".", "..") or "/" in site or "\\" in site or not (folder / "results.json").is_file():
+        raise HTTPException(404, "There is no such site.")
+    return folder
+
+
+def load(folder):
+    try:
+        state = json.loads((folder / "results.json").read_text())
+        counts(state), state["idea"], state["status"], state["started"]
+        return state
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def setting_names(folder):
+    """Names of settings that the site reads from outside, such as the owner's login."""
+    names = []
+    for file in sorted((folder / "app").rglob("*.py")):
+        names += re.findall(r"""(?:environ(?:\.get\(|\[)|getenv\()\s*["']([A-Z][A-Z0-9_]*)["']""", file.read_text(errors="replace"))
+    return list(dict.fromkeys(names))
+
+
+def saved_settings(folder):
+    file = folder / "site.env"
+    lines = file.read_text().splitlines() if file.is_file() else []
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def make_app():
+    lock = threading.Lock()
+    now = {"job": None, "shown": None}
+
+    def close_everything():
+        job, shown = now["job"], now["shown"]
+        if job and job.alive:
+            job.stop()
+            job.reader.join(30)
+        if shown:
+            shown.stop()
+
+    @asynccontextmanager
+    async def life(_):
+        yield
+        close_everything()
+
+    app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.close_everything = close_everything
+    app.state.now = now
+
+    @app.middleware("http")
+    async def only_this_page(request: Request, call_next):
+        """Other websites must not be able to start runs. They cannot send this header without permission."""
+        if request.method != "GET" and request.headers.get("x-studio") != "1":
+            return JSONResponse({"detail": "Only the page itself may do this."}, 403)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = PAGE_RULES
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+    def running():
+        return now["job"] if now["job"] and now["job"].alive else None
+
+    def status_of(name, state):
+        """What the page shows. A run without its program was cut off, or belongs to a terminal."""
+        job = running()
+        if job and job.site == name:
+            return "running"
+        if state["status"] != "running":
+            return state["status"]
+        saved = datetime.fromisoformat(state.get("updated") or state["started"]).timestamp()
+        return "elsewhere" if time.time() - saved < LONGEST_AGENT else "stopped"
+
+    def summary(name, state):
+        return {
+            "site": name, "idea": state["idea"], "demo": state["demo"], "status": status_of(name, state),
+            "started": state["started"], "built": state["built"], "counts": counts(state),
+        }  # fmt: skip
+
+    @app.get("/")
+    def page():
+        return FileResponse(PAGE)
+
+    @app.get("/api/state")
+    def state():
+        sites = []
+        for file in SITES.glob("*/results.json"):
+            saved = load(file.parent)
+            if saved:
+                sites.append(summary(file.parent.name, saved))
+        sites.sort(key=lambda s: s["started"], reverse=True)
+        job, shown = now["job"], now["shown"]
+        free = shutil.disk_usage(HERE).free / 1e9
+        return {
+            "sites": sites,
+            "job": job and {
+                "site": job.site, "alive": job.alive, "stopping": job.stopping,
+                "seconds": round(time.time() - job.started), "lines": job.lines[-5:],
+            },
+            "shown": shown and shown.process.poll() is None and {"site": shown.site, "port": shown.port} or None,
+            "low_disk": round(free, 1) if free < LOW_DISK_GB else None,
+        }  # fmt: skip
+
+    @app.get("/api/run/{site}")
+    def one_run(site: str):
+        folder = folder_of(site)
+        saved = load(folder)
+        if not saved:
+            raise HTTPException(404, "This run cannot be read.")
+        findings = []
+        for finding in saved["findings"]:
+            test = folder / "bugs" / Path(finding["file"]).name
+            code = test.read_text(errors="replace") if test.is_file() else ""
+            findings.append({**finding, "code": code})
+        log = folder / "log.txt"
+        env = saved_settings(folder)
+        return {
+            **summary(site, saved),
+            "message": saved["message"], "round": saved["round"], "updated": saved.get("updated"),
+            "features": saved["features"], "repairs": saved["repairs"], "findings": findings,
+            "agents": [{k: a.get(k) for k in ("agent", "round", "ok", "seconds", "summary")} for a in saved["agents"]],
+            "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
+            "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
+        }  # fmt: skip
+
+    @app.post("/api/start", status_code=202)
+    def start(wish: Start):
+        idea = wish.idea.strip()
+        if wish.site:
+            state = load(folder_of(wish.site))
+            if not state:
+                raise HTTPException(404, "This run cannot be read.")
+            if status_of(wish.site, state) == "elsewhere":
+                raise HTTPException(409, "This run may still be going in a terminal.")
+            arguments = ["--continue", str(SITES / wish.site)]
+        elif wish.demo:
+            arguments = ["--demo"]
+        elif idea:
+            # After "--", so an idea that starts with a dash is not read as an option.
+            arguments = []
+        else:
+            raise HTTPException(422, "Write your idea first.")
+        arguments += ["--rounds", str(wish.rounds)]
+        arguments += ["--browser"] if wish.browser else []
+        arguments += ["--team"] if wish.team else []
+        arguments += ["--", idea] if not wish.site and not wish.demo else []
+        with lock:
+            if running():
+                raise HTTPException(409, "A run is still going. Wait for it, or stop it first.")
+            if wish.site and now["shown"] and now["shown"].site == wish.site:
+                now["shown"].stop()
+                now["shown"] = None
+            now["job"] = Job(arguments, wish.site or None)
+        return {"ok": True}
+
+    @app.post("/api/stop")
+    def stop():
+        job = running()
+        if job:
+            job.stop()
+        return {"ok": True}
+
+    @app.post("/api/open")
+    def open_site(chosen: Chosen):
+        folder = folder_of(chosen.site)
+        if not (folder / "app/main.py").is_file():
+            raise HTTPException(409, "This site is not built yet.")
+        with lock:
+            job, shown = running(), now["shown"]
+            if job and job.site == chosen.site:
+                raise HTTPException(409, "The agents are still working on this site.")
+            if shown and shown.site == chosen.site and shown.process.poll() is None:
+                return {"port": shown.port}
+            if shown:
+                shown.stop()
+            now["shown"] = shown = Shown(chosen.site)
+            problem = shown.wait()
+            if problem:
+                shown.stop()
+                now["shown"] = None
+                raise HTTPException(502, problem)
+        return {"port": shown.port}
+
+    @app.post("/api/close")
+    def close_site():
+        with lock:
+            if now["shown"]:
+                now["shown"].stop()
+                now["shown"] = None
+        return {"ok": True}
+
+    @app.post("/api/settings")
+    def settings(chosen: Settings):
+        folder = folder_of(chosen.site)
+        known = setting_names(folder)
+        if any(name not in known for name in chosen.values):
+            raise HTTPException(422, "This site has no such setting.")
+        if any(re.search(r"[\x00-\x1f\x7f]", value) or len(value) > 500 for value in chosen.values.values()):
+            raise HTTPException(422, "A setting must be one line of at most 500 characters.")
+        with lock:
+            env = {**saved_settings(folder), **{name: value for name, value in chosen.values.items() if value}}
+            file = folder / "site.env"
+            file.touch(0o600)
+            file.chmod(0o600)
+            file.write_text("".join(f"{name}={value}\n" for name, value in env.items()))
+            if now["shown"] and now["shown"].site == chosen.site:  # it reads them only when it starts
+                now["shown"].stop()
+                now["shown"] = None
+        return {"ok": True}
+
+    return app
+
+
+def main():
+    import uvicorn
+
+    if len(sys.argv) > 2 or (len(sys.argv) == 2 and not sys.argv[1].isdigit()):
+        sys.exit(__doc__)
+    port = int(sys.argv[1]) if len(sys.argv) == 2 else 7700
+    with socket.socket() as test:
+        if not test.connect_ex(("127.0.0.1", port)):
+            sys.exit(f"Port {port} is in use. Is the page open already? Try http://localhost:{port} or another port.")
+    app = make_app()
+    atexit.register(app.state.close_everything)
+    address = f"http://localhost:{port}"
+    print(f"Open {address} (Ctrl-C stops it)", flush=True)
+    if not os.environ.get("STUDIO_NO_BROWSER"):
+        threading.Timer(1, webbrowser.open, [address]).start()
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

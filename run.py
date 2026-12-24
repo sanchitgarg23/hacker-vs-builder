@@ -37,6 +37,16 @@ TOOLS = "Read,Write,Edit,Glob,Grep"
 BROWSER_TOOLS = "mcp__browser__use_site,mcp__browser__try_test"
 MINUTES = {"builder": 30, "hunter": 30, "hunter-v5": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
 MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "browser-tester": 8}  # everyone else: 4
+DESIGN = (
+    "Make the page look finished, as if a good designer made it for this one subject:\n"
+    "- Choose a few colours and a type style that fit the subject, with clear contrast. Use only fonts of the computer.\n"
+    "- Give the page a clear order: what the site offers comes first, and the main action is easy to see. "
+    "Show logging in and signing up only where they are needed.\n"
+    "- Show things as well-spaced cards or rows, not as bare tables and forms. Draw simple pictures with CSS or inline SVG.\n"
+    "- Design empty lists, waiting, success and errors too, close to where they happen.\n"
+    "- It must work on a phone 375 pixels wide without scrolling sideways, and with the keyboard. Label every field.\n"
+    "Working features and correct rules are more important than looks."
+)
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -279,7 +289,8 @@ class Run:
     def build(self):
         prompt = (
             f"Build this site: {self.state['idea']}\n\n"
-            "Read CONTRACT.md first. Write app/main.py, app/static/index.html and the feature tests in tests/."
+            "Read CONTRACT.md first. Write app/main.py, app/static/index.html and the feature tests in tests/.\n\n"
+            + DESIGN
         )
         with self.workspace("builder") as folder:
             for attempt in range(1, BUILD_TRIES + 1):

@@ -24,7 +24,17 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Use it
+## Use the page
+
+```bash
+.venv/bin/python studio.py
+```
+
+It opens http://localhost:7700, and only this computer can reach it. Type an idea and press "Build and attack it". The page shows each step, every bug with the test that proves it, and the log. When the run is finished you can open the site, attack it again, or save its settings, such as the owner's login. Ctrl-C stops the page and a run that is still going; you can go on with that run later. If port 7700 is taken, add another number: `studio.py 7800`.
+
+The page starts the same commands as below, one run at a time.
+
+## Use the terminal
 
 Build a new site:
 
@@ -93,6 +103,7 @@ Each run has its own folder in `sites/`:
 | `app/` | The site |
 | `tests/` | Its feature tests |
 | `bugs/` | One test for each reported problem |
+| `log.txt` | What happened when, for runs started from the page |
 
 ## Check the project itself
 

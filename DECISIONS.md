@@ -104,3 +104,13 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The git history was rewritten once,** to take a private email and a private folder path out of it. The commits now carry a GitHub private address, and the folder path is `PROJECT` in every version of every file. The order, dates, messages and all other content are the same. A backup of the old history is kept outside the project and is not published.
 - **Rewriting gives every commit a new id.** The ids quoted in `PROGRESS.md`, the reports and three files in `evidence/` were changed to the new id of the same commit. Nothing else in `evidence/` changed in this step.
 - **This project's own git setting** uses the same private address, so later commits do not bring the old one back. The computer's general git setting is unchanged.
+
+## The page, 2026-12-25
+
+- **Asked for after the "last version":** a better interface, where you type an idea and then watch it being built and attacked. No new agent, and no change to the agents, the referee or the benchmark.
+- **`studio.py` only starts `run.py` and `open_site.py`** and shows what they save, so a run from the page is the same as a run from the terminal. It uses packages that were already installed.
+- **One run at a time,** because runs share the Claude plan, Docker and the disk. One finished site is open at a time.
+- **Only this computer can use it.** It listens on 127.0.0.1, refuses other host names, and refuses changes without a header that other websites cannot send. Agents' words are put into the page as text, never as HTML.
+- **The Builder's task now asks for a designed page** (`DESIGN` in `run.py`). Its instructions file did not change, and the Builder has no part in the benchmark.
+- **A site's own settings** can be saved from the page in `site.env`, which only this user can read. The page never shows saved values again.
+- **A saved run without its program** counts as cut off after 31 minutes, one more than an agent's longest time. Until then it may be running in a terminal, so the page does not touch it.

@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hacker vs Builder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231746d1' d='M0 0h16L0 16z'/%3E%3Cpath fill='%23e4002b' d='M16 0v16H0z'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #0e0f12); --ink: light-dark(#0c0d10, #f2f3f5); --soft: light-dark(#565b66, #a4a9b5);
+  --line: light-dark(#d9dce2, #2d3038); --panel: light-dark(#f3f4f7, #181a20);
+  --blue: #1746d1; --blue-text: light-dark(#1746d1, #8fadff);
+  --red: #e4002b; --red-text: light-dark(#c40025, #ff7d90);
+}
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; overflow-x: clip; }
+.band { padding-inline: max(5vw, 16px); }
+.in { max-width: 1160px; margin-inline: auto; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { text-wrap: balance; }
+h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
+a { color: inherit; }
+button, .button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 4px; border: 2px solid currentColor;
+  background: none; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+button:hover:not(:disabled), .button:hover { background: var(--panel); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.main { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.main:hover:not(:disabled) { background: #0f36a8; border-color: #0f36a8; }
+button.text { border: 0; padding: 0 4px; text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.soft { color: var(--soft); }
+[hidden] { display: none !important; }
+
+header { border-top: 8px solid var(--ink); }
+header .in { display: flex; justify-content: space-between; align-items: center; min-height: 60px; gap: 16px; }
+.name { font-weight: 700; text-decoration: none; font-size: 18px; display: inline-flex; align-items: center; min-height: 44px; }
+#busy { font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* Start page */
+.hero { background: var(--blue); color: #fff; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: 0; background: var(--red); clip-path: polygon(78% 0, 100% 0, 100% 100%, 58% 100%); }
+.hero .in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 5vw; align-items: center; padding-block: 48px; }
+.hero h1 { font-size: clamp(32px, 4.6vw, 52px); line-height: 1.05; letter-spacing: -.025em; margin-bottom: 12px; }
+.hero p { max-width: 34em; }
+.hero svg { width: 100%; height: auto; display: block; overflow: visible; }
+form.idea { background: var(--bg); color: var(--ink); border-radius: 6px; padding: 18px; margin-top: 24px; }
+.idea label.top { font-weight: 700; display: block; margin-bottom: 8px; }
+textarea, input[type=text], input[type=password], select { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 4px; padding: 10px 12px; width: 100%; }
+textarea { min-height: 112px; resize: vertical; display: block; }
+textarea:focus, input:focus, select:focus { border-color: var(--blue); outline: 2px solid var(--blue); outline-offset: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.chips button { font-size: 14px; font-weight: 500; border: 1px solid var(--line); padding: 0 12px; border-radius: 22px; }
+details.more { border-top: 1px solid var(--line); margin-bottom: 14px; }
+details.more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+details.more summary::before, .bug summary::before { content: "+"; width: 1.2em; font-weight: 700; flex: none; }
+details[open] > summary::before { content: "–"; }
+.option { display: flex; gap: 12px; padding: 8px 0; align-items: flex-start; }
+.option input[type=checkbox] { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--blue); flex: none; }
+.option select { width: auto; }
+.option small { display: block; color: var(--soft); font-size: 14px; }
+.go { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.error { color: var(--red-text); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error:empty { display: none; }
+form .error { margin-top: 12px; }
+.warn { background: var(--panel); border: 1px solid var(--line); padding: 12px 16px; border-radius: 4px; margin-top: 16px; }
+
+.block { padding-block: 40px; }
+.sites { list-style: none; padding: 0; margin: 16px 0 0; border-top: 3px solid var(--ink); }
+.sites a { display: grid; grid-template-columns: minmax(0, 1fr) 11em 10em; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; align-items: baseline; }
+.sites a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.sites b { font-weight: 600; overflow-wrap: anywhere; }
+.sites span { color: var(--soft); font-size: 15px; }
+.empty { border-top: 3px solid var(--ink); padding: 24px 0; margin-top: 16px; }
+
+/* One run */
+.back { display: inline-flex; min-height: 44px; align-items: center; margin-top: 8px; }
+.title { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 32px; align-items: start; }
+.title h1 { font-size: clamp(28px, 3.6vw, 42px); line-height: 1.08; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.full { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; max-width: 70ch; }
+.full-idea summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+
+.track { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.track li { position: relative; padding-top: 40px; padding-right: 10px; --c: var(--red); }
+.track li.builder { --c: var(--blue); } .track li.plain { --c: var(--ink); }
+.track li::before { content: ""; position: absolute; top: 12px; left: 0; right: 0; height: 6px; background: var(--line); }
+.track li:last-child::before { right: auto; width: 26px; }
+.track li::after { content: ""; position: absolute; top: 2px; left: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); border: 6px solid var(--line); }
+.track li.done::before { background: var(--c); }
+.track li.done::after { background: var(--c); border-color: var(--c); }
+.track li.on::after { border-color: var(--c); animation: beat 1.4s ease-in-out infinite; }
+.track li.on b { color: var(--ink); }
+.track b { display: block; font-size: 18px; } .track li:not(.on, .done) b { color: var(--soft); }
+.track span { font-size: 14px; color: var(--soft); display: block; line-height: 1.35; }
+@keyframes beat { 50% { transform: scale(1.25); } }
+.now { margin-top: 28px; font-size: 19px; font-weight: 600; min-height: 1.5em; overflow-wrap: anywhere; }
+.now .soft { font-weight: 400; }
+
+.score { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 32px 0 0; border-top: 3px solid var(--ink); padding-top: 14px; }
+.score dt { color: var(--soft); font-size: 15px; } .score dd { margin: 0; font-size: clamp(40px, 6vw, 68px); font-weight: 700; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.score .r { color: var(--red-text); } .score .b { color: var(--blue-text); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 48px; margin-top: 44px; align-items: start; }
+.bug { border-bottom: 1px solid var(--line); }
+.bugs { border-top: 3px solid var(--ink); margin-top: 14px; }
+.bug summary { display: flex; gap: 4px; padding: 14px 0; cursor: pointer; align-items: baseline; }
+.bug summary b { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.tag { flex: none; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 3px; margin-left: 12px; border: 1px solid var(--line); }
+.tag.fixed { background: var(--blue); border-color: var(--blue); color: #fff; } .tag.open { background: var(--red); border-color: var(--red); color: #fff; }
+.bug > div { padding: 0 0 20px 1.4em; } .bug h3 { font-size: 15px; margin: 16px 0 4px; }
+pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0 0; overflow: auto; max-height: 340px; font: 13px/1.5 ui-monospace, Menlo, monospace; tab-size: 4; }
+.log { list-style: none; margin: 14px 0 0; padding: 12px 0; border-top: 3px solid var(--ink); max-height: 460px; overflow: auto; font-size: 15px; }
+.log li { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; padding: 5px 0; overflow-wrap: anywhere; }
+.log time { color: var(--soft); font-variant-numeric: tabular-nums; }
+.settings { margin-bottom: 40px; } .settings label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; overflow-wrap: anywhere; }
+.settings button { margin-top: 14px; }
+footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px; color: var(--soft); }
+
+@media (max-width: 860px) {
+  .hero .in { grid-template-columns: minmax(0, 1fr); padding-block: 32px; gap: 24px; }
+  .hero::after { clip-path: polygon(100% 62%, 100% 100%, 0 100%, 0 92%); }
+  .hero svg { max-width: 400px; margin-inline: auto; }
+  .two, .title { grid-template-columns: minmax(0, 1fr); }
+  .sites a { grid-template-columns: minmax(0, 1fr) auto; } .sites a b { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .track { grid-template-columns: minmax(0, 1fr); }
+  .track li { padding: 0 0 18px 42px; min-height: 58px; }
+  .track li::before { top: 0; bottom: 0; left: 10px; right: auto; width: 6px; height: auto; }
+  .track li:last-child::before { display: none; }
+  .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bug summary { flex-wrap: wrap; } .bug summary b { flex: 1 1 80%; } .tag { margin-left: 1.4em; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <a class="name" href="#/">Hacker vs Builder</a>
+  <a id="busy" href="#/" hidden></a>
+</div></header>
+
+<main id="home" hidden>
+  <section class="hero band"><div class="in">
+    <div>
+      <h1>Describe a website. We build it, then try to break it.</h1>
+      <p>One agent builds your site. Another attacks it. Every bug must be proven by a failing test before it is fixed.</p>
+      <form class="idea" id="start">
+        <label class="top" for="idea">What website do you want?</label>
+        <textarea id="idea" maxlength="6000" placeholder="A booking site for a small yoga studio. Members book classes, and each class has 12 places."></textarea>
+        <div class="chips" id="chips" role="group" aria-label="Example ideas"></div>
+        <details class="more"><summary>Options</summary>
+          <div class="option"><label for="rounds">Rounds of attack<small>More rounds find more, and use more of your Claude plan.</small></label>
+            <select id="rounds"><option>1</option><option selected>2</option><option>3</option></select></div>
+          <div class="option"><input type="checkbox" id="browser"><label for="browser">Also test it like a customer<small>A second agent uses the page in a real browser, on desktop and phone.</small></label></div>
+          <div class="option"><input type="checkbox" id="team"><label for="team">Send four specialists<small>Uses much more of your plan. In our benchmark they found no more bugs than one hunter.</small></label></div>
+        </details>
+        <div class="go"><button class="main" id="build">Build and attack it</button>
+          <button type="button" class="text" id="demo">Or watch a 1-minute demo</button></div>
+        <p class="error" id="start-error" role="alert"></p>
+      </form>
+    </div>
+    <svg viewBox="0 0 440 400" role="img" aria-label="A shop website with three bugs crawling over it">
+      <defs>
+        <clipPath id="w"><rect x="20" y="30" width="400" height="330" rx="10"/></clipPath>
+        <g id="beetle">
+          <path d="M-20-14-36-24M-23 2h-19M-20 16l-15 12M20-14l16-10M23 2h19M20 16l15 12M-7-30l-8-14M7-30l8-14" fill="none" stroke="#0c0d10" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cy="4" rx="22" ry="28" fill="#e4002b"/><path d="M0-24a22 28 0 0 1 0 56z" fill="#a8001f"/>
+          <path d="M-15-19a17 14 0 0 1 30 0q-15 9-30 0z" fill="#0c0d10"/><path d="M0-14v46" stroke="#0c0d10" stroke-width="3"/>
+          <circle cx="-10" cy="4" r="4.5" fill="#0c0d10"/><circle cx="10" cy="4" r="4.5" fill="#0c0d10"/><circle cx="-7" cy="19" r="3.5" fill="#0c0d10"/><circle cx="7" cy="19" r="3.5" fill="#0c0d10"/>
+        </g>
+      </defs>
+      <rect x="32" y="44" width="400" height="330" rx="10" fill="#0c0d10" opacity=".35"/>
+      <g clip-path="url(#w)">
+        <path fill="#fff" d="M20 30h400v330H20z"/><path fill="#0c0d10" d="M20 30h400v34H20z"/>
+        <circle cx="40" cy="47" r="5" fill="#fff"/><circle cx="56" cy="47" r="5" fill="#fff"/><circle cx="72" cy="47" r="5" fill="#fff"/><rect x="96" y="39" width="220" height="16" rx="8" fill="#3a3d46"/>
+        <path fill="#dfe6fb" d="M20 64h400v112H20z"/><path fill="#1746d1" d="M44 90h150v18H44zM44 116h104v10H44z"/><rect x="44" y="138" width="78" height="22" rx="3" fill="#0c0d10"/>
+        <path fill="#ffc933" d="M306 98h54l10 78h-74z"/><path fill="#e0a40c" d="M340 98h20l10 78h-24z"/><path d="M318 102c0-30 30-30 30 0" fill="none" stroke="#0c0d10" stroke-width="5"/>
+        <path fill="#f0f1f4" d="M44 196h106v90H44zM167 196h106v90H167zM290 196h106v90H290z"/>
+        <path fill="#1746d1" d="M75 222h38v44H75z"/><path fill="#0f36a8" d="M97 222h16v44H97z"/><path d="M113 230c18 0 18 26 0 26" fill="none" stroke="#1746d1" stroke-width="6"/>
+        <path fill="#ffc933" d="M196 214h48v56h-48z"/><path fill="#e0a40c" d="M196 214h10v56h-10z"/>
+        <path fill="#0c0d10" d="M324 244h38l-10-30h-18zM340 244h6v22h-6zM328 264h30v6h-30z"/>
+        <path fill="#0c0d10" d="M44 298h70v9H44zM167 298h84v9h-84zM290 298h60v9h-60z"/><path fill="#a4a9b5" d="M44 315h40v9H44zM167 315h40v9h-40zM290 315h40v9h-40z"/>
+      </g>
+      <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
+    </svg>
+  </div></section>
+  <section class="band block"><div class="in">
+    <h2>Your sites</h2>
+    <p class="warn" id="disk" hidden></p>
+    <div id="sites"></div>
+  </div></section>
+</main>
+
+<main id="run" class="band" hidden><div class="in">
+  <a class="back" href="#/">Back to all sites</a>
+  <div class="title">
+    <div><h1 id="r-title"></h1><p class="soft" id="r-sub"></p>
+      <details class="full-idea" id="r-idea"><summary>Read the whole idea</summary><p class="full" id="r-full"></p></details></div>
+    <div class="actions" id="r-actions"></div>
+  </div>
+  <p class="error" id="r-error" role="alert"></p>
+  <ol class="track" id="track"></ol>
+  <p class="now" id="now" role="status"></p>
+  <p class="soft" id="hint" hidden>This site has settings of its own, such as an owner's login. <button class="text" id="to-settings">Set them before you open it</button></p>
+  <dl class="score" id="score"></dl>
+  <div class="two">
+    <section><h2>What the attack found</h2><div id="bugs"></div></section>
+    <div>
+      <section class="settings" id="settings" hidden></section>
+      <section><h2>What happened</h2><div id="log"></div></section>
+    </div>
+  </div>
+  <div class="block"></div>
+</div></main>
+
+<footer class="band"><div class="in">Everything runs on this computer. The sites are for learning, not for real customers, and finding no bugs does not prove that a site is safe.</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter(k => k != null));
+  return node;
+};
+const EXAMPLES = {
+  "Yoga studio": "A booking site for a small yoga studio. Members book and cancel classes. Each class has 12 places and a waiting list. The owner adds classes.",
+  "Candle shop": "An online store for handmade candles, with a cart, stock and discount codes. Payments are simulated.",
+  "Shared expenses": "A site where flatmates share expenses. Each person adds what they paid, and the site shows who owes whom.",
+  "Study notes": "A private notes site for students, with subjects, search and a link to share one note with a friend.",
+};
+const STEPS = [
+  ["Build", "Builder writes the site", "builder"], ["Attack", "Hunter looks for bugs", ""], ["Prove", "A test must really fail", "plain"],
+  ["Judge", "Is it really wrong?", "plain"], ["Fix", "Fixer repairs, tests run again", "builder"],
+];
+const TAGS = { fixed: "Fixed", open: "Still open", duplicate: "Same as another", false_alarm: "False alarm", new: "Being checked", proven: "Being judged" };
+const STATUS = { running: "Working now", finished: "Finished", stopped: "Stopped", elsewhere: "May be running in a terminal" };
+const AGENTS = { hunter: "Hunter", "hunter-v5": "Hunter", "browser-tester": "Browser Tester", "access-hacker": "Access hacker", "input-hacker": "Input hacker", "logic-hacker": "Logic hacker", "bug-finder": "Bug finder" };
+let all = null, run = null, drawn = {}, showAll = false, timer, waitingForSite = false, openedBugs = new Set();
+
+async function call(path, body) {
+  let answer;
+  try {
+    answer = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json", "x-studio": "1" }, body: JSON.stringify(body) });
+  } catch { throw new Error("The program behind this page is not running. Start studio.py again."); }
+  const data = await answer.json().catch(() => ({}));
+  if (!answer.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That did not work. Check what you typed.");
+  return data;
+}
+/* Draw a part again only when its data changed, so open texts and typed words stay. */
+function draw(name, data, make) {
+  const key = JSON.stringify(data);
+  if (drawn[name] === key) return;
+  drawn[name] = key; make();
+}
+const short = idea => { const first = idea.split(/\n|(?<=[.!?])\s/)[0].replace(/\.$/, ""); return first.length > 90 ? first.slice(0, 88).trimEnd() + "…" : first; };
+const clock = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const when = iso => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const here = () => { const m = location.hash.match(/^#\/site\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
+const result = s => !s.built ? "Not built" : s.counts.proven ? `${many(s.counts.proven, "bug")}, ${s.counts.fixed} fixed` : "No bugs found";
+
+/* ---------- Start page ---------- */
+$("idea").value = localStorage.getItem("idea") || "";
+$("idea").oninput = () => localStorage.setItem("idea", $("idea").value);
+$("idea").onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("start").requestSubmit(); };
+for (const [name, idea] of Object.entries(EXAMPLES))
+  $("chips").append(el("button", { type: "button", textContent: name, onclick() { $("idea").value = idea; $("idea").oninput(); $("idea").focus(); } }));
+
+async function begin(wish, errorAt) {
+  $(errorAt).textContent = "";
+  $("build").disabled = $("demo").disabled = true;
+  try {
+    await call("/api/start", wish);
+    waitingForSite = !wish.site;
+  } catch (error) { $(errorAt).textContent = error.message; }
+  refresh();
+}
+$("start").onsubmit = e => {
+  e.preventDefault();
+  const idea = $("idea").value.trim();
+  if (!idea) { $("start-error").textContent = "Write your idea first, or pick an example."; $("idea").focus(); return; }
+  begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked }, "start-error");
+};
+$("demo").onclick = () => begin({ demo: true, rounds: 1 }, "start-error");
+
+function drawHome() {
+  const busy = !!all.job?.alive;
+  $("build").disabled = $("demo").disabled = busy;
+  $("build").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Build and attack it";
+  $("disk").hidden = !all.low_disk;
+  $("disk").textContent = all.low_disk ? `Only ${all.low_disk} GB is free on this Mac. Docker can crash when the disk is full, so free some space before a long run.` : "";
+  draw("sites", [all.sites, showAll], () => {
+    if (!all.sites.length) { $("sites").replaceChildren(el("p", { className: "empty soft", textContent: "Nothing here yet. Your first site will appear as soon as you start it." })); return; }
+    const list = el("ul", { className: "sites" });
+    for (const s of showAll ? all.sites : all.sites.slice(0, 6))
+      list.append(el("li", {}, el("a", { href: "#/site/" + encodeURIComponent(s.site) },
+        el("b", { textContent: short(s.idea) + (s.demo ? " (demo)" : "") }),
+        el("span", { textContent: s.status === "finished" ? result(s) : STATUS[s.status] || s.status }), el("span", { textContent: when(s.started) }))));
+    $("sites").replaceChildren(list);
+    if (all.sites.length > 6) $("sites").append(el("button", { className: "text", textContent: showAll ? "Show fewer" : `Show all ${all.sites.length}`, onclick() { showAll = !showAll; drawHome(); } }));
+  });
+}
+
+/* ---------- One run ---------- */
+const stepOf = text =>
+  /Builder is|site is not ready|site is built/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
+  : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs/.test(text) ? 4 : null;
+
+function drawRun() {
+  const live = run.status === "running", busy = !!all.job?.alive, job = live ? all.job : null, stopping = job?.stopping;
+  const shown = all.shown?.site === run.site ? all.shown : null;
+  $("r-title").textContent = short(run.idea);
+  $("r-sub").textContent = `${STATUS[run.status] || run.status}${run.round ? `, round ${run.round}` : ""}. Started ${when(run.started)}.`;
+  $("r-idea").hidden = run.idea.replace(/\.$/, "") === short(run.idea); $("r-full").textContent = run.idea;
+
+  draw("actions", [run.site, run.status, run.built, busy, stopping, shown], () => {
+    const parts = [];
+    if (live) parts.push(el("button", { textContent: stopping ? "Stopping…" : "Stop the run", disabled: !!stopping, onclick: () => act("/api/stop", {}) }));
+    else {
+      if (shown) parts.push(el("a", { className: "button", href: `http://localhost:${shown.port}/`, target: "_blank", rel: "noopener", textContent: "Go to the open site" }),
+        el("button", { className: "text", textContent: "Close it", onclick: () => act("/api/close", {}) }));
+      else if (run.built) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
+      if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
+        onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2 }, "r-error") }));
+    }
+    $("r-actions").replaceChildren(...parts);
+  });
+
+  const texts = run.log.map(l => l.replace(/^\[[\d:]+\] /, ""));
+  let at = null;
+  for (const t of texts) at = stepOf(t) ?? at;
+  const fresh = live && !texts.length;
+  draw("track", [live, at, run.built, run.status, run.round, run.counts], () => {
+    $("track").replaceChildren(...STEPS.map(([name, text, side], i) => {
+      const done = live ? i < (at ?? 0) : run.status === "finished" ? true : i === 0 && run.built, on = live && i === (at ?? 0);
+      return el("li", { className: `${side} ${on ? "on" : done ? "done" : ""}`, ariaCurrent: on ? "step" : null }, el("b", { textContent: name }), el("span", { textContent: text }));
+    }));
+  });
+  const last = texts.at(-1) || "";
+  $("now").replaceChildren(...(live
+    ? [stopping ? "Stopping the agents…" : fresh ? "Getting ready…" : last, el("span", { className: "soft", textContent: ` (${clock(job.seconds)} so far)` })]
+    : [run.message || (run.status !== "finished" ? "This run was cut off before it finished. You can go on from here."
+      : Object.values(run.features).some(r => r !== "pass") ? "Finished, but some feature tests do not pass: " + Object.keys(run.features).filter(k => run.features[k] !== "pass").join(", ")
+      : run.counts.open ? `${many(run.counts.open, "bug")} could not be fixed. Attack it again to give the Fixer another try.`
+      : run.counts.proven ? `Done. ${run.counts.proven === 1 ? "The bug" : `All ${run.counts.proven} bugs`} found ${run.counts.proven === 1 ? "is" : "are"} fixed, and all feature tests pass.` : "Done. No real bugs were found.")]));
+
+  draw("score", run.counts, () => $("score").replaceChildren(...[["Bugs proven", "proven", "r"], ["Fixed", "fixed", "b"], ["Still open", "open", ""], ["False alarms", "false_alarms", ""]]
+    .map(([label, key, colour]) => el("div", {}, el("dt", { textContent: label }), el("dd", { className: run.counts[key] ? colour : "", textContent: run.counts[key] })))));
+
+  draw("bugs", [run.site, run.findings, live], () => {
+    if (!run.findings.length) { $("bugs").replaceChildren(el("p", { className: "empty soft", textContent: live ? "Nothing reported yet. Bugs appear here as soon as the attacker reports them." : run.round ? "The attacker reported nothing." : "The site has not been attacked yet." })); return; }
+    const order = ["open", "proven", "new", "fixed", "duplicate", "false_alarm"];
+    $("bugs").replaceChildren(el("div", { className: "bugs" }, ...[...run.findings].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(f => {
+      const part = (title, text, code) => text ? [el("h3", { textContent: title }), el(code ? "pre" : "p", { textContent: text, tabIndex: code ? 0 : -1 })] : [];
+      const box = el("details", { className: "bug", open: openedBugs.has(f.id) },
+        el("summary", {}, el("b", { textContent: f.title }), el("span", { className: "tag " + f.status, textContent: TAGS[f.status] || f.status })),
+        el("div", {}, el("p", { className: "soft", textContent: `Found by ${AGENTS[f.agent] || f.agent} in round ${f.round}${f.fixed_in_round ? `, fixed in round ${f.fixed_in_round}` : ""}` }),
+          ...part(f.status === "false_alarm" ? "Why it does not count" : "Why it matters", f.reason), ...part("The test that proves it", f.code, true), ...part("What the referee saw", f.detail, true)));
+      box.ontoggle = () => box.open ? openedBugs.add(f.id) : openedBugs.delete(f.id);
+      return box;
+    })));
+  });
+
+  draw("log", [run.site, run.log, run.agents.length], () => {
+    const list = el("ol", { className: "log", tabIndex: 0, ariaLabel: "Log of the run" });
+    const rows = run.log.length ? run.log.map(l => { const m = l.match(/^\[([\d:]+)\] (.*)$/); return m ? [m[1], m[2]] : ["", l]; })
+      : run.agents.map(a => [clock(a.seconds), `Round ${a.round}: ${AGENTS[a.agent] || a.agent[0].toUpperCase() + a.agent.slice(1)} ${a.ok ? "finished" : "did not finish"}`]);
+    list.append(...rows.map(([time, text]) => el("li", {}, el("time", { textContent: time }), el("span", { textContent: text }))));
+    $("log").replaceChildren(rows.length ? list : el("p", { className: "empty soft", textContent: "Nothing yet." }));
+    list.scrollTop = list.scrollHeight;
+  });
+
+  $("settings").hidden = live || !run.settings.length;
+  $("hint").hidden = $("settings").hidden || run.settings.some(s => s.saved);
+  draw("settings", [run.site, run.settings], () => {
+    const note = el("p", { className: "soft", role: "status" });
+    const fields = run.settings.map(s => {
+      const secret = /PASS|SECRET|TOKEN|KEY/.test(s.name), id = "set-" + s.name;
+      return [el("label", { htmlFor: id, textContent: s.name.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) }),
+        el("input", { id, name: s.name, type: secret ? "password" : "text", autocomplete: "off", placeholder: s.saved ? "Saved. Type to change it." : "" })];
+    });
+    const form = el("form", {}, ...fields.flat(), el("button", { textContent: "Save settings" }), note);
+    form.onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await call("/api/settings", { site: run.site, values: Object.fromEntries(new FormData(form)) });
+        form.reset(); await refresh(); $("r-error").textContent = "";
+        $("settings").querySelector("[role=status]").textContent = "Saved. Open the site to use them.";
+      } catch (error) { note.textContent = error.message; }
+    };
+    $("settings").replaceChildren(el("h2", { textContent: "Site settings" }), el("p", { className: "soft", textContent: "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), form);
+  });
+  document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
+}
+$("to-settings").onclick = () => $("settings").querySelector("input").focus();
+async function act(path, body) {
+  $("r-error").textContent = "";
+  try { await call(path, body); } catch (error) { $("r-error").textContent = error.message; }
+  refresh();
+}
+async function openSite(e) {
+  const button = e.currentTarget, tab = window.open("", "_blank");  // now, because browsers block it after waiting
+  button.disabled = true; button.textContent = "Opening…"; $("r-error").textContent = "";
+  try {
+    const { port } = await call("/api/open", { site: run.site });
+    if (tab) { tab.opener = null; tab.location = `http://localhost:${port}/`; }
+  } catch (error) { tab?.close(); $("r-error").textContent = error.message; }
+  drawn.actions = null; refresh();
+}
+
+/* ---------- Keeping up with the run ---------- */
+let turn = 0;
+async function refresh() {
+  clearTimeout(timer);
+  const mine = ++turn, site = here();
+  try {
+    const news = await call("/api/state"), next = site ? await call("/api/run/" + encodeURIComponent(site)) : null;
+    if (mine !== turn) return;
+    all = news; run = next;
+    if (waitingForSite && all.job) {
+      if (all.job.site) { waitingForSite = false; localStorage.removeItem("idea"); $("idea").value = ""; location.hash = "#/site/" + encodeURIComponent(all.job.site); }
+      else if (!all.job.alive) { waitingForSite = false; $("start-error").textContent = all.job.lines.join("\n") || "The run did not start."; }
+    }
+    const working = all.job?.alive && all.job.site;
+    $("busy").hidden = !working || working === site;
+    if (working) { $("busy").href = "#/site/" + encodeURIComponent(working); $("busy").textContent = "See the run that is going"; }
+    $("home").hidden = !!site; $("run").hidden = !site;
+    if (site) drawRun(); else { document.title = "Hacker vs Builder"; drawHome(); }
+  } catch (error) {
+    if (mine !== turn) return;
+    if (!all) $("home").hidden = false;
+    $(site && run ? "r-error" : "start-error").textContent = error.message;
+    if (site && !run) { $("home").hidden = false; $("run").hidden = true; }
+  }
+  timer = setTimeout(refresh, all?.job?.alive ? 1500 : 6000);
+}
+addEventListener("hashchange", () => { drawn = {}; run = null; openedBugs.clear(); $("r-error").textContent = $("start-error").textContent = ""; scrollTo(0, 0); refresh(); });
+refresh();
+}
+</script>
+</body>
+</html>
