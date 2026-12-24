@@ -5,6 +5,7 @@
     python run.py --continue sites/SITE_FOLDER
 
 One hunter looks for every kind of bug. Add --team to send four specialists instead.
+Add --browser to send the Browser Tester as well. It uses the page like a customer.
 """
 import argparse
 import json
@@ -22,6 +23,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+import browser
 import referee
 from report import counts, write_report
 
@@ -30,9 +32,11 @@ SITES = Path(os.environ.get("HVB_SITES", HERE / "sites"))
 DEMO_IDEA = "A small online store with signup, login, logout, products and orders."
 HUNTER = ["hunter"]
 TEAM = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
+BROWSER_TESTER = "browser-tester"
 TOOLS = "Read,Write,Edit,Glob,Grep"
-MINUTES = {"builder": 30, "hunter": 30, "fixer": 15, "judge": 15}  # everyone else: 15
-MAX_FINDINGS = {"hunter": 15}  # everyone else: 4
+BROWSER_TOOLS = "mcp__browser__use_site,mcp__browser__try_test"
+MINUTES = {"builder": 30, "hunter": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
+MAX_FINDINGS = {"hunter": 15, "browser-tester": 8}  # everyone else: 4
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -87,14 +91,14 @@ def stop_agents():
                 pass
 
 
-def call_agent(claude, name, prompt, folder, minutes=None):
-    """Run one agent in a folder. Returns a log entry; entry["stop"] is set if the whole run must stop."""
+def call_agent(claude, name, prompt, folder, minutes=None, more=()):
+    """Run one agent in a folder, with more options for claude if given. Returns a log entry; entry["stop"] is set if the whole run must stop."""
     started = time.time()
     minutes = minutes or MINUTES.get(name, 15)
     command = [
         claude, "-p", "--agent", name, "--tools", TOOLS, "--permission-mode", "acceptEdits",
         "--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence",
-        "--output-format", "json",
+        "--output-format", "json", *more,
     ]  # fmt: skip
     process = subprocess.Popen(
         command, cwd=folder, env=claude_env(), text=True, start_new_session=True,
@@ -170,6 +174,43 @@ def attack_prompt(idea, limit):
     )
 
 
+def browser_prompt(idea, limit):
+    """The task for the Browser Tester."""
+    return (
+        f"The site was built from this idea: {idea}\n\n"
+        f"Use it like a customer and look for problems with the page. Report at most {limit}, the most serious first. "
+        "Reporting none is a valid result.\n\n"
+        "For each problem write one file: new_tests/test_1.py, new_tests/test_2.py and so on. In each file:\n"
+        "- Start with a docstring. Its first line says what is wrong in one short sentence. "
+        "Then say who is harmed and what they see.\n"
+        "- Write exactly one test function. It must pass on a correct page and fail with an `assert` on this one.\n"
+        "- Use a plain `raise RuntimeError(...)` if the preparation goes wrong, so that only the problem itself "
+        "can fail an `assert`.\n"
+        "- Accept every correct page. For example, do not demand an exact wording or an exact place.\n"
+        "- Use only the fixtures described in BROWSER.md. Do not skip or mark tests.\n\n"
+        "Finish with one short line for each problem."
+    )
+
+
+def browser_options(site, folder, log):
+    """Lets Claude Code start browser_tool.py for this one agent."""
+    server = {"command": sys.executable, "args": [str(HERE / "browser_tool.py"), str(site), str(folder), str(log)]}
+    return ["--mcp-config", json.dumps({"mcpServers": {"browser": server}}), "--allowedTools", BROWSER_TOOLS]
+
+
+def is_browser_test(file):
+    return file == browser.PAGE_TEST or "_browser_tester_" in file.name
+
+
+def judge_tests(site, files):
+    """Each test goes to the referee that can run it. Results come back in the same order."""
+    in_browser = [file for file in files if is_browser_test(file)]
+    others = [file for file in files if not is_browser_test(file)]
+    results = dict(zip(in_browser, browser.judge_many(site, in_browser)))
+    results.update(zip(others, referee.judge_many(site, others)))
+    return [results[file] for file in files]
+
+
 # ---------- One run ----------
 
 
@@ -204,7 +245,16 @@ class Run:
         """A temporary copy of the site, with nothing else from this project in it."""
         with tempfile.TemporaryDirectory(prefix="hvb-agent-") as name:
             folder = Path(name).resolve()
+            if agent == BROWSER_TESTER:  # a customer does not see the code
+                (folder / ".claude/agents").mkdir(parents=True)
+                (folder / "new_tests").mkdir()
+                shutil.copy(HERE / ".claude/agents" / f"{agent}.md", folder / ".claude/agents")
+                shutil.copy(browser.RULES, folder)
+                yield folder
+                return
             prepare_folder(folder, self.site, agent)
+            if any(is_browser_test(self.bug_file(finding)) for finding in [*bugs, *new_tests]):
+                shutil.copy(browser.RULES, folder)
             for part, findings in (("bugs", bugs), ("new_tests", new_tests)):
                 for finding in findings:
                     shutil.copy(self.bug_file(finding), folder / part)
@@ -266,30 +316,38 @@ class Run:
             return ""
         return f"{len(bad)} test files do not pass\n\n" + describe(bad)
 
+    def feature_tests(self):
+        in_browser = BROWSER_TESTER in self.hackers or any(is_browser_test(self.bug_file(f)) for f in self.state["findings"])
+        return referee.feature_tests(self.site) + ([browser.PAGE_TEST] if in_browser else [])
+
     def check_features(self):
         self.say("Referee is running the feature tests")
-        results = referee.judge_many(self.site, referee.feature_tests(self.site))
+        results = judge_tests(self.site, self.feature_tests())
         self.state["features"] = {r.file: r.result for r in results}
         self.save()
 
     # Attacking
 
     def attack(self):
-        team = len(self.hackers) > 1
-        self.say("Hackers and the bug finder are looking for problems" if team else "Hunter is looking for problems")
+        names = {"hunter": "Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
+        who = " and ".join(names[agent] for agent in self.hackers if agent in names)
+        self.say(f"Looking for problems: {who}")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
         known = "\n".join(f"- {f['title']} ({f['status'].replace('_', ' ')})" for f in reviewed)
-        limit = MAX_FINDINGS.get(self.hackers[0], 4)
-        prompt = attack_prompt(self.state['idea'], limit)
-        if known:
-            prompt += "\n\nThese were already reviewed. Do not report them again:\n" + known
+        limits = {agent: MAX_FINDINGS.get(agent, 4) for agent in self.hackers}
+        prompts = {}
+        for agent, limit in limits.items():
+            prompts[agent] = (browser_prompt if agent == BROWSER_TESTER else attack_prompt)(self.state["idea"], limit)
+            if known:
+                prompts[agent] += "\n\nThese were already reviewed. Do not report them again:\n" + known
         with ThreadPoolExecutor(len(self.hackers)) as pool:
             try:
-                entries = list(pool.map(lambda agent: self.hack(agent, prompt), self.hackers))
+                entries = list(pool.map(lambda agent: self.hack(agent, prompts[agent]), self.hackers))
             except KeyboardInterrupt:
                 stop_agents()  # otherwise leaving this block would wait for them
                 raise
         for entry, tests in entries:
+            limit = limits[entry["agent"]]
             entry["round"] = self.state["round"]
             entry["reported"] = min(len(tests), limit)
             self.state["agents"].append(entry)
@@ -308,7 +366,9 @@ class Run:
 
     def hack(self, agent, prompt):
         with self.workspace(agent, bugs=self.with_status("fixed", "open")) as folder:
-            entry = call_agent(self.claude, agent, prompt, folder)
+            log = self.site / f"browser_round_{self.state['round']}.jsonl"
+            more = browser_options(self.site, folder, log) if agent == BROWSER_TESTER else ()
+            entry = call_agent(self.claude, agent, prompt, folder, more=more)
             files = sorted(folder.glob("new_tests/test_*.py"), key=lambda p: (len(p.name), p.name))
             files = [p for p in files if p.is_file() and not p.is_symlink()] if entry["ok"] else []
             return entry, [p.read_text(errors="replace") for p in files]
@@ -336,7 +396,7 @@ class Run:
         if not new:
             return
         self.say(f"Referee is testing {len(new)} reported problems, one at a time")
-        for finding, result in zip(new, referee.judge_many(self.site, [self.bug_file(f) for f in new])):
+        for finding, result in zip(new, judge_tests(self.site, [self.bug_file(f) for f in new])):
             finding["referee"], finding["detail"] = result.result, result.detail
             if result.result == "fail":
                 finding["status"] = "proven"
@@ -345,8 +405,14 @@ class Run:
                 finding["reason"] = {
                     "pass": "The site already behaves correctly.",
                     "invalid": "The test is broken, so it proves nothing.",
+                    "unreliable": "Its 3 runs gave different results, so it proves nothing.",
                 }[result.result]
         self.save()
+
+    def browser_note(self, findings):
+        if not any(is_browser_test(self.bug_file(f)) for f in findings):
+            return ""
+        return "Tests with browser_tester in their name run in a real browser. BROWSER.md explains them.\n\n"
 
     # Judging
 
@@ -364,6 +430,7 @@ class Run:
                 for f in waiting
             )
             + "\n\n"
+            + self.browser_note(waiting)
         )
         if accepted:
             prompt += "Accepted earlier, with tests in bugs/ (a new finding can be a duplicate of an open one):\n"
@@ -410,6 +477,8 @@ class Run:
                         f"## {f['title']}\nTest: bugs/{f['file']}\nJudge: {f['reason']}\nOutput:\n{f['detail'][-1500:]}"
                         for f in open_bugs
                     )
+                    + "\n\n"
+                    + self.browser_note(open_bugs)
                     + feedback
                 )
                 entry = self.ask("fixer", prompt, folder)
@@ -425,10 +494,10 @@ class Run:
         if not (folder / "app/main.py").is_file():
             repair["reason"] = "app/main.py is gone"
             return "\n\nAn earlier try was thrown away because it removed app/main.py."
-        worked = [f for f in referee.feature_tests(self.site) if self.state["features"].get(f.name) == "pass"]
+        worked = [f for f in self.feature_tests() if self.state["features"].get(f.name) == "pass"]
         worked += [self.bug_file(f) for f in fixed_before]
         # The tests come from the real site, never from the fixer's folder.
-        results = referee.judge_many(folder, worked + [self.bug_file(f) for f in open_bugs])
+        results = judge_tests(folder, worked + [self.bug_file(f) for f in open_bugs])
         broken = [r for r in results[: len(worked)] if r.result != "pass"]
         still_failing = [r for r in results[len(worked) :] if r.result != "pass"]
         now_fixed = [f for f, r in zip(open_bugs, results[len(worked) :]) if r.result == "pass"]
@@ -459,7 +528,7 @@ class Run:
         """A duplicate whose test still fails after its twin was fixed is shown as still open."""
         fixed = {f["id"] for f in self.with_status("fixed")}
         check = [f for f in self.with_status("duplicate") if f["duplicate_of"] in fixed]
-        for finding, result in zip(check, referee.judge_many(self.site, [self.bug_file(f) for f in check])):
+        for finding, result in zip(check, judge_tests(self.site, [self.bug_file(f) for f in check])):
             if result.result == "fail":
                 finding["status"] = "open"
                 finding["detail"] = result.detail
@@ -519,7 +588,7 @@ def read_verdicts(path, waiting, accepted):
         return None
 
 
-def new_site(idea, demo):
+def new_site(idea, demo, store=HERE / "demo_store"):
     slug = "demo" if demo else re.sub(r"[^a-z0-9]+", "-", idea.lower()).strip("-")[:40].strip("-") or "site"
     base = f"{slug}-{datetime.now():%Y%m%d-%H%M%S}"
     SITES.mkdir(parents=True, exist_ok=True)
@@ -531,8 +600,8 @@ def new_site(idea, demo):
         except FileExistsError:
             continue
     if demo:
-        referee.copy_app(HERE / "demo_store/app", site / "app")
-        shutil.copytree(HERE / "demo_store/tests", site / "tests", ignore=shutil.ignore_patterns("__pycache__"))
+        referee.copy_app(store / "app", site / "app")
+        shutil.copytree(store / "tests", site / "tests", ignore=shutil.ignore_patterns("__pycache__"))
     return site, {
         "idea": idea,
         "demo": demo,
@@ -554,17 +623,26 @@ def main():
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("idea", nargs="?", help="the website you want")
     what.add_argument("--demo", action="store_true", help="use the demo store instead of building a site")
+    what.add_argument("--demo-pages", nargs="?", const="buggy", choices=["buggy", "clean"],
+                      help="only the Browser Tester, on the store with 3 page bugs or on its clean copy")  # fmt: skip
     what.add_argument("--continue", dest="site", type=Path, metavar="SITE_FOLDER", help="play more rounds on a site")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
     parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
+    parser.add_argument("--browser", action="store_true", help="also send the Browser Tester")
     options = parser.parse_args()
     if options.rounds < 1:
         parser.error("--rounds must be 1 or more")
     if options.idea is not None and not options.idea.strip():
         parser.error("the idea is empty")
+    hackers = [] if options.demo_pages else list(TEAM if options.team else HUNTER)
+    if options.browser or options.demo_pages:
+        hackers.append(BROWSER_TESTER)
 
     try:
         referee.prepare()
+        if BROWSER_TESTER in hackers and not browser.is_ready():
+            print("Building the browser image. This happens once and takes a few minutes.", flush=True)
+            browser.prepare()
         claude = find_claude()
         check_claude(claude)
         if options.site:
@@ -574,12 +652,14 @@ def main():
             except (OSError, ValueError):
                 raise Stop(f"{options.site} is not a site folder: it has no readable results.json.")
             state.update(status="running", message="")
+        elif options.demo_pages:
+            site, state = new_site(DEMO_IDEA, True, HERE / "page_store" / options.demo_pages)
         else:
             site, state = new_site(options.idea or DEMO_IDEA, options.demo)
     except (Stop, referee.DockerProblem) as problem:
         sys.exit(f"Stopped: {problem}")
 
-    run = Run(site, state, claude, TEAM if options.team else HUNTER)
+    run = Run(site, state, claude, hackers)
     print(f"Site:   {site}\nReport: {site / 'report.html'}", flush=True)
     code = 1
     try:
@@ -605,7 +685,8 @@ def main():
     )
     if state["status"] == "stopped":
         print(f"Stopped: {state['message']}")
-        print(f'To go on later: python run.py --continue "{site}"' + (" --team" if options.team else ""))
+        print(f'To go on later: python run.py --continue "{site}"' + (" --team" if options.team else "")
+              + (" --browser" if BROWSER_TESTER in hackers else ""))  # fmt: skip
     return code
 
 

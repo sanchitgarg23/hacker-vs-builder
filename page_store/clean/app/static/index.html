@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corner Store</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  label { display: block; margin: .5rem 0; }
+  input { padding: .4rem; font: inherit; }
+  button { padding: .4rem .9rem; font: inherit; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: .4rem; border-bottom: 1px solid #eee; }
+  td input { width: 4rem; }
+  #message { min-height: 1.5rem; color: #a33; position: sticky; top: 0; background: #fff; }
+  #orders li { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Corner Store</h1>
+<p id="message" role="status"></p>
+
+<section id="account">
+  <form id="login-form">
+    <label>Email <input id="email" type="email" required></label>
+    <label>Password <input id="password" type="password" minlength="8" required></label>
+    <button name="login">Log in</button>
+    <button name="signup">Sign up</button>
+  </form>
+  <button id="logout" hidden>Log out</button>
+</section>
+
+<section>
+  <h2>Products</h2>
+  <form id="order-form">
+    <table><thead><tr><th>Product</th><th>Price</th><th>In stock</th><th>Quantity</th></tr></thead><tbody id="products"></tbody></table>
+    <label>Address <input id="address" maxlength="300" required></label>
+    <button>Place order</button>
+  </form>
+</section>
+
+<section>
+  <h2>My orders</h2>
+  <ul id="orders"></ul>
+</section>
+
+<script>
+let token = localStorage.getItem("token");
+const el = id => document.getElementById(id);
+const money = cents => "$" + (cents / 100).toFixed(2);
+
+async function api(method, path, body) {
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  const data = response.status === 204 ? null : await response.json();
+  if (response.status === 401) setToken(null);
+  if (!response.ok) {
+    const detail = data.detail;
+    throw new Error(Array.isArray(detail) ? detail.map(d => d.field + ": " + d.message).join(", ") : detail);
+  }
+  return data;
+}
+
+function setToken(value) {
+  token = value;
+  if (value) localStorage.setItem("token", value); else localStorage.removeItem("token");
+  el("login-form").hidden = !!value;
+  el("logout").hidden = !value;
+  if (!value) el("orders").replaceChildren();
+}
+
+function cell(row, content) {
+  const td = row.insertCell();
+  td.append(content);
+}
+
+async function showProducts() {
+  const products = await api("GET", "/api/products");
+  el("products").replaceChildren();
+  for (const product of products) {
+    const row = el("products").insertRow();
+    const quantity = document.createElement("input");
+    quantity.type = "number"; quantity.min = 0; quantity.max = Math.min(100, product.stock); quantity.value = 0;
+    quantity.dataset.product = product.id;
+    quantity.setAttribute("aria-label", "Quantity of " + product.name);
+    cell(row, product.name); cell(row, money(product.price_cents)); cell(row, product.stock); cell(row, quantity);
+  }
+}
+
+async function showOrders() {
+  if (!token) return;
+  const orders = await api("GET", "/api/orders");
+  el("orders").replaceChildren(...orders.map(order => {
+    const li = document.createElement("li");
+    li.textContent = `Order ${order.id}: ` + order.items.map(i => `${i.quantity} × ${i.name}`).join(", ") + ` (${money(order.total_cents)}) to ${order.address}`;
+    return li;
+  }));
+}
+
+let busy = false;
+async function attempt(action, done) {
+  if (busy) return;
+  busy = true;
+  try { await action(); el("message").textContent = done; }
+  catch (error) { el("message").textContent = error.message; }
+  finally { busy = false; }
+}
+
+el("login-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const action = event.submitter ? event.submitter.name : "login";
+  attempt(async () => {
+    const data = await api("POST", "/api/" + action, { email: el("email").value, password: el("password").value });
+    setToken(data.token);
+    el("login-form").reset();
+    await showOrders();
+  }, "Welcome!");
+});
+el("logout").addEventListener("click", () => attempt(async () => { await api("POST", "/api/logout"); setToken(null); }, "Logged out."));
+el("order-form").addEventListener("submit", event => {
+  event.preventDefault();
+  attempt(async () => {
+    const items = [...el("products").querySelectorAll("input")].filter(i => +i.value > 0)
+      .map(i => ({ product_id: +i.dataset.product, quantity: +i.value }));
+    if (!items.length) throw new Error("Choose at least one product.");
+    await api("POST", "/api/orders", { address: el("address").value, items });
+    await showProducts();
+    await showOrders();
+  }, "Order placed.");
+});
+
+setToken(token);
+showProducts();
+showOrders().catch(() => {});
+</script>
+</body>
+</html>

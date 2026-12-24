@@ -69,3 +69,15 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 
 - **The team ran once on food, tickets and tasks,** as the user asked. Agents, apps, bugs and scoring are unchanged, and the fingerprint still matches, so the results sit next to the earlier ones.
 - **`benchmark/results/summary.json`** now covers all four small apps, repeat 1.
+
+## v4: Browser Tester
+
+- **Runs, decided before the first real one:** first a trial on the plain demo store, to check the plumbing with a real agent. Real page mistakes it finds there are repaired in the clean copy. Then one run on the store with 3 page bugs and one on the clean copy. The 3 bugs and the agent's instructions do not change after the first of those two. A missed bug is reported as missed. A run is repeated only after a technical failure, and the report then says so.
+- **The agent sees no code.** Its folder holds only its own instructions and `BROWSER.md`. It works through two tools of its own, `use_site` and `try_test` (`browser_tool.py`, a small MCP server), and everything it writes runs in the sealed browser container.
+- **`BROWSER.md` is a file of its own,** because `CONTRACT.md` is part of the benchmark's fingerprint. `referee.py` did not change either; the browser referee is `browser.py`.
+- **Time limits never prove a bug.** A failed `assert` is `invalid` if any Playwright limit was reached in the test, also when the test caught the error. Playwright's `expect()` is a time limit, so it cannot prove anything here.
+- **3 runs everywhere:** when a bug is proven, after a repair, and for earlier browser bugs. Different results give `unreliable`, which counts as a false alarm. After a repair, all 3 runs must pass.
+- **One more page test by the referee** (`browser_files/test_page.py`): the page opens in both sizes without script errors. It runs with the feature tests when the Browser Tester plays, so a repair cannot break the page unseen.
+- **`--browser` is an option,** because the browser image takes a few minutes to build and each round gets longer. `--demo-pages` sends only the Browser Tester, so its result is its own.
+- **The clean copy** starts from the demo store without v1's planted bug. I repaired page weaknesses before planting: a message that could be off the screen, long addresses, a double click that ordered twice, and a password left in the form after logging in.
+- **The 3 bugs** are a wrong number, a missing message and a layout that does not fit a phone. A broken button was not planted as a kind of its own. They are in `answer_key/pages/`, which `run.py` never reads. `check_pages.py` scores a run with them.
