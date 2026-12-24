@@ -24,3 +24,12 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - So these bugs cannot show that a team is better: one run of one agent already reaches the maximum.
 
 **STOPPED. Nothing else runs, and the hidden bugs stay as they are, until the user decides.**
+
+# v2 hard test (`V2_HARD_PLAN.md`)
+
+- [x] Decision rules written into `DECISIONS.md`
+- [x] Part 1: `market` written (5,743 lines of Python in 70 files), page tried by hand, 53 feature tests pass. It is in `benchmark/hard/answers/market/clean`.
+- [ ] Part 1: 2 rounds of attack on `sites/clean-market`, then copy the repaired app back
+- [ ] Part 2: 12 bugs, 8 decoys, Check A2
+- [ ] Part 3: `benchmark.py --hard`
+- [ ] Part 4: pilot with 2 runs, then STOP
