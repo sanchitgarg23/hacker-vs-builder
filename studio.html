@@ -90,6 +90,9 @@ form .error { margin-top: 12px; }
 .track li::after { content: ""; position: absolute; top: 2px; left: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); border: 6px solid var(--line); }
 .track li.done::before { background: var(--c); }
 .track li.done::after { background: var(--c); border-color: var(--c); }
+.track li.done::after { content: "✓"; color: #fff; font: 700 14px/14px "Helvetica Neue", Arial, sans-serif; text-align: center; }
+.track li.plain.done::after { color: var(--bg); }
+.track li.skipped::after { border-width: 3px; }
 .track li.on::after { border-color: var(--c); animation: beat 1.4s ease-in-out infinite; }
 .track li.on b { color: var(--ink); }
 .track b { display: block; font-size: 18px; } .track li:not(.on, .done) b { color: var(--soft); }
@@ -114,6 +117,7 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .log { list-style: none; margin: 14px 0 0; padding: 12px 0; border-top: 3px solid var(--ink); max-height: 460px; overflow: auto; font-size: 15px; }
 .log li { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; padding: 5px 0; overflow-wrap: anywhere; }
 .log time { color: var(--soft); font-variant-numeric: tabular-nums; }
+#checked h3 { font-size: 19px; margin: 32px 0 4px; } #checked .full { margin-top: 12px; }
 .settings { margin-bottom: 40px; } .settings label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; overflow-wrap: anywhere; }
 .settings button { margin-top: 14px; }
 footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px; color: var(--soft); }
@@ -207,7 +211,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   <p class="soft" id="hint" hidden>This site has settings of its own, such as an owner's login. <button class="text" id="to-settings">Set them before you open it</button></p>
   <dl class="score" id="score"></dl>
   <div class="two">
-    <section><h2>What the attack found</h2><div id="bugs"></div></section>
+    <section><h2>What the attack found</h2><div id="bugs"></div><div id="checked"></div></section>
     <div>
       <section class="settings" id="settings" hidden></section>
       <section><h2>What happened</h2><div id="log"></div></section>
@@ -239,6 +243,7 @@ const STEPS = [
 const TAGS = { fixed: "Fixed", open: "Still open", duplicate: "Same as another", false_alarm: "False alarm", new: "Being checked", proven: "Being judged" };
 const STATUS = { running: "Working now", finished: "Finished", stopped: "Stopped", elsewhere: "May be running in a terminal" };
 const AGENTS = { hunter: "Hunter", "hunter-v5": "Hunter", "browser-tester": "Browser Tester", "access-hacker": "Access hacker", "input-hacker": "Input hacker", "logic-hacker": "Logic hacker", "bug-finder": "Bug finder" };
+const HUNTERS = Object.keys(AGENTS);
 let all = null, run = null, drawn = {}, showAll = false, timer, waitingForSite = false, openedBugs = new Set();
 
 async function call(path, body) {
@@ -334,10 +339,16 @@ function drawRun() {
   let at = null;
   for (const t of texts) at = stepOf(t) ?? at;
   const fresh = live && !texts.length;
-  draw("track", [live, at, run.built, run.status, run.round, run.counts], () => {
+  /* In a run that is over, a step counts as done only if it really happened. */
+  const reported = run.findings.length, failed = run.findings.filter(f => f.referee === "fail").length;
+  const happened = [run.built, run.agents.some(a => a.ok && HUNTERS.includes(a.agent)), run.findings.some(f => f.referee), run.counts.proven + run.counts.duplicates > 0 || run.agents.some(a => a.agent === "judge" && a.ok), run.repairs.length > 0];
+  const results = [run.demo ? "A ready-made practice site" : "The site is built", reported ? `${many(reported, "problem")} reported` : "Finished, nothing reported", `${failed} of ${reported} proven by a test`, `${many(run.counts.proven, "real bug")}`, `${many(run.counts.fixed, "bug")} fixed`];
+  const skipped = run.status === "finished" ? [,, "Skipped: nothing to prove", "Skipped: nothing to judge", "Skipped: nothing to fix"] : [];
+  draw("track", [live, at, run.status, happened, results], () => {
     $("track").replaceChildren(...STEPS.map(([name, text, side], i) => {
-      const done = live ? i < (at ?? 0) : run.status === "finished" ? true : i === 0 && run.built, on = live && i === (at ?? 0);
-      return el("li", { className: `${side} ${on ? "on" : done ? "done" : ""}`, ariaCurrent: on ? "step" : null }, el("b", { textContent: name }), el("span", { textContent: text }));
+      const on = live && i === (at ?? 0), done = live ? i < (at ?? 0) : happened[i];
+      const words = live ? text : done ? results[i] : skipped[i] || "Not reached";
+      return el("li", { className: `${side} ${on ? "on" : done ? "done" : live ? "" : "skipped"}`, ariaCurrent: on ? "step" : null }, el("b", { textContent: name }), el("span", { textContent: words }));
     }));
   });
   const last = texts.at(-1) || "";
@@ -346,13 +357,13 @@ function drawRun() {
     : [run.message || (run.status !== "finished" ? "This run was cut off before it finished. You can go on from here."
       : Object.values(run.features).some(r => r !== "pass") ? "Finished, but some feature tests do not pass: " + Object.keys(run.features).filter(k => run.features[k] !== "pass").join(", ")
       : run.counts.open ? `${many(run.counts.open, "bug")} could not be fixed. Attack it again to give the Fixer another try.`
-      : run.counts.proven ? `Done. ${run.counts.proven === 1 ? "The bug" : `All ${run.counts.proven} bugs`} found ${run.counts.proven === 1 ? "is" : "are"} fixed, and all feature tests pass.` : "Done. No real bugs were found.")]));
+      : run.counts.proven ? `Finished. ${run.counts.proven === 1 ? "The bug" : `All ${run.counts.proven} bugs`} found ${run.counts.proven === 1 ? "is" : "are"} fixed, and all feature tests pass.` : run.findings.length ? "Finished. Problems were reported, but none of them was a real bug." : "Finished. The attack found no bugs, so there was nothing to prove or fix.")]));
 
   draw("score", run.counts, () => $("score").replaceChildren(...[["Bugs proven", "proven", "r"], ["Fixed", "fixed", "b"], ["Still open", "open", ""], ["False alarms", "false_alarms", ""]]
     .map(([label, key, colour]) => el("div", {}, el("dt", { textContent: label }), el("dd", { className: run.counts[key] ? colour : "", textContent: run.counts[key] })))));
 
   draw("bugs", [run.site, run.findings, live], () => {
-    if (!run.findings.length) { $("bugs").replaceChildren(el("p", { className: "empty soft", textContent: live ? "Nothing reported yet. Bugs appear here as soon as the attacker reports them." : run.round ? "The attacker reported nothing." : "The site has not been attacked yet." })); return; }
+    if (!run.findings.length) { $("bugs").replaceChildren(el("p", { className: "empty soft", textContent: live ? "Nothing reported yet. Bugs appear here as soon as the attacker reports them." : run.round ? "No bugs reported. This is a good sign, but it does not prove that the site is safe." : "The site has not been attacked yet." })); return; }
     const order = ["open", "proven", "new", "fixed", "duplicate", "false_alarm"];
     $("bugs").replaceChildren(el("div", { className: "bugs" }, ...[...run.findings].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(f => {
       const part = (title, text, code) => text ? [el("h3", { textContent: title }), el(code ? "pre" : "p", { textContent: text, tabIndex: code ? 0 : -1 })] : [];
@@ -364,6 +375,11 @@ function drawRun() {
       return box;
     })));
   });
+
+  const attacks = run.agents.filter(a => HUNTERS.includes(a.agent) && a.summary);
+  draw("checked", [run.site, attacks], () => $("checked").replaceChildren(...attacks.flatMap(a => [
+    el("h3", { textContent: `What the ${AGENTS[a.agent]} says it checked` }), el("p", { className: "soft", textContent: `Round ${a.round}, ${clock(a.seconds)} of work, in its own words` }),
+    el("p", { className: "full", textContent: a.summary.replace(/\*\*|`/g, "").replace(/^\s*[-*] /gm, "• ").trim() })])));
 
   draw("log", [run.site, run.log, run.agents.length], () => {
     const list = el("ol", { className: "log", tabIndex: 0, ariaLabel: "Log of the run" });

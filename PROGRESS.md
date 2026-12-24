@@ -118,3 +118,5 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All 3 fingerprints match; all tests pass: 134 of 134, 15 of them new (`tests/test_studio.py`)
 
 **DONE. Nothing is pushed.**
+
+- [x] The page shows skipped steps and what the Hunter checked, after a finished run looked stuck. The page's 15 tests pass; nothing else changed.

@@ -114,3 +114,4 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The Builder's task now asks for a designed page** (`DESIGN` in `run.py`). Its instructions file did not change, and the Builder has no part in the benchmark.
 - **A site's own settings** can be saved from the page in `site.env`, which only this user can read. The page never shows saved values again.
 - **A saved run without its program** counts as cut off after 31 minutes, one more than an agent's longest time. Until then it may be running in a terminal, so the page does not touch it.
+- **A finished run shows which steps were skipped.** With no bugs reported there is nothing to prove, judge or fix, and the first version of the page made that look stuck. It also shows what the Hunter says it checked.
