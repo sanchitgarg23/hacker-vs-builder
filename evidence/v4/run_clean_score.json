@@ -1,0 +1,33 @@
+[
+  {
+    "site": "demo-20261224-192252-2",
+    "status": "finished",
+    "planted_bugs": {
+      "1": {
+        "kind": "wrong number",
+        "title": "My orders shows a total that ignores the quantities",
+        "found_by": [],
+        "answer_test": "pass"
+      },
+      "2": {
+        "kind": "missing error message",
+        "title": "Placing an order without being logged in does nothing and says nothing",
+        "found_by": [],
+        "answer_test": "pass"
+      },
+      "3": {
+        "kind": "layout does not fit a phone",
+        "title": "On a phone, a placed order runs off the screen",
+        "found_by": [],
+        "answer_test": "pass"
+      }
+    },
+    "reported": 2,
+    "false_alarms": [],
+    "other_accepted": [
+      "When the product list fails to load, the page shows an empty store and says nothing. [fixed]",
+      "A server error while ordering shows the customer a raw JavaScript parser error. [fixed]"
+    ],
+    "features_broken": []
+  }
+]

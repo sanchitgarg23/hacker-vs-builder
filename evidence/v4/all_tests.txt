@@ -1,0 +1,191 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 16 items
+
+tests/test_a_referee.py::test_demo_features_pass PASSED                  [  6%]
+tests/test_a_referee.py::test_answer_test_fails_on_demo PASSED           [ 12%]
+tests/test_a_referee.py::test_fixed_copy_passes_everything PASSED        [ 18%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[crash] PASSED     [ 25%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[import] PASSED    [ 31%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[syntax] PASSED    [ 37%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[no-test] PASSED   [ 43%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[skip] PASSED      [ 50%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[xfail] PASSED     [ 56%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[exit] PASSED      [ 62%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[fixture] PASSED   [ 68%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[mixed] PASSED     [ 75%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[] PASSED [ 81%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)] PASSED [ 87%]
+tests/test_a_referee.py::test_no_internet PASSED                         [ 93%]
+tests/test_a_referee.py::test_agent_conftest_is_ignored PASSED           [100%]
+
+======================== 16 passed in 64.72s (0:01:04) =========================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 8 deselected / 5 selected
+
+tests/test_b_loop.py::test_real_bug_is_accepted_and_fixed PASSED         [ 20%]
+tests/test_b_loop.py::test_unproven_and_rejected_findings_are_false_alarms PASSED [ 40%]
+tests/test_b_loop.py::test_repair_that_breaks_login_is_thrown_away PASSED [ 60%]
+tests/test_b_loop.py::test_second_repair_can_succeed PASSED              [ 80%]
+tests/test_b_loop.py::test_hacker_cannot_change_the_site PASSED          [100%]
+
+================= 5 passed, 8 deselected in 189.57s (0:03:09) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 5 deselected / 8 selected
+
+tests/test_b_loop.py::test_docker_off_and_signed_out_messages_are_clear PASSED [ 12%]
+tests/test_b_loop.py::test_usage_limit_stops_cleanly_and_continue_goes_on PASSED [ 25%]
+tests/test_b_loop.py::test_builder_gets_a_second_try_and_limits_hold PASSED [ 37%]
+tests/test_b_loop.py::test_agents_never_see_the_answer_key PASSED        [ 50%]
+tests/test_b_loop.py::test_one_hunter_is_the_default PASSED              [ 62%]
+tests/test_b_loop.py::test_team_option_calls_the_four_specialists PASSED [ 75%]
+tests/test_b_loop.py::test_stop_message_keeps_the_choice PASSED          [ 87%]
+tests/test_b_loop.py::test_hunter_has_the_general_hunters_instructions PASSED [100%]
+
+================= 8 passed, 5 deselected in 218.44s (0:03:38) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 19 items / 7 deselected / 12 selected
+
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[1] PASSED [  8%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[2] PASSED [ 16%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[3] PASSED [ 25%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[4] PASSED [ 33%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[5] PASSED [ 41%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[6] PASSED [ 50%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[7] PASSED [ 58%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[8] PASSED [ 66%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[9] PASSED [ 75%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[10] PASSED [ 83%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[11] PASSED [ 91%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[12] PASSED [100%]
+
+================= 12 passed, 7 deselected in 270.49s (0:04:30) =================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 19 items / 12 deselected / 7 selected
+
+tests/test_v2_c_hard.py::test_feature_tests_pass[clean] PASSED           [ 14%]
+tests/test_v2_c_hard.py::test_feature_tests_pass[buggy] PASSED           [ 28%]
+tests/test_v2_c_hard.py::test_list_of_bugs_is_complete PASSED            [ 42%]
+tests/test_v2_c_hard.py::test_size_of_the_app PASSED                     [ 57%]
+tests/test_v2_c_hard.py::test_agents_get_nothing_from_the_answers PASSED [ 71%]
+tests/test_v2_c_hard.py::test_first_benchmark_is_untouched PASSED        [ 85%]
+tests/test_v2_c_hard.py::test_hard_mode_uses_its_own_app_limits_and_results PASSED [100%]
+
+================= 7 passed, 12 deselected in 122.25s (0:02:02) =================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 7 deselected / 6 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[gym] PASSED [ 16%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[food] PASSED [ 33%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[gym] PASSED [ 50%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[food] PASSED [ 66%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[gym] PASSED [ 83%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[food] PASSED [100%]
+
+================= 6 passed, 7 deselected in 210.39s (0:03:30) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 13 items / 6 deselected / 7 selected
+
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tickets] PASSED [ 14%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tasks] PASSED [ 28%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tickets] PASSED [ 42%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tasks] PASSED [ 57%]
+tests/test_v2_a_hidden_bugs.py::test_the_mix_of_bugs PASSED              [ 71%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tickets] PASSED [ 85%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tasks] PASSED [100%]
+
+================= 7 passed, 6 deselected in 208.26s (0:03:28) ==================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 12 items
+
+tests/test_v2_b_benchmark.py::test_three_known_bugs_score_three PASSED   [  8%]
+tests/test_v2_b_benchmark.py::test_duplicates_count_once PASSED          [ 16%]
+tests/test_v2_b_benchmark.py::test_false_alarms_and_review PASSED        [ 25%]
+tests/test_v2_b_benchmark.py::test_only_ten_findings_count PASSED        [ 33%]
+tests/test_v2_b_benchmark.py::test_stopping_and_starting_again_repeats_nothing PASSED [ 41%]
+tests/test_v2_b_benchmark.py::test_ctrl_c_is_not_a_technical_failure PASSED [ 50%]
+tests/test_v2_b_benchmark.py::test_technical_failure_is_noted_and_repeated_but_a_timeout_counts PASSED [ 58%]
+tests/test_v2_b_benchmark.py::test_same_prompt_for_all_and_the_right_models PASSED [ 66%]
+tests/test_v2_b_benchmark.py::test_chosen_setups_run_only_their_slots_and_count_later PASSED [ 75%]
+tests/test_v2_b_benchmark.py::test_changed_instructions_are_refused PASSED [ 83%]
+tests/test_v2_b_benchmark.py::test_usage_limit_stops_the_command_cleanly PASSED [ 91%]
+tests/test_v2_b_benchmark.py::test_dry_run_uses_no_claude_and_saves_nothing PASSED [100%]
+
+======================== 12 passed in 132.98s (0:02:12) ========================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 28 items / 25 deselected / 3 selected
+
+tests/test_v4_browser.py::test_page_bugs_are_proven_and_fixed PASSED     [ 33%]
+tests/test_v4_browser.py::test_repair_that_breaks_the_page_is_thrown_away PASSED [ 66%]
+tests/test_v4_browser.py::test_browser_option_adds_the_tester_to_the_hunter PASSED [100%]
+
+================= 3 passed, 25 deselected in 185.56s (0:03:05) =================
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 28 items / 3 deselected / 25 selected
+
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[crash] PASSED [  4%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[click_runs_into_the_limit] PASSED [  8%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[expect_runs_into_the_limit] PASSED [ 12%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[limit_turned_into_an_assert] PASSED [ 16%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[limit_hidden_before_an_assert] PASSED [ 20%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[skipped] PASSED [ 24%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[no_test] PASSED [ 28%]
+tests/test_v4_browser.py::test_endless_test_is_stopped PASSED            [ 32%]
+tests/test_v4_browser.py::test_site_that_does_not_start_proves_nothing PASSED [ 36%]
+tests/test_v4_browser.py::test_plain_assert_decides PASSED               [ 40%]
+tests/test_v4_browser.py::test_sizes_and_separate_visitors PASSED        [ 44%]
+tests/test_v4_browser.py::test_no_internet PASSED                        [ 48%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail fail fail-fail] PASSED [ 52%]
+tests/test_v4_browser.py::test_three_runs_must_agree[pass pass pass-pass] PASSED [ 56%]
+tests/test_v4_browser.py::test_three_runs_must_agree[invalid invalid invalid-invalid] PASSED [ 60%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail fail pass-unreliable] PASSED [ 64%]
+tests/test_v4_browser.py::test_three_runs_must_agree[pass fail fail-unreliable] PASSED [ 68%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail invalid fail-unreliable] PASSED [ 72%]
+tests/test_v4_browser.py::test_buggy_store_is_the_clean_store_with_3_bugs PASSED [ 76%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[1] PASSED [ 80%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[2] PASSED [ 84%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[3] PASSED [ 88%]
+tests/test_v4_browser.py::test_ordinary_tests_do_not_see_the_page_bugs PASSED [ 92%]
+tests/test_v4_browser.py::test_browser_tool_shows_the_site_and_tries_tests PASSED [ 96%]
+tests/test_v4_browser.py::test_only_the_browser_tester_gets_the_browser PASSED [100%]
+
+================= 25 passed, 3 deselected in 201.28s (0:03:21) =================

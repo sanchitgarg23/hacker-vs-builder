@@ -71,3 +71,16 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Benchmark tests pass after the run, 44 of 44
 
 **DONE. Nothing is pushed and v4 is not started.**
+
+# v4: Browser Tester, 2026-12-24
+
+- [x] README says who found the 34 bugs; MIT licence added
+- [x] Browser image, browser referee (`browser.py`), the agent `browser-tester` and its tools (`browser_tool.py`)
+- [x] 3 page bugs in `page_store/buggy`, answers in `answer_key/pages/`
+- [x] Trial on the plain demo store: 4 real page mistakes found, proven and fixed (`evidence/v4/trial_demo_store.txt`)
+- [x] Real run on the buggy store: 3 of 3 found, proven and fixed, 0 false alarms (`evidence/v4/run_buggy.txt`)
+- [x] Real run on the clean copy: 0 rejected findings, 2 accepted as real (`evidence/v4/run_clean.txt`). The clean copy was not repaired afterwards.
+- [x] All tests pass: 101 of 101, that is 73 earlier and 28 new (`evidence/v4/all_tests.txt`)
+- [x] `V4_REPORT.md` written, README and `docs/USAGE.md` updated
+
+**DONE. Nothing is pushed and v5 is not started.**

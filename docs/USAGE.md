@@ -60,6 +60,20 @@ One hunter on Sonnet looks for every kind of bug. To send the four specialists i
 .venv/bin/python run.py --demo --rounds 1 --team
 ```
 
+To test the page in a real browser too, on desktop and phone sizes, add `--browser`:
+
+```bash
+.venv/bin/python run.py --demo --rounds 1 --browser
+```
+
+The first time, this builds a Docker image with Chromium (about 1.4 GB), which takes a few minutes and needs the internet. See only the Browser Tester at work, on a store with 3 page bugs:
+
+```bash
+.venv/bin/python run.py --demo-pages --rounds 1
+```
+
+`--demo-pages clean` uses the same store without the bugs. `BROWSER.md` has the rules for browser tests.
+
 Why one hunter is the default: [V2_REPORT.md](../V2_REPORT.md).
 
 Each run has its own folder in `sites/`:
@@ -74,7 +88,7 @@ Each run has its own folder in `sites/`:
 
 ## Check the project itself
 
-These tests (v1's Tests A and B, v2's Checks A, B and A2) need Docker but no Claude usage:
+These tests (v1's Tests A and B, v2's Checks A, B and A2, v4's browser tests) need Docker but no Claude usage:
 
 ```bash
 .venv/bin/python -m pytest tests -v
@@ -84,6 +98,12 @@ Score a demo run with the answer key:
 
 ```bash
 .venv/bin/python check_answer.py sites/DEMO_FOLDER
+```
+
+Score a run on the store with page bugs:
+
+```bash
+.venv/bin/python check_pages.py sites/DEMO_FOLDER
 ```
 
 ## Compare a team with one agent (v2)

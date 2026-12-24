@@ -6,6 +6,8 @@
 flowchart LR
     A[Your idea] --> B[Builder]
     B --> H[Hunter]
+    B --> T[Browser Tester<br/>optional]
+    T -->|page bug + browser test| R
     H -->|bug + test| R[Referee<br/>plain code, no AI]
     R -->|test really fails| J[Judge]
     J -->|really wrong| F[Fixer]
@@ -22,7 +24,8 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Hidden bugs found by one low-cost agent | **32 of 32**, across 5 apps, with 0 false alarms |
 | Real, unplanted bugs found while building those apps | **34**, found by the four specialists (not the single hunter), all proven by a test and then fixed |
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
-| Automated tests of the project itself | 73 pass |
+| Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
+| Automated tests of the project itself | 101 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -39,17 +42,23 @@ Version 1 had four specialist bug hunters. I built a benchmark to show that the 
 
 The full method and all limits are in [V2_REPORT.md](V2_REPORT.md).
 
+### New: a Browser Tester
+
+The Browser Tester uses the site like a customer, on a desktop and on a phone. It looks for broken buttons, wrong numbers, missing messages and layouts that do not fit. Each of its tests runs 3 times, and it counts only if all 3 runs agree.
+
+It found all 3 planted page bugs in one run. On the clean copy of the store no finding was rejected, but it reported 2 real mistakes there that I had not known about, so that copy was not perfectly clean. Details and limits: [V4_REPORT.md](V4_REPORT.md).
+
 ## How a bug is proven
 
 1. The Hunter reads the code and writes a test that describes the **correct** behaviour.
-2. The Referee runs it on the current site. It counts only if an `assert` fails. A crash or a broken test proves nothing.
+2. The Referee runs it on the current site. It counts only if an `assert` fails. A crash, a timeout or a broken test proves nothing. Browser tests run 3 times, and the results must be the same.
 3. The Judge decides whether the behaviour is really wrong, or whether the test asks for something unreasonable.
 4. The Fixer changes the code.
 5. The Referee runs the new test, the feature tests and all earlier bug tests. If something that worked is now broken, the repair is thrown away.
 
 ## Safety
 
-- Agents get file tools only: no shell and no web access. Each one works in a temporary copy.
+- Agents get file tools only: no shell and no web access. Each one works in a temporary copy. The Browser Tester also gets a browser, which runs in a sealed Docker container and can open only the site.
 - Tests run in Docker without internet, with a read-only disk and with memory, CPU and time limits.
 - Agents attack only sites that this project made, on your own computer.
 
@@ -64,8 +73,11 @@ python3 -m venv .venv
 # Watch it find and fix a planted bug (about a minute)
 .venv/bin/python run.py --demo --rounds 1
 
-# Build your own site
-.venv/bin/python run.py "An online store for handmade candles"
+# Watch the Browser Tester find 3 page bugs (the first time, it builds a browser image)
+.venv/bin/python run.py --demo-pages --rounds 1
+
+# Build your own site, and test it in a browser too
+.venv/bin/python run.py --browser "An online store for handmade candles"
 ```
 
 Each run writes a `report.html` that updates while the agents work. All commands are in [docs/USAGE.md](docs/USAGE.md).
@@ -76,6 +88,8 @@ Each run writes a `report.html` that updates while the agents work. All commands
 |---|---|
 | `run.py` | The loop: build, hunt, judge, fix |
 | `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
+| `browser.py`, `browser_tool.py` | The same for browser tests, and the Browser Tester's browser |
+| `demo_store/`, `page_store/` | The practice stores |
 | `.claude/agents/` | The instructions for each agent |
 | `benchmark.py`, `benchmark/` | The apps with hidden bugs, the scoring and the results |
 | `tests/` | Tests of the project itself |
@@ -84,7 +98,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 ## Limits
 
 - It builds small FastAPI and SQLite sites for learning, not for real customers.
-- It tests the server. It does not click through pages in a browser.
+- Without `--browser` it tests only the server. With it, pages are tested in Chromium only.
 - Finding no bugs does not prove that a site is safe.
 
-Built with Python, Docker, pytest, FastAPI and Claude Code. MIT licence, see [LICENSE](LICENSE).
+Built with Python, Docker, pytest, Playwright, FastAPI and Claude Code. MIT licence, see [LICENSE](LICENSE).
