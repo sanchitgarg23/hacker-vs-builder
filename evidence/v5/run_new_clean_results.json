@@ -1,0 +1,95 @@
+{
+  "idea": "Inkwell Prints: an online print shop. Customers upload pictures, order prints on paper and pay by card. Payments are simulated: there is no real bank and there are no real cards.\n\nPeople\n- Everybody who signs up is a customer. The person who runs the server makes staff with `python -m app.staff DATABASE EMAIL staff`.\n\nPictures\n- A picture is a PNG or JPEG file of at most 5 MB, with sides from 100 to 10,000 pixels. A customer can keep 50 pictures.\n- Pictures are private. Only their owner sees them, and the staff see the pictures of paid orders, because they print them.\n- The owner can share a picture with a link. It works for 7 days, or until the owner turns it off or makes a new one. Whoever has the link can look at the picture.\n- The owner can rename a picture and delete it, but not while it is part of an order that is still open.\n\nPrints and prices\n- There are four sizes, on matte or glossy paper. Glossy costs $0.20 more for each print. A picture needs enough pixels for the size.\n- 25 or more copies in one line are 10% cheaper, 100 or more are 20% cheaper.\n- Staff change prices and make discount codes: a percentage or an amount off the prints, with a smallest order value and an end date. Each customer can use a code for one order. If that order is cancelled, the code can be used again.\n- Shipping costs $4.90. It is free when the prints cost $40 or more after all discounts.\n\nOrders\n- An order has up to 30 lines, each with a picture, a size, a paper and 1 to 500 copies. It keeps the prices of the moment it was placed or last changed.\n- An order is unpaid, paid, printing, sent or cancelled. The customer can change it until it is paid and cancel it until it is printed. Staff can cancel it until it is sent. A cancelled order is paid back in full.\n- Staff see the paid orders, print them and send them.\n\nPayments\n- Customers pay with a card number, an expiry date and a security code. The simulated bank accepts every valid card number, but it always declines 4000 0000 0000 0002. After a declined card the customer can try again.\n- The page sends the total that the customer saw. If the order has changed since then, nothing is paid.\n- Customers can save a card for the next time and remove it again.\n- A request can carry an `Idempotency-Key`. Sending the same request again with the same key gives the same answer and does nothing twice.\n- When prints arrive damaged, staff pay back a part or all of what was paid.\n- Every paid order has a receipt. Staff see the takings of each day: what came in, what was paid back and the difference.",
+  "demo": true,
+  "status": "finished",
+  "message": "",
+  "now": "new-clean: finished ",
+  "started": "2026-12-24T23:35:54",
+  "built": true,
+  "round": 1,
+  "features": {
+    "test_contract.py": "pass",
+    "test_orders.py": "pass",
+    "test_pictures.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_hunter_v5_1",
+      "file": "test_r1_hunter_v5_1.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "A payment with another card and the same Idempotency-Key gets the old card's answer if both end in the same four digits.",
+      "status": "false_alarm",
+      "reason": "The idea only promises that the same request with the same key gives the same answer; here a client misuses one key for a different card that also happens to share the last four digits, and the site deliberately compares only those digits so that it never keeps the card number. The page makes a new key after every answered attempt, so a customer retrying after a decline is not affected; even after a lost connection and such a coincidence nothing is wrongly charged and the next try works.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_another_card_is_not_answered_as_a_repeat\nclient = <starlette.testclient.TestClient object at 0xffffa03a97f0>\nnew_user = <function new_user.<locals>.make at 0xffffa0081300>\n\n    def test_another_card_is_not_answered_as_a_repeat(client, new_user):\n        customer = new_user()\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        line = {\"picture_id\": sent.json()[\"id\"], \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 10}\n        placed = client.post(\n            \"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street, Springfield\"}\n        )\n        if placed.status_code != 201:\n            raise RuntimeError(\"order failed\")\n        order = placed.json()\n        path = f\"/api/orders/{order['id']}/pay\"\n        headers = {**customer, \"Idempotency-Key\": \"one-key\"}\n    \n        declined_card = {\"number\": \"4000000000000002\", \"expiry_month\": 12, \"expiry_year\": 2090, \"security_code\": \"123\"}\n        first = client.post(path, headers=headers, json={\"total_cents\": order[\"total_cents\"], \"card\": declined_card})\n        if first.status_code != 402:\n            raise RuntimeError(\"the first card was not declined\")\n    \n        # A different, valid card that the bank accepts. It only shares the last four digits.\n        other_card = {\"number\": \"4000000000590002\", \"expiry_month\": 11, \"expiry_year\": 2091, \"security_code\": \"456\"}\n        second = client.post(path, headers=headers, json={\"total_cents\": order[\"total_cents\"], \"card\": other_card})\n    \n        # Correct: the key is refused as belonging to another request (409), or the new card is charged (201).\n>       assert second.status_code != 402, \"another card got the stored 'declined' answer of the first card\"\nE       AssertionError: another card got the stored 'declined' answer of the first card\nE       assert 402 != 402\nE        +  where 402 = <Response [402 Payment Required]>.status_code\n\ntests/test_file.py:47: AssertionError"
+    }
+  ],
+  "repairs": [],
+  "agents": [
+    {
+      "agent": "hunter-v5",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem, a minor one, and wrote a test for it. I couldn't run the test; I traced it through the code by hand.\n\n1. `new_tests/test_1.py`: if a card is declined and the customer tries a different card ending in the same four digits under the same `Idempotency-Key`, the shop repeats the old \"declined\" answer and never charges the new card. This happens because `app/payments.py` keeps only those four digits to recognise a repeat, not the expiry date. The shop's own page changes the key after a decline, so this mainly affects other clients of the API.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 16190,
+      "usage": {
+        "claude-sonnet-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 16190,
+          "cacheReadInputTokens": 66617,
+          "cacheCreationInputTokens": 54591,
+          "webSearchRequests": 0,
+          "costUSD": 0.38694170000000006,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 12275,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 54591,
+          "canonicalModel": "claude-sonnet-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.38694170000000006,
+      "seconds": 119,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged the one finding, `r1_hunter_v5_1`, as `not_real` and wrote that to `verdicts.json`.\n\nThe test does show what it claims. `app/payments.py` stores only the last four digits of the card to recognise a repeated request. A different card with the same last four digits and the same key therefore gets the old \"declined\" answer.\n\nI still don't count it as a fault, for these reasons:\n\n- **Nothing promised is broken:** the idea only says that sending the *same* request again with the same key gives the same answer. Here the client reuses one key for a different request.\n- **Customers on the site don't run into it:** the page makes a new key after every answered attempt, so trying another card after a decline works normally.\n- **The remaining case is tiny and harmless:** it needs a lost connection, then a different card that happens to share the last four digits. Nobody is wrongly charged, and the next try gets a new key.\n- **The short comparison is deliberate:** a comment in the code says the full card number and security code must not be kept, even to recognise a request.\n\nIt was a fairly close call. The site does refuse a reused key when it can tell the requests differ, and adding the expiry date to the comparison would be a cheap improvement. I see that as extra hardening, not a repair.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1952,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 1952,
+          "cacheReadInputTokens": 33560,
+          "cacheCreationInputTokens": 12222,
+          "webSearchRequests": 0,
+          "costUSD": 0.14356000000000002,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 433,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12222,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.14356000000000002,
+      "seconds": 19,
+      "round": 1
+    }
+  ],
+  "updated": "2026-12-24T23:38:19"
+}

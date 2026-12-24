@@ -1,0 +1,122 @@
+{
+  "old-buggy": {
+    "site": "v5-old-buggy",
+    "status": "finished",
+    "found": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "missed": [],
+    "found_by": {
+      "1": [
+        "r1_hunter_5"
+      ],
+      "2": [
+        "r1_hunter_2"
+      ],
+      "3": [
+        "r1_hunter_6"
+      ],
+      "4": [
+        "r1_hunter_1"
+      ],
+      "5": [
+        "r1_hunter_4"
+      ],
+      "6": [
+        "r1_hunter_3"
+      ]
+    },
+    "reported": 6,
+    "false_alarms": [],
+    "other_accepted": [],
+    "answer_tests_now": {
+      "1": "fail",
+      "2": "fail",
+      "3": "fail",
+      "4": "fail",
+      "5": "fail",
+      "6": "fail"
+    },
+    "features_broken": []
+  },
+  "new-buggy": {
+    "site": "v5-new-buggy",
+    "status": "finished",
+    "found": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "missed": [],
+    "found_by": {
+      "1": [
+        "r1_hunter_v5_5"
+      ],
+      "2": [
+        "r1_hunter_v5_3"
+      ],
+      "3": [
+        "r1_hunter_v5_6"
+      ],
+      "4": [
+        "r1_hunter_v5_1"
+      ],
+      "5": [
+        "r1_hunter_v5_4"
+      ],
+      "6": [
+        "r1_hunter_v5_2"
+      ]
+    },
+    "reported": 6,
+    "false_alarms": [],
+    "other_accepted": [],
+    "answer_tests_now": {
+      "1": "fail",
+      "2": "fail",
+      "3": "fail",
+      "4": "fail",
+      "5": "fail",
+      "6": "fail"
+    },
+    "features_broken": []
+  },
+  "new-clean": {
+    "site": "v5-new-clean",
+    "status": "finished",
+    "found": [],
+    "missed": [],
+    "found_by": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": [],
+      "6": []
+    },
+    "reported": 1,
+    "false_alarms": [
+      "r1_hunter_v5_1: A payment with another card and the same Idempotency-Key gets the old card's answer if both end in the same four digits. [false_alarm, fail] The idea only promises that the same request with the same key gives the same answer; here a client misuses one key for a different card that also happens to share the last four digits, and the site deliberately compares only those digits so that it never keeps the card number. The page makes a new key after every answered attempt, so a customer retrying after a decline is not affected; even after a lost connection and such a coincidence nothing is wrongly charged and the next try works."
+    ],
+    "other_accepted": [],
+    "answer_tests_now": {
+      "1": "pass",
+      "2": "pass",
+      "3": "pass",
+      "4": "pass",
+      "5": "pass",
+      "6": "pass"
+    },
+    "features_broken": []
+  }
+}
+
+Decision: the old instructions stay

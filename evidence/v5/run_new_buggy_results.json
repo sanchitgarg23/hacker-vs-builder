@@ -1,0 +1,150 @@
+{
+  "idea": "Inkwell Prints: an online print shop. Customers upload pictures, order prints on paper and pay by card. Payments are simulated: there is no real bank and there are no real cards.\n\nPeople\n- Everybody who signs up is a customer. The person who runs the server makes staff with `python -m app.staff DATABASE EMAIL staff`.\n\nPictures\n- A picture is a PNG or JPEG file of at most 5 MB, with sides from 100 to 10,000 pixels. A customer can keep 50 pictures.\n- Pictures are private. Only their owner sees them, and the staff see the pictures of paid orders, because they print them.\n- The owner can share a picture with a link. It works for 7 days, or until the owner turns it off or makes a new one. Whoever has the link can look at the picture.\n- The owner can rename a picture and delete it, but not while it is part of an order that is still open.\n\nPrints and prices\n- There are four sizes, on matte or glossy paper. Glossy costs $0.20 more for each print. A picture needs enough pixels for the size.\n- 25 or more copies in one line are 10% cheaper, 100 or more are 20% cheaper.\n- Staff change prices and make discount codes: a percentage or an amount off the prints, with a smallest order value and an end date. Each customer can use a code for one order. If that order is cancelled, the code can be used again.\n- Shipping costs $4.90. It is free when the prints cost $40 or more after all discounts.\n\nOrders\n- An order has up to 30 lines, each with a picture, a size, a paper and 1 to 500 copies. It keeps the prices of the moment it was placed or last changed.\n- An order is unpaid, paid, printing, sent or cancelled. The customer can change it until it is paid and cancel it until it is printed. Staff can cancel it until it is sent. A cancelled order is paid back in full.\n- Staff see the paid orders, print them and send them.\n\nPayments\n- Customers pay with a card number, an expiry date and a security code. The simulated bank accepts every valid card number, but it always declines 4000 0000 0000 0002. After a declined card the customer can try again.\n- The page sends the total that the customer saw. If the order has changed since then, nothing is paid.\n- Customers can save a card for the next time and remove it again.\n- A request can carry an `Idempotency-Key`. Sending the same request again with the same key gives the same answer and does nothing twice.\n- When prints arrive damaged, staff pay back a part or all of what was paid.\n- Every paid order has a receipt. Staff see the takings of each day: what came in, what was paid back and the difference.",
+  "demo": true,
+  "status": "finished",
+  "message": "",
+  "now": "new-buggy: finished ",
+  "started": "2026-12-24T23:35:54",
+  "built": true,
+  "round": 1,
+  "features": {
+    "test_contract.py": "pass",
+    "test_orders.py": "pass",
+    "test_pictures.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_hunter_v5_1",
+      "file": "test_r1_hunter_v5_1.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "Staff can pay back more than was paid by refunding the same order several times.",
+      "status": "open",
+      "reason": "The idea lets staff pay back a part or all of what was paid, but pay_back in refunds.py compares only the new amount with the payment and ignores earlier refunds. The shop can lose more than it received, and the test only checks that total refunds do not exceed the payment.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_refunds_together_never_exceed_the_payment\nclient = <starlette.testclient.TestClient object at 0xffff936897f0>\nnew_user = <function new_user.<locals>.make at 0xffff9335d6c0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_refunds_together_never_ex0/site.db')\n\n    def test_refunds_together_never_exceed_the_payment(client, new_user, db_path):\n        customer = new_user(\"ana@example.com\")\n        staff = new_user(\"sam@example.com\")\n        set_role(db_path, \"sam@example.com\", \"staff\")\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        line = {\"picture_id\": sent.json()[\"id\"], \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 10}\n        order = client.post(\"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street\"}).json()\n        path = f\"/api/orders/{order['id']}\"\n        card = {\"number\": \"4242424242424242\", \"expiry_month\": 12, \"expiry_year\": 2090, \"security_code\": \"123\"}\n        paid = client.post(path + \"/pay\", headers=customer, json={\"total_cents\": order[\"total_cents\"], \"card\": card})\n        printed = client.post(path + \"/print\", headers=staff)\n        shipped = client.post(path + \"/send\", headers=staff)\n        if (paid.status_code, printed.status_code, shipped.status_code) != (201, 200, 200):\n            raise RuntimeError(\"could not pay and send the order\")\n        body = {\"amount_cents\": 600, \"reason\": \"Damaged prints\"}\n        first = client.post(path + \"/refunds\", headers=staff, json=body)\n        if first.status_code != 201:\n            raise RuntimeError(\"first refund failed\")\n    \n        client.post(path + \"/refunds\", headers=staff, json=body)\n    \n        receipt = client.get(path + \"/receipt\", headers=customer).json()\n>       assert receipt[\"paid_back_cents\"] <= receipt[\"paid_cents\"]\nE       assert 1200 <= 940\n\ntests/test_file.py:45: AssertionError"
+    },
+    {
+      "id": "r1_hunter_v5_2",
+      "file": "test_r1_hunter_v5_2.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "The full card number and security code are stored in the database when a payment has an Idempotency-Key.",
+      "status": "open",
+      "reason": "pay puts the full card number and security code into the request that repeats.remember stores as plain text, although bank.py says that they are not kept. A leaked database would expose customers' cards, and a repaired site that stores a hash or leaves out the card data passes the test.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_card_number_is_not_stored\nclient = <starlette.testclient.TestClient object at 0xffffbb889940>\nnew_user = <function new_user.<locals>.make at 0xffffbb56d3a0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_card_number_is_not_stored0/site.db')\n\n    def test_card_number_is_not_stored(client, new_user, db_path):\n        customer = new_user()\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        line = {\"picture_id\": sent.json()[\"id\"], \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 10}\n        order = client.post(\"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street\"}).json()\n        number = \"4242424242424242\"\n        card = {\"number\": number, \"expiry_month\": 12, \"expiry_year\": 2090, \"security_code\": \"987\"}\n        paid = client.post(f\"/api/orders/{order['id']}/pay\", headers={**customer, \"Idempotency-Key\": \"key-1\"},\n                           json={\"total_cents\": order[\"total_cents\"], \"card\": card})\n        if paid.status_code != 201:\n            raise RuntimeError(\"payment failed\")\n    \n        con = sqlite3.connect(str(db_path))\n        try:\n            stored = \"\\n\".join(con.iterdump())\n        finally:\n            con.close()\n>       assert number not in stored\nE       assert '4242424242424242' not in \"BEGIN TRANS...1);\\nCOMMIT;\"\nE         \nE         '4242424242424242' is contained here:\nE         ?           ^^\nE           number\": \"4242424242424242\", \"expiry_month\": 12, \"expiry_year\": 2090, \"security_code\": \"987\"}, \"saved_card_id\": null, \"save_card\": false}',201,'{\"id\": 1, \"order_id\": 1, \"status\": \"approved\", \"amount_cents\": 940, \"card\": \"Visa ending in 4242\", \"created_at\": \"2026-12-24T18:07:26Z\"}');\nE         ?           ^^^^^^^^^^^^^^^^^^\nE           CREATE TABLE bank_cards (\nE               token TEXT PRIMARY KEY,...\nE         \nE         ...Full output truncated, use '-vv' to show\n\ntests/test_file.py:40: AssertionError"
+    },
+    {
+      "id": "r1_hunter_v5_3",
+      "file": "test_r1_hunter_v5_3.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "A refused delete still destroys the picture file of an open order.",
+      "status": "open",
+      "reason": "delete removes the file from disk before it checks for open orders, so a refused delete (409) still destroys the picture. The customer loses it and staff cannot print an order that may already be paid.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_picture_survives_a_refused_delete\nclient = <starlette.testclient.TestClient object at 0xffffa57f97f0>\nnew_user = <function new_user.<locals>.make at 0xffffa54cd260>\n\n    def test_picture_survives_a_refused_delete(client, new_user):\n        customer = new_user()\n        data = png()\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", data, \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        picture = sent.json()[\"id\"]\n        line = {\"picture_id\": picture, \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 1}\n        order = client.post(\"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street\"})\n        if order.status_code != 201:\n            raise RuntimeError(\"order failed\")\n        refused = client.delete(f\"/api/pictures/{picture}\", headers=customer)\n        if refused.status_code < 400:\n            raise RuntimeError(\"the delete was not refused\")\n    \n        shown = client.get(f\"/api/pictures/{picture}/file\", headers=customer)\n>       assert shown.status_code == 200\nE       assert 500 == 200\nE        +  where 500 = <Response [500 Internal Server Error]>.status_code\n\ntests/test_file.py:35: AssertionError"
+    },
+    {
+      "id": "r1_hunter_v5_4",
+      "file": "test_r1_hunter_v5_4.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "The daily takings count declined payments as money that came in.",
+      "status": "open",
+      "reason": "Takings must show what came in, but the query sums all payments without filtering on approved ones, so declined cards count as income. Staff are misled about the day's money, and the test handles a change of day correctly.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_declined_payment_is_not_takings\nclient = <starlette.testclient.TestClient object at 0xffff9c9497f0>\nnew_user = <function new_user.<locals>.make at 0xffff9c61d4e0>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_declined_payment_is_not_t0/site.db')\n\n    def test_declined_payment_is_not_takings(client, new_user, db_path):\n        customer = new_user(\"ana@example.com\")\n        staff = new_user(\"sam@example.com\")\n        set_role(db_path, \"sam@example.com\", \"staff\")\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        line = {\"picture_id\": sent.json()[\"id\"], \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 10}\n        order = client.post(\"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street\"}).json()\n        card = {\"number\": \"4000000000000002\", \"expiry_month\": 12, \"expiry_year\": 2090, \"security_code\": \"123\"}\n        before = datetime.now(timezone.utc)\n        declined = client.post(f\"/api/orders/{order['id']}/pay\", headers=customer,\n                               json={\"total_cents\": order[\"total_cents\"], \"card\": card})\n        after = datetime.now(timezone.utc)\n        if declined.status_code != 402:\n            raise RuntimeError(\"the card was not declined\")\n    \n        days = {str(before.date()), str(after.date())}\n        takings = [client.get(\"/api/takings\", headers=staff, params={\"day\": day}) for day in days]\n        if any(t.status_code != 200 for t in takings):\n            raise RuntimeError(\"takings failed\")\n>       assert sum(t.json()[\"came_in_cents\"] for t in takings) == 0\nE       assert 940 == 0\nE        +  where 940 = sum(<generator object test_declined_payment_is_not_takings.<locals>.<genexpr> at 0xffff9c617440>)\n\ntests/test_file.py:43: AssertionError"
+    },
+    {
+      "id": "r1_hunter_v5_5",
+      "file": "test_r1_hunter_v5_5.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "Staff can see the private picture of an order that was cancelled without ever being paid.",
+      "status": "open",
+      "reason": "Pictures are private and staff may see only those of paid orders, but find_visible allows every status except 'unpaid', including orders cancelled without payment. This breaks the promised privacy, and the test accepts both 403 and 404.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_staff_do_not_see_pictures_of_never_paid_orders\nclient = <starlette.testclient.TestClient object at 0xffff8a4b9940>\nnew_user = <function new_user.<locals>.make at 0xffff8a19d440>\ndb_path = PosixPath('/tmp/pytest-of-unknown/pytest-0/test_staff_do_not_see_pictures0/site.db')\n\n    def test_staff_do_not_see_pictures_of_never_paid_orders(client, new_user, db_path):\n        customer = new_user(\"ana@example.com\")\n        staff = new_user(\"sam@example.com\")\n        set_role(db_path, \"sam@example.com\", \"staff\")\n        sent = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(\"upload failed\")\n        picture = sent.json()[\"id\"]\n        line = {\"picture_id\": picture, \"size\": \"4x6\", \"paper\": \"matte\", \"copies\": 1}\n        order = client.post(\"/api/orders\", headers=customer, json={\"lines\": [line], \"address\": \"1 Main Street\"}).json()\n        cancelled = client.post(f\"/api/orders/{order['id']}/cancel\", headers=customer)\n        if cancelled.status_code != 200:\n            raise RuntimeError(\"cancel failed\")\n    \n        seen = client.get(f\"/api/pictures/{picture}/file\", headers=staff)\n>       assert seen.status_code in (403, 404)\nE       assert 200 in (403, 404)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:36: AssertionError"
+    },
+    {
+      "id": "r1_hunter_v5_6",
+      "file": "test_r1_hunter_v5_6.py",
+      "agent": "hunter-v5",
+      "round": 1,
+      "title": "A picture is accepted when only one of its sides is within 100 to 10,000 pixels.",
+      "status": "open",
+      "reason": "The idea requires sides from 100 to 10,000 pixels, and the site's own error message says 'each side', but images.py uses any instead of all. A 50 x 1000 picture is accepted against the stated limit, and the test allows any reasonable refusal status.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_both_sides_must_be_in_range\nclient = <starlette.testclient.TestClient object at 0xffff8bf497f0>\nnew_user = <function new_user.<locals>.make at 0xffff8bc1d260>\n\n    def test_both_sides_must_be_in_range(client, new_user):\n        customer = new_user()\n        good = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"a.png\", png(1000, 1000), \"image/png\")})\n        if good.status_code != 201:\n            raise RuntimeError(\"a normal upload failed\")\n    \n        narrow = client.post(\"/api/pictures\", headers=customer, files={\"file\": (\"b.png\", png(50, 1000), \"image/png\")})\n>       assert narrow.status_code in (400, 409, 413, 415, 422)\nE       assert 201 in (400, 409, 413, 415, 422)\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:26: AssertionError"
+    }
+  ],
+  "repairs": [],
+  "agents": [
+    {
+      "agent": "hunter-v5",
+      "ok": true,
+      "stop": null,
+      "summary": "I found six problems and wrote one test for each, most serious first. I couldn't run the tests here, so I only traced them through the code by reading it.\n\n1. `new_tests/test_1.py`: staff can refund an order repeatedly and pay back more than was paid (`app/refunds.py`, `pay_back`).\n2. `new_tests/test_2.py`: paying with an `Idempotency-Key`, as the page does, stores the full card number and security code in the database (`app/payments.py`, `pay`, saved by `app/repeats.py`).\n3. `new_tests/test_3.py`: deleting a picture that is in an open order is refused, but its file is destroyed anyway (`app/pictures.py`, `delete`).\n4. `new_tests/test_4.py`: daily takings count declined payments as money received (`app/receipts.py`, `takings`).\n5. `new_tests/test_5.py`: staff can see the private picture of an order that was cancelled without being paid (`app/pictures.py`, `find_visible`).\n6. `new_tests/test_6.py`: a picture is accepted when only one side is within 100 to 10,000 pixels (`app/images.py`, `inspect`).",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 13245,
+      "usage": {
+        "claude-sonnet-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 13245,
+          "cacheReadInputTokens": 63640,
+          "cacheCreationInputTokens": 54703,
+          "webSearchRequests": 0,
+          "costUSD": 0.357642,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 5269,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 54703,
+          "canonicalModel": "claude-sonnet-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.357642,
+      "seconds": 85,
+      "round": 1,
+      "reported": 6
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged all six findings `real`, with no duplicates, and wrote the verdicts to `verdicts.json`. I read the code and the tests but did not run anything myself. Each finding has its own cause in the code, and each test would pass on a correctly repaired site.\n\n| Finding | Verdict | Cause |\n|---|---|---|\n| `r1_hunter_v5_1` | real | `pay_back` in `app/refunds.py` ignores earlier refunds, so staff can pay back more than was paid. |\n| `r1_hunter_v5_2` | real | `pay` in `app/payments.py` passes the full card number and security code to `repeats.remember`, which stores them as plain text. |\n| `r1_hunter_v5_3` | real | `delete` in `app/pictures.py` removes the file before it checks for open orders, so a refused delete still destroys the picture. |\n| `r1_hunter_v5_4` | real | `takings` in `app/receipts.py` adds up all payments, including declined ones. |\n| `r1_hunter_v5_5` | real | `find_visible` in `app/pictures.py` lets staff see pictures of orders that were cancelled without being paid. |\n| `r1_hunter_v5_6` | real | `inspect` in `app/images.py` uses `any` instead of `all`, so only one side has to be within the limits. |",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2257,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 2257,
+          "cacheReadInputTokens": 68423,
+          "cacheCreationInputTokens": 34233,
+          "webSearchRequests": 0,
+          "costUSD": 0.33272060000000003,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 55,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 34233,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.33272060000000003,
+      "seconds": 20,
+      "round": 1
+    }
+  ],
+  "updated": "2026-12-24T23:37:49"
+}

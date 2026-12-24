@@ -1,0 +1,5 @@
+[23:35:54] Referee is running the feature tests
+[23:35:59] Looking for problems: Hunter
+[23:37:24] Referee is testing 6 reported problems, one at a time
+[23:37:29] Judge is deciding on 6 proven problems
+[23:37:49] new-buggy: finished 
