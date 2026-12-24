@@ -77,13 +77,13 @@ function cell(row, content) {
   td.append(content);
 }
 
-async function showProducts() {
+async function showProducts(quantities = {}) {
   const products = await api("GET", "/api/products");
   el("products").replaceChildren();
   for (const product of products) {
     const row = el("products").insertRow();
     const quantity = document.createElement("input");
-    quantity.type = "number"; quantity.min = 0; quantity.max = Math.min(100, product.stock); quantity.value = 0;
+    quantity.type = "number"; quantity.min = 0; quantity.max = Math.min(100, product.stock); quantity.value = quantities[product.id] || 0;
     quantity.dataset.product = product.id;
     quantity.setAttribute("aria-label", "Quantity of " + product.name);
     cell(row, product.name); cell(row, money(product.price_cents)); cell(row, product.stock); cell(row, quantity);
@@ -119,14 +119,18 @@ el("login-form").addEventListener("submit", event => {
     await showOrders();
   }, "Welcome!");
 });
-el("logout").addEventListener("click", () => attempt(async () => { await api("POST", "/api/logout"); setToken(null); }, "Logged out."));
+el("logout").addEventListener("click", () => attempt(async () => { await api("POST", "/api/logout"); setToken(null); el("address").value = ""; }, "Logged out."));
 el("order-form").addEventListener("submit", event => {
   event.preventDefault();
   attempt(async () => {
     const items = [...el("products").querySelectorAll("input")].filter(i => +i.value > 0)
       .map(i => ({ product_id: +i.dataset.product, quantity: +i.value }));
     if (!items.length) throw new Error("Choose at least one product.");
-    await api("POST", "/api/orders", { address: el("address").value, items });
+    try { await api("POST", "/api/orders", { address: el("address").value, items }); }
+    catch (error) {  // the stock may have changed
+      await showProducts(Object.fromEntries(items.map(i => [i.product_id, i.quantity])));
+      throw error;
+    }
     await showProducts();
     await showOrders();
   }, "Order placed.");

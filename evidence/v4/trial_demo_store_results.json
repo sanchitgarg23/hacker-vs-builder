@@ -1,0 +1,177 @@
+{
+  "idea": "A small online store with signup, login, logout, products and orders.",
+  "demo": true,
+  "status": "finished",
+  "message": "",
+  "now": "Referee is running the feature tests",
+  "started": "2026-12-24T19:18:01",
+  "built": true,
+  "round": 1,
+  "features": {
+    "test_contract.py": "pass",
+    "test_accounts.py": "pass",
+    "test_store.py": "pass",
+    "test_page.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_browser_tester_1",
+      "file": "test_r1_browser_tester_1.py",
+      "agent": "browser-tester",
+      "round": 1,
+      "title": "Double-clicking \"Place order\" places the same order twice.",
+      "status": "fixed",
+      "reason": "The order form has no guard while a request is in flight, so an ordinary double-click creates two orders and takes stock twice, and there is no way to cancel one. Disabling the button or ignoring a second submit during the request would make the test pass.",
+      "referee": "fail",
+      "detail": "3 of 3 runs: fail\ntests/test_file.py::test_double_click_places_one_order\ndesktop = <Page url='http://127.0.0.1:8000/'>\nsettle = <function settled at 0xffffa59034c0>\n\n    def test_double_click_places_one_order(desktop, settle):\n        page = desktop\n        settle(page)\n        page.fill(\"#email\", \"double@example.com\")\n        page.fill(\"#password\", \"password123\")\n        page.get_by_role(\"button\", name=\"Sign up\").click()\n        settle(page)\n        if not page.get_by_role(\"button\", name=\"Log out\").is_visible():\n            raise RuntimeError(\"sign up failed\")\n        page.get_by_label(\"Quantity of Enamel mug\").fill(\"1\")\n        page.get_by_label(\"Address\").fill(\"1 Main Street\")\n        page.get_by_role(\"button\", name=\"Place order\").dblclick()\n        settle(page)\n        orders = page.locator(\"#orders li\")\n        if orders.count() == 0:\n            raise RuntimeError(\"no order was placed\")\n>       assert orders.count() == 1, f\"one double-click made {orders.count()} orders\"\nE       AssertionError: one double-click made 2 orders\nE       assert 2 == 1\nE        +  where 2 = count()\nE        +    where count = <Locator frame=<Frame name= url='http://127.0.0.1:8000/'> selector='#orders li'>.count\n\ntests/test_file.py:24: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_browser_tester_2",
+      "file": "test_r1_browser_tester_2.py",
+      "agent": "browser-tester",
+      "round": 1,
+      "title": "After an order fails for lack of stock, the page still shows the old stock count.",
+      "status": "fixed",
+      "reason": "showProducts() runs only after a successful order, so a customer refused 3 lamps is told there is not enough stock while the table still says 5 are available. That is contradictory and misleading, and the test accepts either a refreshed table or a message giving the remaining count.",
+      "referee": "fail",
+      "detail": "3 of 3 runs: fail\ntests/test_file.py::test_stock_is_current_after_a_refused_order\ndesktop = <Page url='http://127.0.0.1:8000/'>\nopen_page = <function open_page.<locals>.<lambda> at 0xffff958fe340>\nsettle = <function settled at 0xffff95a934c0>\n\n    def test_stock_is_current_after_a_refused_order(desktop, open_page, settle):\n        sign_up(desktop, settle, \"first@example.com\")\n        other = open_page(\"desktop\")\n        sign_up(other, settle, \"second@example.com\")\n        order_lamps(other, settle, 4)\n        if other.locator(\"#orders li\").count() != 1:\n            raise RuntimeError(\"the other customer's order failed\")\n        order_lamps(desktop, settle, 3)\n        if desktop.locator(\"#orders li\").count() != 0:\n            raise RuntimeError(\"the order should have been refused\")\n        row = desktop.locator(\"tr\", has_text=\"Desk lamp\")\n        stock = row.locator(\"td\").nth(2).inner_text().strip()\n        message = desktop.get_by_role(\"status\").inner_text()\n>       assert stock == \"1\" or re.search(r\"\\b1\\b\", message), (\n            f\"1 lamp is left, but the table says {stock} and the message is {message!r}\"\n        )\nE       AssertionError: 1 lamp is left, but the table says 5 and the message is 'Not enough stock for Desk lamp'\nE       assert ('5' == '1'\nE         \nE         - 1\nE         + 5 or None)\nE        +  where None = <function search at 0xffff97eba2a0>('\\\\b1\\\\b', 'Not enough stock for Desk lamp')\nE        +    where <function search at 0xffff97eba2a0> = re.search\n\ntests/test_file.py:39: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_browser_tester_3",
+      "file": "test_r1_browser_tester_3.py",
+      "agent": "browser-tester",
+      "round": 1,
+      "title": "Logging out leaves the email and password filled in the login form.",
+      "status": "fixed",
+      "reason": "The login form is only hidden after login and never cleared, so after logout the email and password reappear filled in and the next person on a shared device can log straight back in. This defeats the purpose of logging out, and clearing the form would make the test pass.",
+      "referee": "fail",
+      "detail": "3 of 3 runs: fail\ntests/test_file.py::test_login_form_is_empty_after_logout\ndesktop = <Page url='http://127.0.0.1:8000/'>\nsettle = <function settled at 0xffffa67d34c0>\n\n    def test_login_form_is_empty_after_logout(desktop, settle):\n        page = desktop\n        settle(page)\n        page.fill(\"#email\", \"shared@example.com\")\n        page.fill(\"#password\", \"password123\")\n        page.get_by_role(\"button\", name=\"Sign up\").click()\n        settle(page)\n        logout = page.get_by_role(\"button\", name=\"Log out\")\n        if not logout.is_visible():\n            raise RuntimeError(\"sign up failed\")\n        logout.click()\n        settle(page)\n        password = page.locator(\"input[type=password]\")\n        if password.count() == 0 or not password.first.is_visible():\n            return\n>       assert password.first.input_value() == \"\", \"the password is still filled in after logout\"\nE       AssertionError: the password is still filled in after logout\nE       assert 'password123' == ''\nE         \nE         + password123\n\ntests/test_file.py:23: AssertionError",
+      "fixed_in_round": 1
+    },
+    {
+      "id": "r1_browser_tester_4",
+      "file": "test_r1_browser_tester_4.py",
+      "agent": "browser-tester",
+      "round": 1,
+      "title": "An address typed without spaces makes the page wider than the phone screen.",
+      "status": "fixed",
+      "reason": "The order list has no overflow wrapping, so a plausible, accepted address with commas but no spaces stretches the page to 500px on a 390px phone and runs off the screen. It is a small defect but a visible one for phone customers, and a simple overflow-wrap rule would fix it.",
+      "referee": "fail",
+      "detail": "3 of 3 runs: fail\ntests/test_file.py::test_order_history_fits_the_phone\nphone = <Page url='http://127.0.0.1:8000/'>\nsettle = <function settled at 0xffff8ad434c0>\n\n    def test_order_history_fits_the_phone(phone, settle):\n        page = phone\n        settle(page)\n        page.fill(\"#email\", \"narrow@example.com\")\n        page.fill(\"#password\", \"password123\")\n        page.get_by_role(\"button\", name=\"Sign up\").tap()\n        settle(page)\n        if not page.get_by_role(\"button\", name=\"Log out\").is_visible():\n            raise RuntimeError(\"sign up failed\")\n        page.get_by_label(\"Quantity of Enamel mug\").fill(\"1\")\n        page.get_by_label(\"Address\").fill(\"Flat12,RiversideApartments,StationRoad,Cambridge,CB12AB\")\n        page.get_by_role(\"button\", name=\"Place order\").tap()\n        settle(page)\n        if page.locator(\"#orders li\").count() != 1:\n            raise RuntimeError(\"the order was not placed\")\n        width = page.evaluate(\"document.documentElement.scrollWidth\")\n>       assert width <= 390, f\"the page is {width}px wide on a 390px phone\"\nE       AssertionError: the page is 500px wide on a 390px phone\nE       assert 500 <= 390\n\ntests/test_file.py:24: AssertionError",
+      "fixed_in_round": 1
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_browser_tester_1",
+        "r1_browser_tester_2",
+        "r1_browser_tester_3",
+        "r1_browser_tester_4"
+      ],
+      "reason": "4 of 4 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "browser-tester",
+      "ok": true,
+      "stop": null,
+      "summary": "All four tests fail for the reasons I'm reporting; I'm writing up the summary now.\n\nI found 4 problems, listed with the most serious first. Each has a test that I ran once, and it failed for the stated reason.\n\n1. **Duplicate orders:** double-clicking \"Place order\" creates two identical orders and takes the stock twice (`new_tests/test_1.py`).\n2. **Wrong stock after a refused order:** when another customer has bought most of the desk lamps, you get \"Not enough stock for Desk lamp\" but the table still shows 5 when only 1 is left (`new_tests/test_2.py`).\n3. **Login details left after logout:** the email and password stay filled in, so the next person on a shared device can log straight back in (`new_tests/test_3.py`).\n4. **Page too wide on a phone (minor):** an address typed with commas but no spaces stretches the order history to 500px on a 390px screen (`new_tests/test_4.py`).",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 7541,
+      "usage": {
+        "claude-sonnet-5-6": {
+          "inputTokens": 12,
+          "outputTokens": 7541,
+          "cacheReadInputTokens": 62877,
+          "cacheCreationInputTokens": 29897,
+          "webSearchRequests": 0,
+          "costUSD": 0.2013097,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 2316,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 29897,
+          "canonicalModel": "claude-sonnet-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.2013097,
+      "seconds": 96,
+      "round": 1,
+      "reported": 4
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged all four findings `real`, with no duplicates, because each has its own cause in `app/static/index.html`. I read the code and the tests but did not run anything myself. The verdicts are in `verdicts.json`.\n\n- **`r1_browser_tester_1` (double order):** nothing stops a second submit while the first is still in flight. An ordinary double-click places two orders and takes stock twice, and the customer has no way to cancel one.\n- **`r1_browser_tester_2` (old stock count):** the product table only refreshes after a successful order. A refused customer is told there isn't enough stock while the table still says 5. The test is fair, since it accepts either a refreshed table or a message giving the remaining count.\n- **`r1_browser_tester_3` (login form still filled):** the form is hidden after login but never cleared. After logout, the next person on a shared device can simply press \"Log in\" and get into the account.\n- **`r1_browser_tester_4` (page too wide on a phone):** the order list doesn't wrap long unbroken text. An address with commas but no spaces stretches the page to 500px on a 390px screen. This is the smallest of the four, but such an address is plausible and the site accepts it.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2376,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 2376,
+          "cacheReadInputTokens": 36722,
+          "cacheCreationInputTokens": 16569,
+          "webSearchRequests": 0,
+          "costUSD": 0.1874484,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 290,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 16569,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.1874484,
+      "seconds": 23,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "I've repaired all four bugs, and every change is in `app/static/index.html`. I couldn't run anything here, so I checked each fix by tracing its test through the new code.\n\n- **Double order:** the page now ignores a second \"Place order\" while the first request is still running. When the first order finishes, the quantities go back to 0, so a late second click can't order again. Nothing stopped repeat submits on login, signup or logout either, so they have the same guard now.\n- **Old stock count:** when an order is refused, the product table reloads. In the test it will show 1 lamp left. The quantities the customer typed are kept, and the original error message stays.\n- **Details left after logout:** the email and password are cleared as soon as login or signup succeeds. A failed login keeps what was typed so the customer can correct it. The delivery address had the same problem, so logging out now clears it too.\n- **Page too wide on phones:** long text without spaces in the order list now wraps.\n\nIf the first order finishes between two slow clicks, the second click shows \"Choose at least one product.\" in place of \"Order placed.\". No second order is made.\n\nThe server code is unchanged, so the API tests in `tests/` should not be affected.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 4921,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 4921,
+          "cacheReadInputTokens": 45693,
+          "cacheCreationInputTokens": 22084,
+          "webSearchRequests": 0,
+          "costUSD": 0.2842626,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 1925,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 22084,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.2842626,
+      "seconds": 42,
+      "round": 1
+    }
+  ],
+  "updated": "2026-12-24T19:21:34"
+}
