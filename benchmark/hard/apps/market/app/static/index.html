@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; color: #1d2733; background: #f5f6f8; }
+  header { background: #14532d; color: #fff; padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  header h1 { font-size: 1.2rem; margin: 0 1rem 0 0; }
+  main { max-width: 60rem; margin: 1rem auto; padding: 0 1rem; }
+  section, .card { background: #fff; border: 1px solid #d9dee5; border-radius: 8px; padding: .8rem 1rem; margin-bottom: .8rem; }
+  h2 { font-size: 1.1rem; margin: .2rem 0 .5rem; } h3 { font-size: 1rem; margin: .4rem 0; }
+  button { font: inherit; padding: .25rem .7rem; margin: .1rem .3rem .1rem 0; border: 1px solid #14532d; border-radius: 6px; background: #fff; color: #14532d; cursor: pointer; }
+  button.main, header button { background: #14532d; color: #fff; } header button { border-color: #fff; }
+  input, select, textarea { font: inherit; padding: .3rem; border: 1px solid #8793a3; border-radius: 6px; max-width: 100%; }
+  label { display: block; margin: .4rem 0; } dialog { border: 0; border-radius: 10px; padding: 1.2rem; min-width: 18rem; }
+  .row { border-top: 1px solid #e6e9ee; padding: .4rem 0; } .quiet { color: #5b6675; }
+  #message { min-height: 1.5rem; font-weight: 600; } #message.bad { color: #a11; }
+</style>
+</head>
+<body>
+<header><h1>Market</h1><nav id="nav"></nav></header>
+<main><p id="message" role="status"></p><div id="view"></div></main>
+<dialog id="dialog"><form method="dialog" id="fields"></form></dialog>
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('market-token') || '', me = null, shop = null, open = 'browse';
+const money = cents => (cents < 0 ? '-' : '') + (Math.abs(cents) / 100).toFixed(2);
+const toCents = value => { if (!/^\d+([.,]\d{1,2})?$/.test(value.trim())) throw new Error('Write an amount like 12.50'); return Math.round(parseFloat(value.replace(',', '.')) * 100); };
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
+async function call(method, path, body, key) {
+  const headers = {};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (key) headers['Idempotency-Key'] = key;
+  const response = await fetch('/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (response.status === 401 && me) { token = ''; me = null; localStorage.removeItem('market-token'); menu(); }
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))).detail;
+    throw new Error(Array.isArray(problem) ? problem.map(p => `${p.field}: ${p.message}`).join('; ') : problem || 'Something went wrong');
+  }
+  if (response.status === 204) return null;
+  return (response.headers.get('Content-Type') || '').includes('json') ? response.json() : response.text();
+}
+const get = path => call('GET', path), post = (path, body = {}, key) => call('POST', path, body, key);
+function say(text, bad = false) { $('message').textContent = text; $('message').className = bad ? 'bad' : ''; }
+
+// ---------- Building the page. Text is always set as text, never as HTML. ----------
+function el(tag, text = '', ...children) { const node = document.createElement(tag); node.textContent = text; node.append(...children); return node; }
+function box(title, ...children) { const node = el('section'); if (title) node.append(el('h2', title)); node.append(...children.flat()); return node; }
+function row(text, ...children) { const node = el('div'); node.className = 'row'; node.append(el('span', text + ' '), ...children.flat().filter(Boolean)); return node; }
+const none = (list, text) => list.length ? list : [el('p', text)];
+function button(text, work, main = false) {
+  const node = el('button', text); node.type = 'button'; if (main) node.className = 'main';
+  node.onclick = async () => {
+    node.disabled = true;
+    try { const done = await work(); if (done !== null) { say(typeof done === 'string' ? done : ''); await show(); } }
+    catch (error) { say(error.message, true); }
+    node.disabled = false;
+  };
+  return node;
+}
+// fields: {name: [label, value or list of choices, type]}. Gives the answers, or null after Cancel.
+function ask(title, fields) {
+  const form = $('fields'); form.replaceChildren(el('h2', title));
+  for (const [name, [label, value = '', type = 'text']] of Object.entries(fields)) {
+    let input;
+    if (Array.isArray(value)) { input = el('select'); value.forEach(v => { const o = el('option', Array.isArray(v) ? v[1] : v); o.value = Array.isArray(v) ? v[0] : v; input.append(o); }); }
+    else { input = el(type === 'long' ? 'textarea' : 'input'); if (type !== 'long') input.type = type; input.value = value; }
+    input.name = name; form.append(el('label', label + ' ', input));
+  }
+  const send = el('button', 'OK'), stop = el('button', 'Cancel'); send.value = 'ok'; send.className = 'main'; stop.value = 'no'; stop.formNoValidate = true;
+  form.append(send, stop);
+  $('dialog').returnValue = 'no'; $('dialog').showModal();
+  return new Promise(resolve => { $('dialog').onclose = () => resolve($('dialog').returnValue === 'ok' ? Object.fromEntries(new FormData(form)) : null); });
+}
+// A button that asks for some fields first.
+const asking = (text, title, fields, work) => button(text, async () => { const answers = await ask(title, typeof fields === 'function' ? await fields() : fields); return answers ? work(answers) : null; });
+const without = values => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ''));
+async function openInvoice(path) { const url = URL.createObjectURL(new Blob([await get(path)], { type: 'text/html' })); window.open(url, '_blank', 'noopener'); return null; }
+
+// ---------- Views ----------
+const search = { q: '', category: '', sort: 'newest' }; let product = null;
+const views = {
+  async browse() {
+    if (product) return showProduct(product);
+    const query = new URLSearchParams(without(search)), categories = await get('/categories'), found = await get('/products?' + query);
+    const q = el('input'), category = el('select'), sort = el('select'); q.value = search.q; q.setAttribute('aria-label', 'Search'); category.setAttribute('aria-label', 'Category'); sort.setAttribute('aria-label', 'Order');
+    for (const c of [{ id: '', name: 'All categories' }, ...categories]) { const o = el('option', c.name); o.value = c.id; category.append(o); } category.value = search.category;
+    for (const s of ['newest', 'cheapest', 'dearest', 'best']) sort.append(el('option', s)); sort.value = search.sort;
+    return [box('Find something', q, category, sort, button('Search', () => { Object.assign(search, { q: q.value, category: category.value, sort: sort.value }); }, true)),
+      box('Products', none(found.items.map(p => row(`${p.title}, from ${money(p.from_cents)}, ${p.shop.name}${p.stars ? `, ${p.stars} stars` : ''}`, button('Look', () => { product = p.id; }))), 'Nothing found.'))];
+  },
+  async cart() {
+    const cart = await get('/cart'), addresses = await get('/addresses'), total = el('p', 'Goods: ' + money(cart.goods_cents));
+    const changed = cart.items.some(i => i.seen_cents !== i.price_cents);
+    const order = { address_id: ['Send to', addresses.map(a => [a.id, `${a.name}, ${a.street}, ${a.city}`])], coupon: ['Coupon'] }, key = newKey();
+    const clean = v => ({ ...without(v), address_id: +v.address_id });
+    return [box('Cart', none(cart.items.map(i => row(`${i.quantity} × ${i.title} (${i.variant}), ${money(i.price_cents)} each, from ${i.shop.name}. ${i.on_sale ? i.available + ' left' : 'Not for sale any more'}`,
+        asking('Change', 'How many?', { quantity: ['Pieces', i.quantity, 'number'] }, v => call('PATCH', '/cart/items/' + i.variant_id, { quantity: +v.quantity })),
+        button('Remove', () => call('DELETE', '/cart/items/' + i.variant_id)))), 'Your cart is empty.'), total,
+      changed ? button('Accept the new prices', () => post('/cart/accept-prices')) : '',
+      cart.items.length && addresses.length ? asking('What will it cost?', 'Price', order, async v => { const q = await post('/checkout/quote', clean(v)); return `Goods ${money(q.items_cents)}, discount ${money(q.discount_cents)}, shipping ${money(q.shipping_cents)}, together ${money(q.total_cents)}`; }) : '',
+      cart.items.length && addresses.length ? asking('Order', 'Order', { ...order, points: [`Points (you have ${me.points})`, '0', 'number'], wallet: [`From your wallet (${money(me.wallet_cents)})`, '0'], note: ['Note', '', 'long'] },
+        async v => { const { wallet, points, ...rest } = v; await post('/checkout', { ...clean(rest), points: +points, wallet_cents: toCents(wallet) }, key); open = 'orders'; return 'Ordered. Please pay now.'; }) : el('p', addresses.length ? '' : 'Add an address under "Me" first.'))];
+  },
+  async orders() {
+    const list = await get('/orders'), full = await Promise.all(list.items.map(o => get('/orders/' + o.id)));
+    return none(await Promise.all(full.map(orderBox)), 'You have no orders.');
+  },
+  async me() {
+    const [addresses, cards, wishes, invitations, news, points, bank] = await Promise.all(['/addresses', '/gift-cards', '/wishlist', '/invitations', '/notifications', '/points', '/me/bank-account'].map(get));
+    const address = (a = {}) => ({ name: ['Name', a.name], street: ['Street', a.street], postcode: ['Postcode', a.postcode], city: ['City', a.city], country: ['Country, like CH', a.country] });
+    return [box('Messages', none(news.items.map(n => row(`${n.seen ? '' : '● '}${n.text}`)), 'No messages.'), news.unseen ? button('Mark as read', () => post('/notifications/seen')) : ''),
+      box('Profile', el('p', `${me.name}, ${me.email}${me.phone ? ', ' + me.phone : ''}. ${me.points} points, ${money(me.wallet_cents)} in the wallet.`),
+        asking('Change', 'Profile', { name: ['Name', me.name], phone: ['Phone', me.phone] }, v => call('PATCH', '/me', v)),
+        asking('New password', 'New password', { old_password: ['Old password', '', 'password'], new_password: ['New password', '', 'password'] }, async v => { await post('/me/password', v); return 'Password changed.'; }),
+        ...points.items.map(p => row(`Points for order ${p.order_id}: ${p.change} (${p.kind.replace('_', ' ')})`))),
+      box('Invitations', none(invitations.map(i => row(`${i.shop}: ${i.role}`, button('Accept', () => post(`/invitations/${i.id}/accept`)), button('Decline', () => post(`/invitations/${i.id}/decline`)))), 'No invitations.')),
+      box('Addresses', ...addresses.map(a => row(`${a.name}, ${a.street}, ${a.postcode} ${a.city}, ${a.country}`, asking('Change', 'Address', address(a), v => call('PUT', '/addresses/' + a.id, v)), button('Remove', () => call('DELETE', '/addresses/' + a.id)))),
+        asking('Add an address', 'New address', address(), v => post('/addresses', v))),
+      box('Gift cards', ...cards.map(c => row(`${money(c.cents)}, ${c.used ? 'used' : 'not used yet'}`)),
+        asking('Buy a gift card', 'Gift card', { amount: ['Amount, 5.00 to 500.00'], card: ['Card', ['card-ok', 'card-declined']] }, async v => { const c = await post('/gift-cards', { cents: toCents(v.amount), card: v.card }, newKey()); return `The code is ${c.code}. It is shown only once.`; }),
+        asking('Use a code', 'Gift card', { code: ['Code'] }, async v => `Added ${money((await post('/gift-cards/claim', v)).added_cents)} to your wallet.`)),
+      box('Wishlist', none(wishes.map(w => row(`${w.title} (${w.name}), ${money(w.price_cents)}`, w.on_sale ? button('Look', () => { product = w.product_id; open = 'browse'; }) : '', button('Remove', () => call('DELETE', '/wishlist/' + w.id)))), 'Nothing here.')),
+      box('Bank account for payouts', el('p', bank ? `${bank.holder}, ends with ${bank.iban_end}` : 'None yet.'), asking('Set', 'Bank account', { holder: ['Holder'], iban: ['IBAN'] }, v => call('PUT', '/me/bank-account', v))),
+      box('Spending', button('This year', async () => { const y = await get('/me/spending/' + new Date().getUTCFullYear()); return `${money(y.cents)}: ${y.shops.map(s => `${s.shop} ${money(s.cents)}`).join(', ') || 'nothing'}`; }))];
+  },
+  async shops() {
+    const mine = box('My shops', none(me.shops.map(s => row(`${s.name} (${s.role})`, button('Open', () => { shop = s; }))), 'You have no shop.'),
+      asking('Open a new shop', 'New shop', { name: ['Name'], description: ['Description', '', 'long'] }, v => post('/shops', v)));
+    shop = shop && me.shops.find(s => s.id === shop.id) || null;
+    return shop ? [mine, ...await shopView('/shops/' + shop.id, shop.role)] : [mine];
+  },
+  async support() {
+    const lists = await Promise.all(['open', 'in_review'].map(s => get('/support/cases?status=' + s))), cases = lists.flatMap(l => l.items);
+    return [box('Cases', none(cases.map(c => row(`Dispute ${c.id}, order part ${c.part_id}, ${c.status.replace('_', ' ')}`,
+      button('Read', async () => { const d = await get('/support/cases/' + c.id); await ask(`Dispute ${c.id}`, { text: ['What happened', [...d.messages.map(m => `${m.from}: ${m.text}`), '', ...d.timeline.map(t => t.text)].join('\n'), 'long'] }); return null; }),
+      c.status === 'open' ? button('Take', () => post(`/support/cases/${c.id}/take`)) : '',
+      ...(c.assigned_to === me.id ? [asking('Note', 'For colleagues', { text: ['Note', '', 'long'] }, v => post(`/support/cases/${c.id}/notes`, v)),
+        asking('Write', 'To buyer and shop', { text: ['Message', '', 'long'] }, v => post(`/support/cases/${c.id}/messages`, v)),
+        asking('Hand over', 'Hand over', { user_id: ['Number of the colleague', '', 'number'], note: ['Note', '', 'long'] }, v => post(`/support/cases/${c.id}/hand-over`, { user_id: +v.user_id, note: v.note })),
+        asking('Decide', 'Decision', { outcome: ['Outcome', ['pay back everything', 'pay back a part', 'nothing']], amount: ['Amount, for a part'], message: ['Message', '', 'long'] }, v => post(`/support/cases/${c.id}/decide`, { outcome: v.outcome, message: v.message, ...(v.amount ? { cents: toCents(v.amount) } : {}) }))] : []))), 'No cases.'),
+      el('p', `Your number is ${me.id}.`))];
+  },
+  async admin() {
+    const [all, shops, coupons] = await Promise.all(['/admin/overview', '/admin/shops', '/admin/coupons'].map(get));
+    return [box('Overview', el('p', `${all.people} people, ${all.shops} shops, ${all.paid_orders} paid orders, ${all.open_disputes} open disputes`), ...all.books.map(b => row(`${b.right ? '✓' : '✗'} ${b.what}: ${money(b.ledger_cents)}`))),
+      box('Shops', ...shops.items.map(s => row(`${s.name}, ${s.status}${s.suspended ? ', suspended' : ''}, commission ${s.commission_bp / 100}%`, button(s.suspended ? 'Allow' : 'Suspend', () => call('PATCH', '/admin/shops/' + s.id, { suspended: !s.suspended })),
+        asking('Commission', 'Commission', { percent: ['Percent', s.commission_bp / 100] }, v => call('PATCH', '/admin/shops/' + s.id, { commission_bp: toCents(v.percent) }))))),
+      couponBox(coupons, '/admin/coupons')];
+  },
+};
+
+async function showProduct(id) {
+  const [p, reviews, questions] = await Promise.all([`/products/${id}`, `/products/${id}/reviews`, `/products/${id}/questions`].map(get)).catch(error => { product = null; throw error; });
+  const mine = me && me.shops.some(s => s.id === p.shop.id), page = el('a', 'Page for sharing'); page.href = '/p/' + id;
+  return [box(p.title, button('Back', () => { product = null; }), el('p', `Sold by ${p.shop.name}`), el('p', p.description), page,
+      ...p.variants.map(v => row(`${v.name}, ${money(v.price_cents)}, ${v.available} left`, me && asking('Add to cart', 'How many?', { quantity: ['Pieces', '1', 'number'] }, async a => { await post('/cart/items', { variant_id: v.id, quantity: +a.quantity }); return 'It is in your cart.'; }), me && button('Remember', async () => { await call('PUT', '/wishlist/' + v.id); return 'It is on your wishlist.'; })))),
+    box('Reviews', none(reviews.items.map(r => row(`${r.stars} stars, ${r.by}: ${r.text}${r.answer ? ' — The shop: ' + r.answer : ''}`, mine && asking('Answer', 'Answer', { text: ['Answer', r.answer || '', 'long'] }, v => call('PUT', `/reviews/${r.id}/answer`, v)))), 'No reviews yet.'),
+      me ? asking('Write a review', 'Review', { stars: ['Stars', ['5', '4', '3', '2', '1']], text: ['Text', '', 'long'] }, v => post(`/products/${id}/reviews`, { stars: +v.stars, text: v.text })) : ''),
+    box('Questions', none(questions.items.map(q => row(`${q.by}: ${q.text}${q.answer ? ' — ' + q.answer : ''}`, mine && asking('Answer', 'Answer', { text: ['Answer', q.answer || '', 'long'] }, v => call('PUT', `/questions/${q.id}/answer`, v)))), 'No questions yet.'),
+      me ? asking('Ask', 'Question', { text: ['Question', '', 'long'] }, v => post(`/products/${id}/questions`, v)) : '')];
+}
+
+const lineText = l => `${l.quantity} × ${l.title} (${l.variant_name}), ${money(l.net_cents)}${l.cancelled ? `, ${l.cancelled} cancelled` : ''}${l.returned ? `, ${l.returned} sent back` : ''}`;
+const pickLines = (lines, most) => Object.fromEntries(lines.map(l => [l.id, [`${l.title} (${l.variant_name})`, String(most(l)), 'number']]));
+const picked = values => Object.entries(values).filter(([, v]) => +v > 0).map(([id, v]) => ({ line_id: +id, quantity: +v }));
+
+async function orderBox(o) {
+  const steps = await get(`/orders/${o.id}/timeline`), node = box(`Order ${o.id}, ${o.status}, ${money(o.total_cents)}`);
+  if (o.refunded_cents) node.append(el('p', `${money(o.refunded_cents)} was paid back.`));
+  if (o.status === 'unpaid') node.append(el('p', `Points ${money(o.points_cents)}, wallet ${money(o.wallet_cents)}, card ${money(o.card_cents)}`),
+    asking('Pay', 'Pay', o.card_cents ? { card: ['Card', ['card-ok', 'card-declined']] } : {}, async v => { await post(`/orders/${o.id}/pay`, v); return 'Paid. Thank you!'; }), button('Cancel', () => post(`/orders/${o.id}/cancel`)));
+  for (const p of o.parts) {
+    node.append(el('h3', `${p.shop}, ${p.status.replace('_', ' ')}`), ...p.lines.map(l => row(lineText(l))));
+    if (o.status !== 'paid') continue;
+    const [parcels, returns] = await Promise.all([get(`/parts/${p.id}/shipments`), get(`/parts/${p.id}/returns`)]);
+    node.append(...parcels.map(s => row(`Parcel with ${s.carrier} ${s.tracking}: ${s.lines.map(l => `${l.quantity} × ${l.title}`).join(', ')}`, s.delivered_at ? el('span', 'arrived') : button('It has arrived', () => post(`/shipments/${s.id}/arrived`)))),
+      ...returns.map(r => row(`Return: ${r.lines.map(l => `${l.quantity} × ${l.title}`).join(', ')}, ${r.status} ${r.answer}`, ['asked', 'agreed'].includes(r.status) ? button('Withdraw', () => post(`/returns/${r.id}/withdraw`)) : '')),
+      button('Invoice', () => openInvoice(`/parts/${p.id}/invoice`)));
+    if (['new', 'partly_sent'].includes(p.status)) node.append(button('Cancel what was not sent', () => post(`/parts/${p.id}/cancel`)));
+    if (p.delivered_at) node.append(asking('Send something back', 'How many pieces?', { ...pickLines(p.lines, () => 0), reason: ['Why?', '', 'long'] }, v => { const { reason, ...rest } = v; return post(`/parts/${p.id}/returns`, { reason, lines: picked(rest) }); }));
+    if (p.status !== 'cancelled') node.append(asking('Complain', 'Open a dispute', { text: ['What is wrong?', '', 'long'] }, v => post(`/parts/${p.id}/dispute`, v)));
+  }
+  const history = el('details', '', el('summary', 'What happened'), ...steps.map(s => row(`${s.at.replace('T', ' ').slice(0, 16)} ${s.text}`)));
+  node.append(history); return node;
+}
+
+function couponBox(coupons, url) {
+  return box('Coupons', ...coupons.map(c => row(`${c.code}: ${c.kind === 'percent' ? c.value + '%' : money(c.value)}, from ${money(c.min_cents)}, used ${c.uses} times${c.active ? '' : ', off'}`, button(c.active ? 'Turn off' : 'Turn on', () => call('PATCH', `${url}/${c.id}`, { active: !c.active })))),
+    asking('Add a coupon', 'Coupon', { code: ['Code'], kind: ['Kind', ['percent', 'fixed']], value: ['Percent, or amount'], min: ['Smallest order', '0'], max_uses: ['How many people (or empty)', '', 'number'], ends_at: ['Ends (or empty)', '', 'datetime-local'] },
+      v => post(url, { code: v.code, kind: v.kind, value: v.kind === 'percent' ? +v.value : toCents(v.value), min_cents: toCents(v.min), ...(v.max_uses ? { max_uses: +v.max_uses } : {}), ...(v.ends_at ? { ends_at: new Date(v.ends_at).toISOString() } : {}) })));
+}
+
+async function shopView(url, role) {
+  const managing = role !== 'packer', owning = role === 'owner';
+  const [houses, orders, returns, disputes, team, savedViews] = await Promise.all(['/warehouses', '/orders', '/returns', '/disputes', '/team', '/stock-views'].map(p => get(url + p)));
+  const house = ['Warehouse', houses.filter(h => h.active).map(h => [h.id, h.name])], result = [];
+  const full = await Promise.all(orders.items.map(o => get(`${url}/orders/${o.id}`)));
+  result.push(box('Orders', none(full.map(o => { const wait = o.lines.map(l => ({ ...l, wait: l.quantity - l.shipped - l.cancelled }));
+    return row(`Order ${o.id} for ${o.buyer}, ${o.address.street}, ${o.address.postcode} ${o.address.city}, ${o.address.country}: ${o.lines.map(lineText).join('; ')}. ${o.status.replace('_', ' ')}. ${o.note}`,
+      wait.some(l => l.wait) ? asking('Send a parcel', 'What is in the parcel?', { ...pickLines(wait.filter(l => l.wait), l => l.wait), carrier: ['Carrier', 'Post'], tracking: ['Tracking number'] }, v => { const { carrier, tracking, ...rest } = v; return post(`${url}/orders/${o.id}/shipments`, { carrier, tracking, lines: picked(rest) }, newKey()); }) : '',
+      wait.some(l => l.wait) && managing ? asking('Cancel the rest', 'Cancel', { reason: ['Why?'] }, v => post(`${url}/orders/${o.id}/cancel`, v)) : '',
+      managing ? asking('Pay something back', 'Pay something back', { line_id: ['For', o.lines.map(l => [l.id, l.title])], amount: ['Amount'], reason: ['Why?'] }, v => post(`${url}/orders/${o.id}/refunds`, { line_id: +v.line_id, cents: toCents(v.amount), reason: v.reason }, newKey())) : '',
+      button('Invoice', () => openInvoice(`${url}/orders/${o.id}/invoice`))); }), 'No orders yet.')),
+    box('Returns', none(returns.map(r => row(`Order ${r.part_id}: ${r.lines.map(l => `${l.quantity} × ${l.title}`).join(', ')}. ${r.reason} (${r.status})`,
+      ...(r.status === 'asked' ? [button('Agree', () => post(`${url}/returns/${r.id}/decide`, { agree: true })), asking('Refuse', 'Refuse', { answer: ['Why?'] }, v => post(`${url}/returns/${r.id}/decide`, { agree: false, answer: v.answer }))]
+        : [asking('It is here', 'The goods are back', { warehouse_id: house, good: ['Can it be sold again?', ['yes', 'no']] }, v => post(`${url}/returns/${r.id}/arrived`, { warehouse_id: +v.warehouse_id, can_be_sold: v.good === 'yes' }))]))), 'No returns.')),
+    box('Disputes', none(disputes.map(d => row(`Order ${d.part_id}, ${d.status.replace('_', ' ')}${d.outcome ? ': ' + d.outcome : ''}. ${d.messages.map(m => `${m.from}: ${m.text}`).join(' | ')}`, d.status !== 'closed' && asking('Write', 'Message', { text: ['Message', '', 'long'] }, v => post(`/disputes/${d.id}/messages`, v)))), 'No disputes.')),
+    box('Stock list', ...savedViews.map(v => row(`${v.name}, by ${v.sort}${v.below === null ? '' : `, below ${v.below}`}`, button('Show', async () => { const rows = await get(`${url}/stock-views/${v.id}/rows`); await ask(v.name, { list: ['Stock', rows.map(r => `${r.title} (${r.variant}), ${r.sku}: ${r.available} free, ${r.reserved} promised. Number ${r.variant_id}`).join('\n'), 'long'] }); return null; }), button('Remove', () => call('DELETE', `${url}/stock-views/${v.id}`)))),
+      asking('Save a view', 'New view', { name: ['Name'], sort: ['Sort by', 'title, sku'], below: ['Only below (or empty)', '', 'number'] }, v => post(url + '/stock-views', { name: v.name, sort: v.sort, below: v.below === '' ? null : +v.below })),
+      asking('Goods arrived', 'New goods', { variant: ['Number of the variant', '', 'number'], warehouse_id: house, quantity: ['Pieces', '', 'number'] }, v => post(`${url}/variants/${+v.variant}/receive`, { warehouse_id: +v.warehouse_id, quantity: +v.quantity }, newKey())),
+      asking('Counted', 'Counted', { variant: ['Number of the variant', '', 'number'], warehouse_id: house, counted: ['Pieces', '', 'number'] }, v => post(`${url}/variants/${+v.variant}/count`, { warehouse_id: +v.warehouse_id, counted: +v.counted })),
+      asking('Broken or lost', 'Write off', { variant: ['Number of the variant', '', 'number'], warehouse_id: house, quantity: ['Pieces', '', 'number'], reason: ['Why?'] }, v => post(`${url}/variants/${+v.variant}/write-off`, { warehouse_id: +v.warehouse_id, quantity: +v.quantity, reason: v.reason })),
+      asking('Move', 'Move goods', { variant: ['Number of the variant', '', 'number'], from_id: ['From', houses.map(h => [h.id, h.name])], to_id: ['To', house[1]], quantity: ['Pieces', '', 'number'] }, v => post(`${url}/variants/${+v.variant}/transfer`, { from_id: +v.from_id, to_id: +v.to_id, quantity: +v.quantity }))));
+  if (managing) result.push(...await managerView(url, houses));
+  result.push(box('Team', ...team.map(t => row(`${t.name}, ${t.email}, ${t.role}`,
+    owning && t.role !== 'owner' ? button(t.role === 'packer' ? 'Make manager' : 'Make packer', () => call('PATCH', `${url}/team/${t.user_id}`, { role: t.role === 'packer' ? 'manager' : 'packer' })) : '',
+    owning && t.role === 'manager' ? button('Hand the shop over', () => confirm(`Make ${t.name} the owner?`) ? post(url + '/hand-over', { user_id: t.user_id }) : null) : '',
+    t.role !== 'owner' && (owning || t.user_id === me.id || managing && t.role === 'packer') ? button(t.user_id === me.id ? 'Leave' : 'Remove', () => call('DELETE', `${url}/team/${t.user_id}`)) : '')),
+    managing ? asking('Invite', 'Invite', { email: ['Email', '', 'email'], role: ['Role', owning ? ['packer', 'manager'] : ['packer']] }, v => post(url + '/invitations', v)) : ''));
+  if (owning) { const p = await get(url + '/payouts'), now = new Date();
+    result.push(box('Money', el('p', `Balance ${money(p.balance_cents)}, on hold ${money(p.on_hold_cents)}, available ${money(p.available_cents)}`), ...p.payouts.map(o => row(`${o.at.slice(0, 10)}: ${money(o.cents)} to ...${o.iban_end}`)),
+      asking('Ask for a payout', 'Payout', { amount: ['Amount (empty for everything)'] }, v => post(url + '/payouts', v.amount ? { cents: toCents(v.amount) } : {}, newKey())),
+      button('Statement of this month', async () => { const s = await get(`${url}/statements/${now.getUTCFullYear()}/${now.getUTCMonth() + 1}`); await ask('Statement', { text: ['Entries', [`Start ${money(s.opening_cents)}`, ...s.entries.map(e => `${e.at.slice(0, 10)} ${e.reason} ${money(e.cents)}`), `End ${money(s.closing_cents)}`].join('\n'), 'long'] }); return null; }),
+      button('Close the shop', () => confirm('Close this shop for ever?') ? post(url + '/close') : null))); }
+  return result;
+}
+
+async function managerView(url, houses) {
+  const [products, rates, coupons, categories, diary, settings, invitations] = await Promise.all([get(url + '/products'), get(url + '/shipping'), get(url + '/coupons'), get('/categories'), get(url + '/diary'), get(url).catch(() => null), get(url + '/invitations')]);
+  const kinds = categories.map(c => [c.id, c.name]), first = (value, list) => [...list.filter(c => c[0] === value), ...list.filter(c => c[0] !== value)];
+  return [box('Products', ...products.items.map(p => row(`${p.title}, ${p.status}`,
+      asking('Change', 'Product', { title: ['Title', p.title], description: ['Description', p.description, 'long'], category: ['Category', first(p.category, kinds)] }, v => call('PATCH', `${url}/products/${p.id}`, v)),
+      asking('Add a variant', 'Variant', { name: ['Name', 'Standard'], sku: ['SKU'], price: ['Price'], grams: ['Weight in grams', '0', 'number'] }, v => post(`${url}/products/${p.id}/variants`, { name: v.name, sku: v.sku, price_cents: toCents(v.price), grams: +v.grams })),
+      button(p.status === 'active' ? 'Take off sale' : 'Put on sale', () => call('PATCH', `${url}/products/${p.id}`, { status: p.status === 'active' ? 'archived' : 'active' })),
+      ...p.variants.map(v => row(`Number ${v.id}: ${v.name}, ${v.sku}, ${money(v.price_cents)}${v.active ? '' : ', off'}`, asking('Change', 'Variant', { name: ['Name', v.name], price: ['Price', money(v.price_cents)], grams: ['Weight in grams', v.grams, 'number'], active: ['On sale', first(v.active ? 'yes' : 'no', [['yes', 'yes'], ['no', 'no']])] }, a => call('PATCH', `${url}/variants/${v.id}`, { name: a.name, price_cents: toCents(a.price), grams: +a.grams, active: a.active === 'yes' })))))),
+      asking('Add a product', 'New product', { title: ['Title'], description: ['Description. **bold**, *italic*, "- " for lists', '', 'long'], category: ['Category', kinds] }, v => post(url + '/products', v)),
+      asking('Import', 'Import CSV', { csv: ['Text', 'sku,title,description,category,variant,price_cents,grams\n', 'long'] }, async v => { const r = await post(url + '/import', v); return `${r.added} added, ${r.changed} changed`; })),
+    box('Warehouses', ...houses.map(h => row(`${h.name}, ${h.country}, priority ${h.priority}${h.active ? '' : ', not active'}`, button(h.active ? 'Turn off' : 'Turn on', () => call('PATCH', `${url}/warehouses/${h.id}`, { active: !h.active })), asking('Change', 'Warehouse', { name: ['Name', h.name], priority: ['Priority', h.priority, 'number'] }, v => call('PATCH', `${url}/warehouses/${h.id}`, { name: v.name, priority: +v.priority })))),
+      asking('Add a warehouse', 'Warehouse', { name: ['Name'], country: ['Country, like CH'], priority: ['Priority', '1', 'number'] }, v => post(url + '/warehouses', { ...v, priority: +v.priority }))),
+    box('Shipping', ...rates.map(r => row(`${r.country}: ${money(r.base_cents)} and ${money(r.per_kilo_cents)} for each kilo${r.free_from_cents === null ? '' : `, free from ${money(r.free_from_cents)}`}`, button('Remove', () => call('DELETE', `${url}/shipping-rates/${r.country}`)))),
+      asking('Set a rate', 'Shipping', { country: ['Country, like CH'], base: ['Price', '0'], kilo: ['For each kilo', '0'], free: ['Free from (or empty)'] }, v => call('PUT', `${url}/shipping-rates/${encodeURIComponent(v.country.trim())}`, { base_cents: toCents(v.base), per_kilo_cents: toCents(v.kilo), free_from_cents: v.free ? toCents(v.free) : null }))),
+    couponBox(coupons, url + '/coupons'),
+    box('Reports', button('Sales of the last 30 days', async () => { const s = await get(url + '/reports/sales'); return `${s.orders} orders, ${money(s.total_cents)}, paid back ${money(s.refunded_cents)}, fees ${money(s.fee_cents)}`; }),
+      asking('CSV link', 'Link for a spreadsheet', { kind: ['List', ['stock', 'orders', 'products_sold']] }, async v => location.origin + (await post(url + '/exports', v)).url),
+      el('details', '', el('summary', 'Diary'), ...diary.items.map(d => row(`${d.at.replace('T', ' ').slice(0, 16)} ${d.who} ${d.action} ${d.details}`)))),
+    box('Open invitations', none(invitations.map(i => row(`${i.email}, ${i.role}`, button('Withdraw', () => call('DELETE', `${url}/invitations/${i.id}`)))), 'None.')),
+    box('Settings', asking('Change', 'Settings', { name: ['Name', shop.name], description: ['Description', settings ? settings.description : '', 'long'], status: ['Status', settings && !settings.open ? ['paused', 'open'] : ['open', 'paused']] }, v => call('PATCH', url, v)))];
+}
+
+function menu() {
+  const names = { browse: 'Products', ...(me ? { cart: 'Cart', orders: 'My orders', shops: 'My shops', me: 'Me' } : {}), ...(me && me.role === 'support' ? { support: 'Support' } : {}), ...(me && me.role === 'admin' ? { admin: 'Admin' } : {}) };
+  if (!names[open]) open = 'browse';
+  const enter = path => asking(path === '/login' ? 'Log in' : 'Sign up', path === '/login' ? 'Log in' : 'Sign up', { email: ['Email', '', 'email'], password: ['Password', '', 'password'] }, async v => { token = (await post(path, v)).token; localStorage.setItem('market-token', token); return 'Welcome!'; });
+  $('nav').replaceChildren(...Object.entries(names).map(([key, name]) => button(name, () => { open = key; product = null; })),
+    ...(me ? [button('Log out', async () => { await post('/logout'); token = ''; me = null; shop = null; localStorage.removeItem('market-token'); })] : [enter('/login'), enter('/signup')]));
+}
+async function show() {
+  try { me = token ? await get('/me') : null; } catch { me = null; token = ''; localStorage.removeItem('market-token'); }
+  menu();
+  try { $('view').replaceChildren(...(await views[open]()).flat()); } catch (error) { say(error.message, true); }
+}
+show();
+</script>
+</body>
+</html>

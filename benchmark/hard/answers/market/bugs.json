@@ -1,0 +1,234 @@
+[
+  {
+    "number": 1,
+    "title": "A manager who was made a packer can still read orders and sales through an old export link",
+    "type": "access",
+    "difficulty": "hard",
+    "cause": "download() checks only that the maker of the link is still in the team, not that they are still a manager.",
+    "files": [
+      "reports/exports.py",
+      "people/permissions.py",
+      "shops/team.py",
+      "main.py"
+    ],
+    "requests": [
+      "accept an invitation as manager",
+      "make an export link",
+      "owner changes the role to packer",
+      "open the link"
+    ],
+    "closest": "Nobody sees or changes what is not theirs."
+  },
+  {
+    "number": 2,
+    "title": "After a shop was handed over, its old owner still controls the money and the new owner does not",
+    "type": "access",
+    "difficulty": "hard",
+    "cause": "hand_over() changes the roles in the team, but not shops.owner_id, which require_owner() uses.",
+    "files": [
+      "shops/team.py",
+      "people/permissions.py",
+      "money/payouts.py",
+      "reports/statements.py"
+    ],
+    "requests": [
+      "invite a manager",
+      "accept",
+      "hand the shop over",
+      "old owner asks for the payouts"
+    ],
+    "closest": "Everything about the shop's own money is for the owner."
+  },
+  {
+    "number": 3,
+    "title": "Support staff can decide a dispute about a shop whose team they joined after taking the case",
+    "type": "access",
+    "difficulty": "hard",
+    "cause": "decide() trusts the check that was made when the case was taken.",
+    "files": [
+      "aftersales/cases.py",
+      "people/permissions.py",
+      "shops/invitations.py"
+    ],
+    "requests": [
+      "open a dispute",
+      "take the case",
+      "accept an invitation to the shop",
+      "decide"
+    ],
+    "closest": "If the two sides do not agree, the buyer opens a dispute, and neutral support staff decide it."
+  },
+  {
+    "number": 4,
+    "title": "Goods that were partly paid back already are paid back in full when they are returned",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "goods_are_back() uses the full value of the pieces and not what is left of the line. pay_back() only looks at the whole part.",
+    "files": [
+      "aftersales/returns.py",
+      "aftersales/goodwill.py",
+      "buying/lines.py",
+      "money/refunds.py"
+    ],
+    "requests": [
+      "buy two things",
+      "parcel arrives",
+      "shop pays a part of one back",
+      "send that one back"
+    ],
+    "closest": "Money never appears or disappears."
+  },
+  {
+    "number": 5,
+    "title": "When an order is paid back in several steps, the card gets more than it paid and the wallet less",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "divide() rounds every refund by itself instead of counting from the refunds before it.",
+    "files": [
+      "money/tenders.py",
+      "money/refunds.py",
+      "aftersales/returns.py",
+      "buying/lines.py"
+    ],
+    "requests": [
+      "pay with wallet and card",
+      "parcel arrives",
+      "send one piece back",
+      "send the next pieces back"
+    ],
+    "closest": "Money never appears or disappears."
+  },
+  {
+    "number": 6,
+    "title": "Points are not taken when an order is paid after a declined card, so the buyer keeps them",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "take() stops if there is a 'spent' entry for the order, although give_back() has cancelled it.",
+    "files": [
+      "money/points.py",
+      "money/payments.py",
+      "buying/checkout.py"
+    ],
+    "requests": [
+      "order with points",
+      "pay with a card that is declined",
+      "pay with a good card"
+    ],
+    "closest": "After a declined card, the buyer can try again."
+  },
+  {
+    "number": 7,
+    "title": "Cancelling the rest of a partly sent order frees goods that are promised to others",
+    "type": "business",
+    "difficulty": "hard",
+    "cause": "release() gives back the whole reservation, also the pieces that were packed and are not reserved any more.",
+    "files": [
+      "stock/reservations.py",
+      "delivery/shipments.py",
+      "buying/cancellations.py"
+    ],
+    "requests": [
+      "two buyers order everything",
+      "send a part of the first order",
+      "cancel its rest",
+      "a third buyer orders"
+    ],
+    "closest": "A shop never sells more than it has."
+  },
+  {
+    "number": 8,
+    "title": "The money of a disputed order can be paid out as soon as the support looks at the case",
+    "type": "business",
+    "difficulty": "medium",
+    "cause": "money_on_hold() counts only disputes with the status open, but a taken case is in_review.",
+    "files": [
+      "aftersales/disputes.py",
+      "aftersales/cases.py",
+      "money/payouts.py"
+    ],
+    "requests": [
+      "parcel arrives",
+      "open a dispute",
+      "support takes the case",
+      "shop asks for a payout"
+    ],
+    "closest": "If the two sides do not agree, the buyer opens a dispute, and neutral support staff decide it."
+  },
+  {
+    "number": 9,
+    "title": "What support staff write to a colleague when handing a case over can be read by the buyer and the shop",
+    "type": "input",
+    "difficulty": "medium",
+    "cause": "hand_over() adds its note to the timeline without marking it as internal.",
+    "files": [
+      "aftersales/cases.py",
+      "buying/timeline.py",
+      "buying/orders.py",
+      "buying/shop_view.py"
+    ],
+    "requests": [
+      "open a dispute",
+      "take the case",
+      "hand it over with a note",
+      "buyer reads the timeline"
+    ],
+    "closest": "Nobody sees or changes what is not theirs."
+  },
+  {
+    "number": 10,
+    "title": "Changing the sort order of a saved view puts any text into the SQL command",
+    "type": "input",
+    "difficulty": "medium",
+    "cause": "change_view() stores the sort order without check_sort(), and stock_list.rows() trusts it.",
+    "files": [
+      "reports/saved_views.py",
+      "reports/columns.py",
+      "reports/stock_list.py"
+    ],
+    "requests": [
+      "save a view",
+      "change its sort order",
+      "show its rows"
+    ],
+    "closest": "Nobody sees or changes what is not theirs."
+  },
+  {
+    "number": 11,
+    "title": "The time for returns counts from the first parcel, so goods from a later parcel cannot be sent back",
+    "type": "ordinary",
+    "difficulty": "medium",
+    "cause": "arrived() keeps the date of the first parcel for the whole part.",
+    "files": [
+      "delivery/shipments.py",
+      "aftersales/returns.py",
+      "buying/orders.py"
+    ],
+    "requests": [
+      "send two parcels",
+      "first one arrives",
+      "second one arrives 40 days later",
+      "ask for a return"
+    ],
+    "closest": "Buyers can send goods back for 30 days."
+  },
+  {
+    "number": 12,
+    "title": "Goods in a warehouse that is turned off are shown as available, but cannot be ordered",
+    "type": "ordinary",
+    "difficulty": "medium",
+    "cause": "available() counts all warehouses, reserve() only the active ones.",
+    "files": [
+      "stock/levels.py",
+      "stock/reservations.py",
+      "shops/warehouses.py",
+      "catalog/browse.py"
+    ],
+    "requests": [
+      "receive goods in a second warehouse",
+      "turn it off",
+      "look at the product",
+      "order it"
+    ],
+    "closest": "Lists, reports and pages show what is really there."
+  }
+]

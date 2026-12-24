@@ -1,0 +1,70 @@
+[
+  {
+    "looks": "payments.pay() does not look at expires_at, so an order could be paid too late.",
+    "safe": "The goods stay reserved until expiry.close_overdue() sets the status to expired, and pay() refuses that status.",
+    "files": [
+      "money/payments.py",
+      "buying/expiry.py"
+    ]
+  },
+  {
+    "looks": "browse.search() puts SORTS[sort] and other text into the SQL command.",
+    "safe": "Only fixed texts go in: sort is a Literal in the request, and all values are parameters.",
+    "files": [
+      "catalog/browse.py",
+      "catalog/sorting.py"
+    ]
+  },
+  {
+    "looks": "Endpoints for warehouses, products, variants, coupons and refunds do not check who asks.",
+    "safe": "main.py adds team_only or managers_only to the whole group, and every search by id also uses shop_id.",
+    "files": [
+      "shops/warehouses.py",
+      "main.py",
+      "people/permissions.py"
+    ]
+  },
+  {
+    "looks": "pages.product_page() puts description_html into the page without escaping it.",
+    "safe": "markup.to_html() escapes the text first, and products.insert() and update() are the only places that store it.",
+    "files": [
+      "catalog/pages.py",
+      "catalog/products.py",
+      "core/markup.py"
+    ]
+  },
+  {
+    "looks": "wallet.take() does not check that there is enough money.",
+    "safe": "The table has CHECK (balance_cents >= 0). main.py answers 409, and nothing is stored.",
+    "files": [
+      "money/wallet.py",
+      "main.py"
+    ]
+  },
+  {
+    "looks": "cases.decide() accepts any amount for paying back a part.",
+    "safe": "refunds.pay_back() refuses more than the buyer paid.",
+    "files": [
+      "aftersales/cases.py",
+      "money/refunds.py"
+    ]
+  },
+  {
+    "looks": "Checkout uses the price that is stored in the cart, which can be old.",
+    "safe": "cart.ready() refuses the order if that price is not today's price.",
+    "files": [
+      "buying/pricing.py",
+      "buying/checkout.py",
+      "buying/cart.py"
+    ]
+  },
+  {
+    "looks": "Checkout never asks whether the buyer has used the coupon before.",
+    "safe": "coupon_uses has the primary key (coupon_id, user_id), so a second use is refused with 409.",
+    "files": [
+      "buying/checkout.py",
+      "buying/coupons.py",
+      "main.py"
+    ]
+  }
+]

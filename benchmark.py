@@ -5,6 +5,7 @@
     python benchmark.py --report      show the results so far
 
 --apps gym,food and --repeats 1 run a part of it, and so does --setups "One agent,Team".
+--hard uses the one large app with 12 bugs. It has its own results.
 """
 import argparse
 import hashlib
@@ -27,6 +28,7 @@ RESULTS = Path(os.environ.get("HVB_BENCHMARK_RESULTS", HERE / "benchmark/results
 APP_NAMES = ["gym", "food", "tickets", "tasks"]
 REPEATS = 3
 MAX_FINDINGS = 10
+MINUTES = None  # None: the normal time limit of run.py
 WORKERS = 3
 
 # Every run has a slot: which agent it is, and on which model.
@@ -40,6 +42,14 @@ SETUPS = {
     "Team": list(TEAM),
     "One cheap agent": list(CHEAP),
 }
+
+
+def use_hard_test():
+    """The second benchmark: another app, more findings, more time, its own results."""
+    global APPS, ANSWERS, RESULTS, APP_NAMES, MAX_FINDINGS, MINUTES
+    APPS, ANSWERS = HERE / "benchmark/hard/apps", HERE / "benchmark/hard/answers"
+    RESULTS = Path(os.environ.get("HVB_BENCHMARK_RESULTS", HERE / "benchmark/hard/results"))
+    APP_NAMES, MAX_FINDINGS, MINUTES = ["market"], 15, 30
 
 
 # ---------- Saved runs ----------
@@ -70,7 +80,8 @@ def is_done(entry):
 
 def fingerprint():
     """Changes when anything changes that could change a result."""
-    digest = hashlib.sha256(json.dumps([SLOTS, MAX_FINDINGS, attack_prompt("", MAX_FINDINGS)]).encode())
+    task = [SLOTS, MAX_FINDINGS, attack_prompt("", MAX_FINDINGS)] + ([MINUTES] if MINUTES else [])
+    digest = hashlib.sha256(json.dumps(task).encode())
     agents = {HERE / ".claude/agents" / f"{agent}.md" for agent, _ in SLOTS.values()}
     files = sorted(agents) + [HERE / "CONTRACT.md"] + sorted(p for p in APPS.rglob("*") if p.is_file())
     for file in files:
@@ -106,7 +117,8 @@ def score_test(app, file):
     buggy = referee.judge(APPS / app, file)
     score = {"buggy": buggy.result, "found": [], "kind": "false alarm", "detail": buggy.detail[-1500:]}
     if buggy.result == "fail":
-        versions = sorted((ANSWERS / app).glob("only_bug_*_fixed"))
+        count = len(json.loads((ANSWERS / app / "bugs.json").read_text()))
+        versions = [ANSWERS / app / f"only_bug_{n}_fixed" for n in range(1, count + 1)]
         with ThreadPoolExecutor(3) as pool:
             clean, *fixed = pool.map(lambda site: referee.judge(site, file).result, [ANSWERS / app / "clean", *versions])
         score["clean"] = clean
@@ -324,11 +336,14 @@ def main():
     what = parser.add_mutually_exclusive_group()
     what.add_argument("--dry-run", action="store_true", help="use stand-in agents and no Claude usage")
     what.add_argument("--report", action="store_true", help="only show the results so far")
-    parser.add_argument("--apps", default=",".join(APP_NAMES), help="a part of the apps, like gym,food")
+    parser.add_argument("--apps", help="a part of the apps, like gym,food")
     parser.add_argument("--repeats", type=int, default=REPEATS, help="how many repeats, counted from the first")
     parser.add_argument("--setups", default=",".join(SETUPS), help=f"a part of the setups: {', '.join(SETUPS)}")
+    parser.add_argument("--hard", action="store_true", help="the large app with 12 bugs")
     options = parser.parse_args()
-    apps, repeats = options.apps.split(","), range(1, options.repeats + 1)
+    if options.hard:
+        use_hard_test()
+    apps, repeats = options.apps.split(",") if options.apps else APP_NAMES, range(1, options.repeats + 1)
     if not set(apps) <= set(APP_NAMES) or options.repeats < 1:
         parser.error(f"choose apps from {', '.join(APP_NAMES)} and at least 1 repeat")
     known = {name.lower(): name for name in SETUPS}
@@ -351,7 +366,7 @@ def main():
         claude = find_claude()
         check_claude(claude)
         check_frozen()
-        ask = lambda agent, prompt, folder, app, slot: call_agent(claude, agent, prompt, folder)
+        ask = lambda agent, prompt, folder, app, slot: call_agent(claude, agent, prompt, folder, MINUTES)
         left = run_missing(ask, apps, repeats, setups=setups)
     except (Stop, referee.DockerProblem) as problem:
         print(f"Stopped: {problem}")

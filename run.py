@@ -84,10 +84,10 @@ def stop_agents():
                 pass
 
 
-def call_agent(claude, name, prompt, folder):
+def call_agent(claude, name, prompt, folder, minutes=None):
     """Run one agent in a folder. Returns a log entry; entry["stop"] is set if the whole run must stop."""
     started = time.time()
-    minutes = MINUTES.get(name, 15)
+    minutes = minutes or MINUTES.get(name, 15)
     command = [
         claude, "-p", "--agent", name, "--tools", TOOLS, "--permission-mode", "acceptEdits",
         "--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence",

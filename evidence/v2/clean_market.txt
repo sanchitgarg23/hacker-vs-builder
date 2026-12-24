@@ -1,0 +1,8 @@
+Site:   PROJECT/sites/clean-market
+Report: PROJECT/sites/clean-market/report.html
+[10:14:25] Referee is running the feature tests
+[10:14:34] Round 1 starts
+[10:14:34] Hackers and the bug finder are looking for problems
+[10:17:02] Referee is testing 13 reported problems, one at a time
+[10:17:14] Judge is deciding on 13 proven problems
+[10:18:20] Fixer is repairing 7 bugs (try 1 of 2)
