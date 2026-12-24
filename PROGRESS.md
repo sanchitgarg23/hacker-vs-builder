@@ -8,8 +8,8 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Parts 3 to 5: `general-hunter`, `benchmark.py`; Check B passed 11/11 (`evidence/v2/check_b.txt`)
 - [x] v1's Tests A and B still pass, 16/16 and 9/9 (`evidence/v2/v1_tests.txt`)
 - [x] Part 6, steps 1 to 3: frozen in commit 56c9877; small test done, 9 of 108 runs (`evidence/v2/small_test.txt`)
-- [ ] Part 6, step 5: everything else
-- [ ] Part 7: `V2_REPORT.md`, chart, v1's tests again
+- Part 6, step 5 (the other runs): not done, by the user's decision
+- [x] Part 7: replaced by the joint report of the hard test, `V2_REPORT.md`
 
 ## Small test, 2026-12-24
 
@@ -33,7 +33,7 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Part 2: 12 bugs, 8 decoys; Check A2 passed 19/19 (`evidence/v2_hard/check_a2.txt`)
 - [x] Part 3: `benchmark.py --hard`; dry run with stand-ins works. The earlier tests still pass: 16, 9, 13 and 12.
 - [x] Part 4: pilot, 2 runs, 0 failures (`evidence/v2_hard/pilot.txt`)
-- [ ] Part 6: `V2_REPORT.md`, chart, earlier tests again. Waits for the user.
+- [x] Part 6: `V2_REPORT.md` and `benchmark/chart.svg`; no more benchmark runs
 
 ## Pilot, 2026-12-24
 
@@ -44,3 +44,12 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - The rule from the plan for 11 or 12 bugs: too easy, no more runs, and the report says that one agent is enough for apps of this size.
 
 **STOPPED. The other 25 runs are not started and, by the rule, will not be.**
+
+# One hunter by default, 2026-12-24
+
+- [x] `hunter.md` (Sonnet) is the default in `run.py`; the four specialists are behind `--team`
+- [x] All tests pass: 16, 13, 13, 12 and 19, so 73 of 73, four of them new (`evidence/v2_hard/final_tests.txt`)
+- [x] One real run, `run.py --demo --rounds 1`: planted bug found and fixed, 0 false alarms, 57 seconds (`evidence/v2_hard/one_hunter_demo.txt`)
+- [x] README updated
+
+**DONE. `--team` was tested with stand-in agents only since this change. v3 is not started.**

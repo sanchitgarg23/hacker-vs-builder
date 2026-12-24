@@ -1,4 +1,7 @@
-"""Test B: does the loop work? Real referee, stand-in agents, no Claude usage."""
+"""Test B: does the loop work? Real referee, stand-in agents, no Claude usage.
+
+The first tests use the team of four, as in v1. The last ones use the one hunter that is the default now.
+"""
 import json
 import os
 import subprocess
@@ -45,7 +48,8 @@ def loop(tmp_path):
             (fake / agent).mkdir(exist_ok=True)
             (fake / agent / "error.txt").write_text(text)
 
-        def run(self, *arguments, code=0):
+        def run(self, *arguments, code=0, team=True):
+            arguments += ("--team",) if team else ()
             env = {**os.environ, "CLAUDE_BIN": str(ROOT / "tests/fake_claude.py"), "FAKE_DIR": str(fake),
                    "HVB_SITES": str(sites), **self.environment}  # fmt: skip
             done = subprocess.run(
@@ -178,3 +182,44 @@ def test_agents_never_see_the_answer_key(loop):
         "tests/test_accounts.py", "tests/test_store.py",
     ]  # fmt: skip
     assert "planted" not in (loop.folder / "access-hacker/prompt_1.txt").read_text().lower()
+
+
+HUNTERS = "r1_hunter_1"
+
+
+def agents_called(loop):
+    return {folder.name for folder in loop.folder.iterdir() if list(folder.glob("prompt_*.txt"))}
+
+
+def test_one_hunter_is_the_default(loop):
+    loop.prepare("hunter", {"new_tests/test_1.py": REAL_BUG, **{f"new_tests/test_{n}.py": CORRECT for n in range(2, 18)}})
+    loop.prepare("judge", {"verdicts.json": [verdict(HUNTERS, "real")]})
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
+    loop.run("--demo", "--rounds", "1", team=False)
+    assert agents_called(loop) == {"hunter", "judge", "fixer"}
+    status = loop.status()
+    assert status.pop(HUNTERS) == "fixed" and loop.main() == FIXED_MAIN
+    assert list(status.values()) == ["false_alarm"] * 14  # 15 of the 17 reported problems count
+    assert "Report at most 15," in (loop.folder / "hunter/prompt_1.txt").read_text()
+    files = (loop.folder / "hunter/files_1.txt").read_text().split("\n")
+    assert [f for f in files if f.startswith(".claude")] == [".claude/agents/hunter.md"]
+
+
+def test_team_option_calls_the_four_specialists(loop):
+    loop.run("--demo", "--rounds", "1")
+    assert agents_called(loop) == {"access-hacker", "input-hacker", "logic-hacker", "bug-finder"}
+    assert "Report at most 4," in (loop.folder / "access-hacker/prompt_1.txt").read_text()
+
+
+def test_stop_message_keeps_the_choice(loop):
+    loop.error("hunter", "You've hit your session limit · resets 8pm")
+    loop.run("--demo", code=1, team=False)
+    assert f'--continue "{loop.site}"\n' in loop.output
+    loop.error("bug-finder", "You've hit your session limit · resets 8pm")
+    loop.run("--continue", str(loop.site), code=1)
+    assert f'--continue "{loop.site}" --team\n' in loop.output
+
+
+def test_hunter_has_the_general_hunters_instructions():
+    general, hunter = ((ROOT / f".claude/agents/{name}.md").read_text() for name in ("general-hunter", "hunter"))
+    assert hunter == general.replace("name: general-hunter", "name: hunter").replace("model: opus", "model: sonnet")

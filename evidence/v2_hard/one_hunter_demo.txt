@@ -1,0 +1,33 @@
+Thu Dec 24 12:45:06 IST 2026
+Site:   PROJECT/sites/demo-20261224-124507
+Report: PROJECT/sites/demo-20261224-124507/report.html
+[12:45:07] Referee is running the feature tests
+[12:45:08] Round 1 starts
+[12:45:08] Hunter is looking for problems
+[12:45:34] Referee is testing 1 reported problems, one at a time
+[12:45:35] Judge is deciding on 1 proven problems
+[12:45:47] Fixer is repairing 1 bugs (try 1 of 2)
+[12:46:02] Repair kept: 1 of 1 bugs fixed, nothing broken
+[12:46:02] Referee is running the feature tests
+
+Finished. Bugs proven: 1, fixed: 1, still open: 0, false alarms: 0
+exit 0
+Thu Dec 24 12:46:04 IST 2026
+[
+  {
+    "site": "demo-20261224-124507",
+    "status": "finished",
+    "planted_found": true,
+    "planted_findings": [
+      "r1_hunter_1"
+    ],
+    "answer_test": "pass",
+    "false_alarms": 0,
+    "other_real_bugs": [],
+    "features_broken": []
+  }
+]
+hunter ['claude-sonnet-5-6'] True 1 25 3082 0.10098710000000001
+judge ['claude-opus-5-6'] True None 12 989 0.13751939999999999
+fixer ['claude-opus-5-6'] True None 13 1037 0.1075668
+r1_hunter_1 fixed Any logged-in user can read another customer's order, including the delivery address.

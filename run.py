@@ -3,6 +3,8 @@
     python run.py "An online store for handmade candles"
     python run.py --demo
     python run.py --continue sites/SITE_FOLDER
+
+One hunter looks for every kind of bug. Add --team to send four specialists instead.
 """
 import argparse
 import json
@@ -26,10 +28,11 @@ from report import counts, write_report
 HERE = Path(__file__).resolve().parent
 SITES = Path(os.environ.get("HVB_SITES", HERE / "sites"))
 DEMO_IDEA = "A small online store with signup, login, logout, products and orders."
-HACKERS = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
+HUNTER = ["hunter"]
+TEAM = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
 TOOLS = "Read,Write,Edit,Glob,Grep"
-MINUTES = {"builder": 30, "fixer": 15, "judge": 15}  # everyone else: 15
-MAX_FINDINGS = 4
+MINUTES = {"builder": 30, "hunter": 30, "fixer": 15, "judge": 15}  # everyone else: 15
+MAX_FINDINGS = {"hunter": 15}  # everyone else: 4
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -171,10 +174,11 @@ def attack_prompt(idea, limit):
 
 
 class Run:
-    def __init__(self, site, state, claude):
+    def __init__(self, site, state, claude, hackers=HUNTER):
         self.site = site
         self.state = state
         self.claude = claude
+        self.hackers = hackers
 
     # Saving and talking
 
@@ -271,25 +275,27 @@ class Run:
     # Attacking
 
     def attack(self):
-        self.say("Hackers and the bug finder are looking for problems")
+        team = len(self.hackers) > 1
+        self.say("Hackers and the bug finder are looking for problems" if team else "Hunter is looking for problems")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
         known = "\n".join(f"- {f['title']} ({f['status'].replace('_', ' ')})" for f in reviewed)
-        prompt = attack_prompt(self.state['idea'], MAX_FINDINGS)
+        limit = MAX_FINDINGS.get(self.hackers[0], 4)
+        prompt = attack_prompt(self.state['idea'], limit)
         if known:
             prompt += "\n\nThese were already reviewed. Do not report them again:\n" + known
-        with ThreadPoolExecutor(len(HACKERS)) as pool:
+        with ThreadPoolExecutor(len(self.hackers)) as pool:
             try:
-                entries = list(pool.map(lambda agent: self.hack(agent, prompt), HACKERS))
+                entries = list(pool.map(lambda agent: self.hack(agent, prompt), self.hackers))
             except KeyboardInterrupt:
                 stop_agents()  # otherwise leaving this block would wait for them
                 raise
         for entry, tests in entries:
             entry["round"] = self.state["round"]
-            entry["reported"] = min(len(tests), MAX_FINDINGS)
+            entry["reported"] = min(len(tests), limit)
             self.state["agents"].append(entry)
-            if len(tests) > MAX_FINDINGS:
-                entry["summary"] += f"\n(Only the first {MAX_FINDINGS} of {len(tests)} test files were used.)"
-            for number, code in enumerate(tests[:MAX_FINDINGS], 1):
+            if len(tests) > limit:
+                entry["summary"] += f"\n(Only the first {limit} of {len(tests)} test files were used.)"
+            for number, code in enumerate(tests[:limit], 1):
                 self.add_finding(entry["agent"], number, code)
         self.save()
         for entry, _ in entries:
@@ -298,7 +304,7 @@ class Run:
             if not entry["ok"]:
                 self.say(f"{entry['agent']} did not finish: {entry['summary'][:200]}")
         if not any(entry["ok"] for entry, _ in entries):
-            raise Stop("None of the hackers could finish, so this round proves nothing. See report.html.")
+            raise Stop("Nobody could finish looking for problems, so this round proves nothing. See report.html.")
 
     def hack(self, agent, prompt):
         with self.workspace(agent, bugs=self.with_status("fixed", "open")) as folder:
@@ -550,6 +556,7 @@ def main():
     what.add_argument("--demo", action="store_true", help="use the demo store instead of building a site")
     what.add_argument("--continue", dest="site", type=Path, metavar="SITE_FOLDER", help="play more rounds on a site")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
+    parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
     options = parser.parse_args()
     if options.rounds < 1:
         parser.error("--rounds must be 1 or more")
@@ -572,7 +579,7 @@ def main():
     except (Stop, referee.DockerProblem) as problem:
         sys.exit(f"Stopped: {problem}")
 
-    run = Run(site, state, claude)
+    run = Run(site, state, claude, TEAM if options.team else HUNTER)
     print(f"Site:   {site}\nReport: {site / 'report.html'}", flush=True)
     code = 1
     try:
@@ -598,7 +605,7 @@ def main():
     )
     if state["status"] == "stopped":
         print(f"Stopped: {state['message']}")
-        print(f'To go on later: python run.py --continue "{site}"')
+        print(f'To go on later: python run.py --continue "{site}"' + (" --team" if options.team else ""))
     return code
 
 

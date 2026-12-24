@@ -3,7 +3,7 @@
 Type a website idea. AI agents build the site, attack it, prove the bugs with tests and fix them.
 
 ```
-idea -> Builder -> Hackers + Bug Finder -> Referee -> Judge -> Fixer -> Referee -> next round
+idea -> Builder -> Hunter -> Referee -> Judge -> Fixer -> Referee -> next round
 ```
 
 The referee is plain code. A bug counts only when a test fails in front of the referee and the judge agrees that the behaviour is wrong.
@@ -54,6 +54,14 @@ Some sites have an owner's login that is set from outside; the top of `app/main.
 
 `--rounds` sets the number of rounds. The default is 2.
 
+One hunter on Sonnet looks for every kind of bug. To send the four specialists on Opus instead (access, input, logic and ordinary bugs), add `--team` to any of these commands:
+
+```bash
+.venv/bin/python run.py --demo --rounds 1 --team
+```
+
+Why one hunter is the default: `V2_REPORT.md`.
+
 Each run has its own folder in `sites/`:
 
 | File | What it is |
@@ -82,6 +90,8 @@ Score a demo run with the answer key:
 
 Four apps in `benchmark/apps/` hide 20 bugs. `benchmark.py` lets one general agent and the team of specialists look for them, and the referee counts.
 
+**Result** (`V2_REPORT.md`): one agent, also the cheap one, found all 32 bugs in these four apps and the larger one below. The full team ran only on the gym app, where all setups tied at 5 of 5. Each result is one run, and Claude wrote the apps and the bugs and also hunted them. So this shows that one agent is enough for apps of this size, and it does not show whether a team is better or worse.
+
 Try it without Claude usage:
 
 ```bash
@@ -104,6 +114,12 @@ A harder test has one large online marketplace with 12 bugs. Add `--hard` to any
 
 ```bash
 .venv/bin/python benchmark.py --hard --report
+```
+
+Draw the chart of the report again from the saved results:
+
+```bash
+.venv/bin/python benchmark/chart.py
 ```
 
 Do not open `benchmark/answers/` or `benchmark/hard/answers/` if you want to look for the bugs yourself.

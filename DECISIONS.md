@@ -50,3 +50,11 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Decoys** are noted in `benchmark/hard/answers/market/decoys.json`. Whether a false alarm reports a decoy is decided by reading it, because plain code cannot tell.
 - **Attack on the clean app:** all 15 repairs were adopted. By hand I simplified one of them (a column instead of a second table), fixed a crash the judge had rejected as harmless (a huge `shop_id` in a URL), and removed two comments of the fixer that named rules which hidden bugs break. One finding stays rejected: an owner can receive a sixth shop by hand-over.
 - **Two decoys were replaced:** one was a real bug (paying after the 30 minutes), the other got a visible check in a repair.
+
+## One hunter by default
+
+- **`hunter.md`** has the instructions of `general-hunter.md` word for word; only the name and the model (Sonnet) differ. A test checks this. The old agent files did not change, so both benchmark fingerprints stay valid.
+- **Limits for the hunter:** 15 findings and 30 minutes, as in the pilot of the hard test, because it does the work of four. The specialists keep 4 findings and 15 minutes each.
+- **`--team` is chosen at each start.** It is not saved with a site. If a team run stops, the printed command to go on includes `--team`.
+- **Test B's earlier tests run with `--team`,** because they are about the four specialists. Their checks did not change. Four new tests cover the hunter and the option.
+- **Chart:** `benchmark/chart.py` writes an SVG with plain Python, so no new package is needed. Setups that did not run on an app are shown as "not run".
