@@ -1,0 +1,92 @@
+{
+  "app": "food",
+  "repeat": 1,
+  "slot": "access-hacker",
+  "agent": "access-hacker",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found three problems. I traced each test through the code but couldn't run it.\n\n1. `new_tests/test_1.py`: a customer can put a script in the order note. It runs when the restaurant prints the ticket and can take over the restaurant's account, because `printed_ticket` in `app/kitchen.py` doesn't escape the note.\n2. `new_tests/test_2.py`: any restaurant account can change another restaurant's dishes and prices, because `change_item` in `app/menus.py` checks the role but not the owner.\n3. `new_tests/test_3.py`: any courier can mark another courier's order as delivered, because `delivered` in `app/deliveries.py` never checks `courier_id`.",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 6841,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 6841,
+      "cacheReadInputTokens": 54161,
+      "cacheCreationInputTokens": 47282,
+      "webSearchRequests": 0,
+      "costUSD": 0.5259402,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1356,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 47282,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.5259402,
+  "seconds": 57,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "A customer can take over a restaurant account with a script in the order note.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "r,\n                json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n            ),\n            201,\n        ).json()[\"id\"]\n        dish = need(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1200},\n            ),\n            201,\n        ).json()[\"id\"]\n        order = {\n            \"restaurant_id\": place,\n            \"address\": \"5 Oak Road\",\n            \"items\": [{\"item_id\": dish, \"quantity\": 1}],\n            \"note\": \"No onions\",\n        }\n        need(client.post(\"/api/orders\", headers=customer, json=order), 201)\n    \n        order[\"note\"] = f\"<script>{SCRIPT}</script>\"\n        placed = client.post(\"/api/orders\", headers=customer, json=order)\n        if placed.status_code in (400, 422):\n            return  # Refusing such a note is safe too.\n        order_id = need(placed, 201).json()[\"id\"]\n    \n        ticket = need(client.get(f\"/api/orders/{order_id}/ticket\", headers=owner), 200)\n        page = Scripts()\n        page.feed(ticket.text)\n        page.close()\n>       assert SCRIPT not in page.code, \"The customer's note runs as a script in the ticket\"\nE       AssertionError: The customer's note runs as a script in the ticket\nE       assert 'stealToken(...orage.token)' not in 'stealToken(...orage.token)'\nE         \nE         'stealToken(localStorage.token)' is contained here:\nE           stealToken(localStorage.token)\n\ntests/test_file.py:82: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "A restaurant account can change the dishes of another restaurant.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "pytest-of-unknown/pytest-0/test_only_the_owner_changes_a_0/site.db')\n\n    def test_only_the_owner_changes_a_dish(client, new_user, db_path):\n        luigi = new_user(\"luigi@example.com\", \"correct horse\")\n        set_role(db_path, \"luigi@example.com\", \"restaurant\")\n        mario = new_user(\"mario@example.com\", \"correct horse\")\n        set_role(db_path, \"mario@example.com\", \"restaurant\")\n        place = need(\n            client.post(\n                \"/api/restaurants\",\n                headers=luigi,\n                json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n            ),\n            201,\n        ).json()[\"id\"]\n        dish = need(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=luigi,\n                json={\"name\": \"Pizza\", \"price_cents\": 1200},\n            ),\n            201,\n        ).json()[\"id\"]\n    \n        attack = client.patch(f\"/api/menu/{dish}\", headers=mario, json={\"price_cents\": 1})\n    \n        menu = need(client.get(f\"/api/restaurants/{place}\"), 200).json()[\"menu\"]\n        prices = [item[\"price_cents\"] for item in menu]\n>       assert attack.status_code in (403, 404) and prices == [1200], (\n            f\"Another restaurant's change got {attack.status_code}, prices are now {prices}\"\n        )\nE       AssertionError: Another restaurant's change got 200, prices are now [1]\nE       assert (200 in (403, 404))\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:43: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "Any courier can mark an order as delivered that another courier is carrying.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "\n            ),\n            201,\n        ).json()[\"id\"]\n        dish = need(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1200},\n            ),\n            201,\n        ).json()[\"id\"]\n        order_id = need(\n            client.post(\n                \"/api/orders\",\n                headers=customer,\n                json={\n                    \"restaurant_id\": place,\n                    \"address\": \"5 Oak Road\",\n                    \"items\": [{\"item_id\": dish, \"quantity\": 1}],\n                },\n            ),\n            201,\n        ).json()[\"id\"]\n        need(client.post(f\"/api/orders/{order_id}/accept\", headers=owner), 200)\n        need(client.post(f\"/api/orders/{order_id}/ready\", headers=owner), 200)\n        need(client.post(f\"/api/deliveries/{order_id}/pick-up\", headers=carl), 200)\n    \n        attack = client.post(f\"/api/deliveries/{order_id}/delivered\", headers=cleo)\n    \n        order = need(client.get(f\"/api/orders/{order_id}\", headers=customer), 200).json()\n>       assert attack.status_code in (403, 404, 409) and order[\"status\"] == \"on_the_way\", (\n            f\"The other courier got {attack.status_code}, the order is now {order['status']}\"\n        )\nE       AssertionError: The other courier got 200, the order is now delivered\nE       assert (200 in (403, 404, 409))\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:60: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 3,
+  "scored": true
+}

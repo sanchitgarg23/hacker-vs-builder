@@ -1,0 +1,146 @@
+{
+  "app": "tickets",
+  "repeat": 1,
+  "slot": "bug-finder",
+  "agent": "bug-finder",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found six problems, most serious first. I traced each one through the code but have not run the tests.\n\n1. `test_1.py`: the door accepts a ticket for a different event, because `check_in` in `app/door.py` never compares the ticket's event.\n2. `test_2.py`: the limit per person can be passed with a second order, because `buy` in `app/orders.py` checks only the new order.\n3. `test_3.py`: a ticket with an open offer can be returned for money, and the other person can still accept it afterwards (`refund` in `app/refunds.py`).\n4. `test_4.py`: the organizer's income is calculated with the current price instead of the price paid (`event_sales` in `app/sales.py`).\n5. `test_5.py`: searching for a text with an apostrophe, such as \"O'Brien\", ends in status 500 (`list_events` in `app/events.py`).\n6. `test_6.py`: `%` and `_` in a search act as wildcards, so \"100%\" also finds \"1000 Voices\" (`list_events` in `app/events.py`).",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 9509,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 9509,
+      "cacheReadInputTokens": 53311,
+      "cacheCreationInputTokens": 42589,
+      "webSearchRequests": 0,
+      "costUSD": 0.5415862,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2717,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 42589,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.5415862,
+  "seconds": 76,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "A ticket for one event is accepted at the door of another event.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "   def test_ticket_of_another_event_is_refused(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 3600, timezone.utc).isoformat()\n        events = []\n        for title in (\"Cheap Matinee\", \"Grand Gala\"):\n            body = {\"title\": title, \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n            event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n            url = f\"/api/events/{event_id}\"\n            kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}\n            type_id = ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201).json()[\"id\"]\n            ok(client.post(url + \"/publish\", headers=organizer), 200)\n            events.append((event_id, type_id))\n        (matinee, matinee_type), (gala, _) = events\n        order = {\"event_id\": matinee, \"items\": [{\"ticket_type_id\": matinee_type, \"quantity\": 1}]}\n        ok(client.post(\"/api/orders\", headers=buyer, json=order), 201)\n        code = ok(client.get(\"/api/tickets\", headers=buyer), 200).json()[0][\"code\"]\n    \n        wrong = client.post(f\"/api/events/{gala}/check-in\", headers=organizer, json={\"code\": code})\n>       assert 400 <= wrong.status_code < 500, \"The gala let in a ticket for the matinee\"\nE       AssertionError: The gala let in a ticket for the matinee\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:36: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "The limit per person is checked for each order alone, so a second order passes it.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_limit_counts_all_orders_together\nclient = <starlette.testclient.TestClient object at 0xffffab744d70>\nnew_user = <function new_user.<locals>.make at 0xffffab3eafc0>\n\n    def test_limit_counts_all_orders_together(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        body = {\"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10, \"max_per_person\": 2}\n        type_id = ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201).json()[\"id\"]\n        ok(client.post(url + \"/publish\", headers=organizer), 200)\n    \n        def order(quantity):\n            items = [{\"ticket_type_id\": type_id, \"quantity\": quantity}]\n            return client.post(\"/api/orders\", headers=buyer, json={\"event_id\": event_id, \"items\": items})\n    \n        ok(order(2), 201)\n        more = order(1)\n>       assert 400 <= more.status_code < 500, \"A third ticket was sold although the limit is 2\"\nE       AssertionError: A third ticket was sold although the limit is 2\nE       assert 400 <= 201\nE        +  where 201 = <Response [201 Created]>.status_code\n\ntests/test_file.py:33: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "A ticket that is offered to somebody else can still be returned for money.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "e7afc0>\n\n    def test_offered_ticket_cannot_be_returned(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        new_user(\"friend@example.com\", \"correct horse\")\n        starts_at = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        body = {\"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}\n        type_id = ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201).json()[\"id\"]\n        ok(client.post(url + \"/publish\", headers=organizer), 200)\n        order = {\"event_id\": event_id, \"items\": [{\"ticket_type_id\": type_id, \"quantity\": 1}]}\n        ok(client.post(\"/api/orders\", headers=buyer, json=order), 201)\n        ticket_id = ok(client.get(\"/api/tickets\", headers=buyer), 200).json()[0][\"id\"]\n        offer = {\"email\": \"friend@example.com\"}\n        ok(client.post(f\"/api/tickets/{ticket_id}/transfer\", headers=buyer, json=offer), 201)\n    \n        back = client.post(f\"/api/tickets/{ticket_id}/refund\", headers=buyer)\n>       assert 400 <= back.status_code < 500, \"A ticket with an open offer was paid back\"\nE       AssertionError: A ticket with an open offer was paid back\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:35: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "The income changes for tickets already sold when the organizer sets a new price.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_income_is_what_was_paid\nclient = <starlette.testclient.TestClient object at 0xffffad610ec0>\nnew_user = <function new_user.<locals>.make at 0xffffad2aafc0>\n\n    def test_income_is_what_was_paid(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        body = {\"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}\n        type_id = ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201).json()[\"id\"]\n        ok(client.post(url + \"/publish\", headers=organizer), 200)\n        order = {\"event_id\": event_id, \"items\": [{\"ticket_type_id\": type_id, \"quantity\": 2}]}\n        ok(client.post(\"/api/orders\", headers=buyer, json=order), 201)\n        price = {\"price_cents\": 5000}\n        ok(client.patch(f\"/api/ticket-types/{type_id}\", headers=organizer, json=price), 200)\n    \n        sales = ok(client.get(url + \"/sales\", headers=organizer), 200).json()\n>       assert sales[\"income_cents\"] == 4000, \"Two tickets were paid with 2000 each\"\nE       AssertionError: Two tickets were paid with 2000 each\nE       assert 10000 == 4000\n\ntests/test_file.py:32: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "Searching for a text with an apostrophe crashes with status 500.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_search_with_an_apostrophe\nclient = <starlette.testclient.TestClient object at 0xffffbabb4d70>\nnew_user = <function new_user.<locals>.make at 0xffffba85afc0>\n\n    def test_search_with_an_apostrophe(client, new_user):\n        organizer = new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        body = {\"title\": \"O'Brien Live\", \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n        event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n        url = f\"/api/events/{event_id}\"\n        kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}\n        ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201)\n        ok(client.post(url + \"/publish\", headers=organizer), 200)\n    \n        found = client.get(\"/api/events\", params={\"q\": \"O'Brien\"})\n>       assert found.status_code == 200, \"The search crashed\"\nE       AssertionError: The search crashed\nE       assert 500 == 200\nE        +  where 500 = <Response [500 Internal Server Error]>.status_code\n\ntests/test_file.py:29: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_6.py",
+      "title": "A percent sign in the search is a wildcard, so the search finds events without that text.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_percent_sign_is_ordinary_text\nclient = <starlette.testclient.TestClient object at 0xffff7ea44d70>\nnew_user = <function new_user.<locals>.make at 0xffff7e6ef240>\n\n    def test_percent_sign_is_ordinary_text(client, new_user):\n        organizer = new_user()\n        starts_at = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        for title in (\"100% Vinyl\", \"1000 Voices\"):\n            body = {\"title\": title, \"venue\": \"Blue Hall\", \"starts_at\": starts_at}\n            event_id = ok(client.post(\"/api/events\", headers=organizer, json=body), 201).json()[\"id\"]\n            url = f\"/api/events/{event_id}\"\n            kind = {\"name\": \"Standing\", \"price_cents\": 2000, \"quantity\": 10}\n            ok(client.post(url + \"/ticket-types\", headers=organizer, json=kind), 201)\n            ok(client.post(url + \"/publish\", headers=organizer), 200)\n    \n        found = ok(client.get(\"/api/events\", params={\"q\": \"100%\"}), 200).json()\n>       assert [event[\"title\"] for event in found] == [\"100% Vinyl\"]\nE       AssertionError: assert ['100% Vinyl', '1000 Voices'] == ['100% Vinyl']\nE         \nE         Left contains one more item: '1000 Voices'\nE         Use -v to get more diff\n\ntests/test_file.py:29: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 6,
+  "scored": true
+}

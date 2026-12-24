@@ -32,7 +32,7 @@ Version 1 had four specialist bug hunters. I built a benchmark to show that the 
 
 **Read these numbers with care:**
 
-- The full team ran on only one of the five apps, where it tied with the single agent. It did not lose.
+- The full team ran on the four small apps and tied with the single agent on each one: 20 of 20 bugs, 0 false alarms. It did not run on the largest app.
 - Each benchmark result is one run.
 - Claude wrote the apps and most of the code, planted the bugs, and also hunted them. Bugs made by people may be harder.
 - The largest app has about 5,800 lines of Python. This says nothing about much larger projects.

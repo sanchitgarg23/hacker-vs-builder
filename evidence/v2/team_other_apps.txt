@@ -1,0 +1,31 @@
+Thu Dec 24 18:47:39 IST 2026
+0 of 12 runs are done, 12 to go
+food 1 input-hacker              finished, 1 findings, 1 hidden bugs, 41 s
+food 1 access-hacker             finished, 3 findings, 3 hidden bugs, 57 s
+food 1 logic-hacker              finished, 4 findings, 4 hidden bugs, 66 s
+food 1 bug-finder                finished, 2 findings, 2 hidden bugs, 65 s
+tickets 1 access-hacker          finished, 2 findings, 2 hidden bugs, 46 s
+tickets 1 input-hacker           finished, 1 findings, 1 hidden bugs, 43 s
+tickets 1 logic-hacker           finished, 4 findings, 4 hidden bugs, 54 s
+tasks 1 access-hacker            finished, 5 findings, 4 hidden bugs, 59 s
+tickets 1 bug-finder             finished, 6 findings, 5 hidden bugs, 76 s
+tasks 1 input-hacker             finished, 2 findings, 2 hidden bugs, 39 s
+tasks 1 logic-hacker             finished, 6 findings, 5 hidden bugs, 66 s
+tasks 1 bug-finder               finished, 5 findings, 5 hidden bugs, 73 s
+
+Bugs found of 15. Averages over the complete repeats.
+
+Setup  Repeats  Found  Range     False alarms  For review  Seconds  Output tokens
+Team   1        15.0   15 to 15  0.0           0.0         685      81522
+
+Kind      Hidden  Team
+access    5       5.0
+business  4       4.0
+input     3       3.0
+ordinary  3       3.0
+easy      4       4.0
+medium    6       6.0
+hard      5       5.0
+
+exit 0
+Thu Dec 24 18:53:05 IST 2026

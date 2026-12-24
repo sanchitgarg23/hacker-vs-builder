@@ -64,3 +64,8 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The old README is `docs/USAGE.md`,** and `GITHUB_README.md` became `README.md`.
 - **Python 3.11 or newer,** not 3.10: six of the pinned packages need 3.11. The tests were run on 3.13 only.
 - **`evidence/`:** the full path of the project folder was replaced with `PROJECT`, and nothing else was changed. Older commits still contain the path.
+
+## v3 small run
+
+- **The team ran once on food, tickets and tasks,** as the user asked. Agents, apps, bugs and scoring are unchanged, and the fingerprint still matches, so the results sit next to the earlier ones.
+- **`benchmark/results/summary.json`** now covers all four small apps, repeat 1.

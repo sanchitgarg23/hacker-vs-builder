@@ -1,0 +1,74 @@
+{
+  "app": "food",
+  "repeat": 1,
+  "slot": "bug-finder",
+  "agent": "bug-finder",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found two problems in my area. I traced both tests through the code but couldn't run them.\n\n- **`new_tests/test_1.py`**: A restaurant with hours past midnight, such as 18:00 to 02:00, always shows as closed and can never take an order (`is_open` in `app/hours.py`).\n- **`new_tests/test_2.py`**: Changing an order's dishes keeps the old coupon discount instead of recalculating it, and skips the coupon's minimum order (`change_order` in `app/orders.py`).\n\nI also noticed three access and security problems. I left them to the other reviewers and wrote no tests for them:\n- Any courier can mark another courier's order as delivered (`delivered` in `app/deliveries.py`).\n- Any restaurant account can edit another restaurant's dishes (`change_item` in `app/menus.py`).\n- The customer's note is not escaped on the kitchen ticket (`printed_ticket` in `app/kitchen.py`).",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 7567,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 7567,
+      "cacheReadInputTokens": 57325,
+      "cacheCreationInputTokens": 44496,
+      "webSearchRequests": 0,
+      "costUSD": 0.518805,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 2918,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 44496,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.518805,
+  "seconds": 65,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "A restaurant whose opening hours go past midnight is always shown as closed and gets no orders.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "w_user(\"night-customer@example.com\", \"password-123\")\n    \n        # Hours of 23 hours a day that pass midnight and include the present moment by at\n        # least an hour. `opens` and `closes` are on the same date, with `opens` the later one.\n        now = datetime.now(timezone.utc)\n        if now.hour >= 12:\n            opens, closes = now - timedelta(hours=1), now - timedelta(hours=2)\n        else:\n            opens, closes = now + timedelta(hours=2), now + timedelta(hours=1)\n        opens, closes = opens.strftime(\"%H:%M\"), closes.strftime(\"%H:%M\")\n        if not opens > closes:\n            raise RuntimeError(\"The chosen hours do not go past midnight\")\n    \n        place = prepared(\n            client.post(\n                \"/api/restaurants\",\n                headers=owner,\n                json={\"name\": \"Night Kitchen\", \"opens\": opens, \"closes\": closes},\n            ),\n            201,\n        )[\"id\"]\n        dish = prepared(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Soup\", \"price_cents\": 1000},\n            ),\n            201,\n        )[\"id\"]\n    \n        shown = prepared(client.get(f\"/api/restaurants/{place}\"), 200)\n>       assert shown[\"open_now\"] is True, f\"Open {opens} to {closes}, but shown as closed at {now}\"\nE       AssertionError: Open 12:19 to 11:19, but shown as closed at 2026-12-24 13:19:35.422744+00:00\nE       assert False is True\n\ntests/test_file.py:53: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "Changing the dishes of an order keeps the old coupon discount instead of working it out again.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "     ),\n            201,\n        )[\"id\"]\n        prepared(\n            client.post(\n                f\"/api/restaurants/{place}/coupons\",\n                headers=owner,\n                json={\"code\": \"TEN\", \"kind\": \"percent\", \"value\": 10},\n            ),\n            201,\n        )\n        order = prepared(\n            client.post(\n                \"/api/orders\",\n                headers=customer,\n                json={\n                    \"restaurant_id\": place,\n                    \"address\": \"5 Oak Road\",\n                    \"coupon\": \"TEN\",\n                    \"items\": [{\"item_id\": dish, \"quantity\": 1}],\n                },\n            ),\n            201,\n        )\n        if order[\"discount_cents\"] != 100:\n            raise RuntimeError(f\"The new order has an unexpected discount: {order}\")\n    \n        changed = prepared(\n            client.put(\n                f\"/api/orders/{order['id']}/items\",\n                headers=customer,\n                json={\"items\": [{\"item_id\": dish, \"quantity\": 5}]},\n            ),\n            200,\n        )\n        # 10% of 5000 is 500; the delivery fee of 250 comes on top.\n>       assert (changed[\"discount_cents\"], changed[\"total_cents\"]) == (500, 4750), changed\nE       AssertionError: {'id': 1, 'restaurant': {'id': 1, 'name': 'Luigi'}, 'status': 'placed', 'address': '5 Oak Road', ...}\nE       assert (100, 5150) == (500, 4750)\nE         \nE         At index 0 diff: 100 != 500\nE         Use -v to get more diff\n\ntests/test_file.py:77: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 2,
+  "scored": true
+}

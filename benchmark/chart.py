@@ -37,7 +37,7 @@ def draw():
         'role="img" aria-label="Hidden bugs found by each setup on each app" font-family="system-ui, sans-serif">',
         f'<rect width="{WIDTH}" height="{height}" fill="#ffffff"/>',
         text(20, 30, "Every setup found every hidden bug, wherever it ran", size=17, weight=600),
-        text(20, 52, "One square is one hidden bug. Blue: found. Each setup tried an app once at most.", MUTED),
+        text(20, 52, "One square is one hidden bug. Blue: found. Each result is one run.", MUTED),
     ]
     x = LEFT
     for app, results, answers in APPS:

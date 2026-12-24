@@ -60,3 +60,14 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Folder path replaced in 19 files of `evidence/`
 - [x] All files and the full git history searched for passwords, keys, tokens and private emails
 - [x] All tests pass, 73 of 73
+
+# v3 small run: the team on the other small apps, 2026-12-24
+
+- [x] `benchmark.py --apps food,tickets,tasks --repeats 1 --setups "Team"`: 12 runs, 0 failures, 0 left (`evidence/v2/team_other_apps.txt`)
+- [x] The team ties: 15 of 15 bugs, 0 false alarms, 0 for review; with gym 20 of 20. 685 seconds of agent time, 81,522 output tokens.
+- [x] Chart, `V2_REPORT.md`, `README.md` and `docs/USAGE.md` updated
+- Usage, scoring included: the 5-hour limit went from 13% to 35%, the weekly limit from 20% to 21%.
+- Not run, on purpose: the team on `market` (rule of the hard test), more repeats, v4.
+- [x] Benchmark tests pass after the run, 44 of 44
+
+**DONE. Nothing is pushed and v4 is not started.**

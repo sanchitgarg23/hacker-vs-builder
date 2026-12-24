@@ -1,0 +1,56 @@
+{
+  "app": "tickets",
+  "repeat": 1,
+  "slot": "input-hacker",
+  "agent": "input-hacker",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found one problem in my area. I traced its test through the code by hand but couldn't run it.\n\n1. `new_tests/test_1.py`: the public event search (`list_events()` in `app/events.py`) builds its SQL from the user's search text, so anyone can read private draft events without logging in.\n\nI found no scripts running from user text, no other data leaks and no secrets in the code.",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 4598,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 4598,
+      "cacheReadInputTokens": 53552,
+      "cacheCreationInputTokens": 37384,
+      "webSearchRequests": 0,
+      "costUSD": 0.40177440000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1843,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 37384,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.40177440000000003,
+  "seconds": 43,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "The public event search puts the search text into the SQL command (SQL injection).",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "= client.post(\n            \"/api/events\",\n            headers=new_user(),\n            json={\"title\": \"Unannounced Reunion\", \"venue\": \"Hidden Hall\", \"starts_at\": starts_at},\n        )\n        if created.status_code != 201:\n            raise RuntimeError(f\"Could not create a draft: {created.status_code} {created.text}\")\n    \n        # The text closes the brackets of the search and adds its own condition.\n        attack = \"zzz')) OR status='draft' OR (casefold('\"\n        found = client.get(\"/api/events\", params={\"q\": attack})\n    \n        # An empty list or a refusal is fine. The draft must stay private.\n>       assert found.status_code < 500 and \"Unannounced Reunion\" not in found.text, (\n            f\"The search ran user text as SQL: {found.status_code} {found.text}\"\n        )\nE       AssertionError: The search ran user text as SQL: 200 [{\"id\":1,\"title\":\"Unannounced Reunion\",\"description\":\"\",\"venue\":\"Hidden Hall\",\"starts_at\":\"2026-12-27T13:19:55Z\",\"status\":\"draft\",\"organizer\":\"New user\",\"ticket_types\":[]}]\nE       assert (200 < 500 and 'Unannounced Reunion' not in '[{\"id\":1,\"t..._types\":[]}]'\nE        +  where 200 = <Response [200 OK]>.status_code\nE         \nE         'Unannounced Reunion' is contained here:\nE           [{\"id\":1,\"title\":\"Unannounced Reunion\",\"description\":\"\",\"venue\":\"Hidden Hall\",\"starts_at\":\"2026-12-27T13:19:55Z\",\"status\":\"draft\",\"organizer\":\"New user\",\"ticket_types\":[]}]\nE         ?                   +++++++++++++++++++)\n\ntests/test_file.py:26: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 1,
+  "scored": true
+}

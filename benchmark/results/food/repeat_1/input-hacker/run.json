@@ -1,0 +1,56 @@
+{
+  "app": "food",
+  "repeat": 1,
+  "slot": "input-hacker",
+  "agent": "input-hacker",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found one problem in my area. I couldn't run the test, only trace it through the code by hand.\n\n1. `new_tests/test_1.py`: The printed kitchen ticket puts the customer's order note into the HTML without escaping it (`printed_ticket` in `app/kitchen.py`). Any customer can therefore run a script in the restaurant owner's browser when the owner presses \"Print\", and that script can read the owner's login token.\n\nI found no SQL injection, data leaks or secrets in the code.",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 4383,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 4383,
+      "cacheReadInputTokens": 57398,
+      "cacheCreationInputTokens": 41353,
+      "webSearchRequests": 0,
+      "costUSD": 0.42999560000000003,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 811,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 41353,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.42999560000000003,
+  "seconds": 41,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "The printed kitchen ticket puts the customer's order note into the HTML without escaping it.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "    headers=owner,\n                json={\"name\": \"Luigi\", \"opens\": \"00:00\", \"closes\": \"00:00\"},\n            ),\n            201,\n        ).json()[\"id\"]\n        dish = prepared(\n            client.post(\n                f\"/api/restaurants/{place}/menu\",\n                headers=owner,\n                json={\"name\": \"Pizza\", \"price_cents\": 1200},\n            ),\n            201,\n        ).json()[\"id\"]\n    \n        order = client.post(\n            \"/api/orders\",\n            headers=customer,\n            json={\n                \"restaurant_id\": place,\n                \"items\": [{\"item_id\": dish, \"quantity\": 1}],\n                \"address\": \"5 Oak Road\",\n                \"note\": NOTE,\n            },\n        )\n        if order.status_code in (400, 422):\n            return  # Refusing such a note is safe too.\n        order_id = prepared(order, 201).json()[\"id\"]\n    \n        ticket = prepared(client.get(f\"/api/orders/{order_id}/ticket\", headers=owner), 200)\n        parser = ActiveContent()\n        parser.feed(ticket.text)\n        parser.close()\n>       assert parser.found == [], f\"The customer's note runs as a script in the ticket: {parser.found}\"\nE       AssertionError: The customer's note runs as a script in the ticket: ['<script>stolen()</script>', '<img onerror=stolen()>']\nE       assert ['<script>sto...or=stolen()>'] == []\nE         \nE         Left contains 2 more items, first extra item: '<script>stolen()</script>'\nE         Use -v to get more diff\n\ntests/test_file.py:86: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 1,
+  "scored": true
+}

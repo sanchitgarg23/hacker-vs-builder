@@ -1,10 +1,65 @@
 {
   "apps": [
+    "gym",
     "food",
     "tickets",
     "tasks"
   ],
   "bugs": {
+    "gym-1": {
+      "number": 1,
+      "title": "A trainer can read the roster, with phone numbers and health notes, of another trainer's class",
+      "type": "access",
+      "difficulty": "medium",
+      "cause": "roster() checks the role trainer or manager, not whether the trainer runs this class.",
+      "files": [
+        "classes.py",
+        "permissions.py"
+      ]
+    },
+    "gym-2": {
+      "number": 2,
+      "title": "Leaving the waiting list gives somebody a place although the class is full",
+      "type": "business",
+      "difficulty": "hard",
+      "cause": "cancel() calls promote_next() for every cancelled booking, also for one that held no place.",
+      "files": [
+        "bookings.py",
+        "waitlist.py"
+      ]
+    },
+    "gym-3": {
+      "number": 3,
+      "title": "Places on waiting lists do not count for the limit of upcoming classes",
+      "type": "business",
+      "difficulty": "medium",
+      "cause": "upcoming_places() counts only bookings with the status booked.",
+      "files": [
+        "memberships.py",
+        "bookings.py"
+      ]
+    },
+    "gym-4": {
+      "number": 4,
+      "title": "The public timetable shows the trainer's phone number and health notes",
+      "type": "input",
+      "difficulty": "medium",
+      "cause": "class_json() uses contact_card(), which is meant for the roster, instead of public_card().",
+      "files": [
+        "classes.py",
+        "profiles.py"
+      ]
+    },
+    "gym-5": {
+      "number": 5,
+      "title": "Cancelled bookings still take a place in the number of free places",
+      "type": "ordinary",
+      "difficulty": "easy",
+      "cause": "class_json() counts every booking that is not waiting, also cancelled ones.",
+      "files": [
+        "classes.py"
+      ]
+    },
     "food-1": {
       "number": 1,
       "title": "A restaurant account can change the dishes and prices of another restaurant",
@@ -172,6 +227,11 @@
           "food-3",
           "food-4",
           "food-5",
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5",
           "tasks-1",
           "tasks-2",
           "tasks-3",
@@ -185,9 +245,41 @@
         ],
         "false_alarms": 0,
         "review": 0,
-        "seconds": 218,
-        "output_tokens": 27786,
-        "cost_usd": 1.639
+        "seconds": 288,
+        "output_tokens": 36167,
+        "cost_usd": 2.1566
+      }
+    },
+    "Same agent x4": {},
+    "Team": {
+      "1": {
+        "found": [
+          "food-1",
+          "food-2",
+          "food-3",
+          "food-4",
+          "food-5",
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5",
+          "tasks-1",
+          "tasks-2",
+          "tasks-3",
+          "tasks-4",
+          "tasks-5",
+          "tickets-1",
+          "tickets-2",
+          "tickets-3",
+          "tickets-4",
+          "tickets-5"
+        ],
+        "false_alarms": 0,
+        "review": 0,
+        "seconds": 880,
+        "output_tokens": 105258,
+        "cost_usd": 7.4515
       }
     },
     "One cheap agent": {
@@ -198,6 +290,11 @@
           "food-3",
           "food-4",
           "food-5",
+          "gym-1",
+          "gym-2",
+          "gym-3",
+          "gym-4",
+          "gym-5",
           "tasks-1",
           "tasks-2",
           "tasks-3",
@@ -211,9 +308,9 @@
         ],
         "false_alarms": 0,
         "review": 0,
-        "seconds": 171,
-        "output_tokens": 27540,
-        "cost_usd": 0.7661
+        "seconds": 231,
+        "output_tokens": 37018,
+        "cost_usd": 1.0253
       }
     }
   }

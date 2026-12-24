@@ -1,0 +1,110 @@
+{
+  "app": "tickets",
+  "repeat": 1,
+  "slot": "logic-hacker",
+  "agent": "logic-hacker",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found four problems, most serious first. I traced each test through the code but couldn't run them here.\n\n1. `new_tests/test_1.py`: a ticket on offer to someone else can still be refunded. If the other person then accepts, the refunded ticket works again, so the event can be oversold.\n2. `new_tests/test_2.py`: the limit per person is checked only within one order, so several orders get past it.\n3. `new_tests/test_3.py`: check-in never compares the ticket's event with the door's event, so a free ticket opens the door of an expensive event.\n4. `new_tests/test_4.py`: the organizer's income uses today's price instead of the price paid, so a price change rewrites past income.\n\nOutside my area, so I wrote no test for it: the event search in `app/events.py` puts the search text `q` straight into the SQL, which allows SQL injection.",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 6615,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 6615,
+      "cacheReadInputTokens": 53541,
+      "cacheCreationInputTokens": 39552,
+      "webSearchRequests": 0,
+      "costUSD": 0.45945620000000004,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 1051,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 39552,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.45945620000000004,
+  "seconds": 54,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "A ticket can be returned for money while it is offered to somebody else.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": ", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": start}), 201)\n        url = f\"/api/events/{event['id']}\"\n        kind = need(client.post(url + \"/ticket-types\", headers=organizer, json={\n            \"name\": \"Seat\", \"price_cents\": 2000, \"quantity\": 1}), 201)\n        need(client.post(url + \"/publish\", headers=organizer), 200)\n        need(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": event[\"id\"],\n            \"items\": [{\"ticket_type_id\": kind[\"id\"], \"quantity\": 1}]}), 201)\n        ticket = need(client.get(\"/api/tickets\", headers=buyer), 200)[0]\n        need(client.post(f\"/api/tickets/{ticket['id']}/transfer\", headers=buyer,\n                         json={\"email\": \"friend@example.com\"}), 201)\n    \n        answer = client.post(f\"/api/tickets/{ticket['id']}/refund\", headers=buyer)\n        refunds = need(client.get(\"/api/refunds\", headers=buyer), 200)\n    \n>       assert refunds == [], (\n            f\"an offered ticket was paid back (status {answer.status_code}): {refunds}\"\n        )\nE       AssertionError: an offered ticket was paid back (status 200): [{'ticket_id': 1, 'cents': 2000, 'created_at': '2026-12-24T13:20:38Z', 'event': 'Jazz Night'}]\nE       assert [{'ticket_id'...'Jazz Night'}] == []\nE         \nE         Left contains one more item: {'ticket_id': 1, 'cents': 2000, 'created_at': '2026-12-24T13:20:38Z', 'event': 'Jazz Night'}\nE         Use -v to get more diff\n\ntests/test_file.py:39: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "The limit per person can be passed by placing several orders.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "orders\nclient = <starlette.testclient.TestClient object at 0xffffa7b64d70>\nnew_user = <function new_user.<locals>.make at 0xffffa780b1a0>\n\n    def test_limit_counts_all_orders(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        start = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        event = need(client.post(\"/api/events\", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": start}), 201)\n        url = f\"/api/events/{event['id']}\"\n        kind = need(client.post(url + \"/ticket-types\", headers=organizer, json={\n            \"name\": \"Seat\", \"price_cents\": 2000, \"quantity\": 10, \"max_per_person\": 2}), 201)\n        need(client.post(url + \"/publish\", headers=organizer), 200)\n    \n        def order(quantity):\n            return client.post(\"/api/orders\", headers=buyer, json={\n                \"event_id\": event[\"id\"],\n                \"items\": [{\"ticket_type_id\": kind[\"id\"], \"quantity\": quantity}]})\n    \n        need(order(2), 201)\n        second = order(1)\n        held = len(need(client.get(\"/api/tickets\", headers=buyer), 200))\n    \n>       assert held == 2, (\n            f\"the limit is 2 per person, but a second order (status {second.status_code}) \"\n            f\"brought the buyer to {held} tickets\"\n        )\nE       AssertionError: the limit is 2 per person, but a second order (status 201) brought the buyer to 3 tickets\nE       assert 3 == 2\n\ntests/test_file.py:37: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "A ticket for one event is accepted at the door of another event.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "\n    \n        def published(title, price):\n            organizer = new_user()\n            event = need(client.post(\"/api/events\", headers=organizer, json={\n                \"title\": title, \"venue\": \"Blue Hall\", \"starts_at\": start}), 201)\n            url = f\"/api/events/{event['id']}\"\n            kind = need(client.post(url + \"/ticket-types\", headers=organizer, json={\n                \"name\": \"Seat\", \"price_cents\": price, \"quantity\": 5}), 201)\n            need(client.post(url + \"/publish\", headers=organizer), 200)\n            return organizer, event[\"id\"], kind[\"id\"]\n    \n        _, free_event, free_kind = published(\"Free Talk\", 0)\n        gala_organizer, gala_event, _ = published(\"Gala\", 50000)\n        need(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": free_event,\n            \"items\": [{\"ticket_type_id\": free_kind, \"quantity\": 1}]}), 201)\n        ticket = need(client.get(\"/api/tickets\", headers=buyer), 200)[0]\n    \n        answer = client.post(f\"/api/events/{gala_event}/check-in\", headers=gala_organizer,\n                             json={\"code\": ticket[\"code\"]})\n    \n>       assert 400 <= answer.status_code < 500, (\n            f\"a ticket for another event was accepted: {answer.status_code} {answer.text}\"\n        )\nE       AssertionError: a ticket for another event was accepted: 200 {\"ticket_id\":1,\"holder\":\"New user\",\"type\":\"Seat\"}\nE       assert 400 <= 200\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:42: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "A price change rewrites the income from tickets that were already sold.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "t 0xffffa1ac0ec0>\nnew_user = <function new_user.<locals>.make at 0xffffa175b100>\n\n    def test_income_is_what_was_paid(client, new_user):\n        organizer, buyer = new_user(), new_user()\n        start = datetime.fromtimestamp(int(time.time()) + 72 * 3600, timezone.utc).isoformat()\n        event = need(client.post(\"/api/events\", headers=organizer, json={\n            \"title\": \"Jazz Night\", \"venue\": \"Blue Hall\", \"starts_at\": start}), 201)\n        url = f\"/api/events/{event['id']}\"\n        kind = need(client.post(url + \"/ticket-types\", headers=organizer, json={\n            \"name\": \"Seat\", \"price_cents\": 2000, \"quantity\": 10}), 201)\n        need(client.post(url + \"/publish\", headers=organizer), 200)\n        order = need(client.post(\"/api/orders\", headers=buyer, json={\n            \"event_id\": event[\"id\"],\n            \"items\": [{\"ticket_type_id\": kind[\"id\"], \"quantity\": 2}]}), 201)\n        if order[\"total_cents\"] != 4000:\n            raise RuntimeError(f\"unexpected order total: {order}\")\n        need(client.patch(f\"/api/ticket-types/{kind['id']}\", headers=organizer,\n                          json={\"price_cents\": 5000}), 200)\n    \n        sales = need(client.get(url + \"/sales\", headers=organizer), 200)\n    \n>       assert sales[\"income_cents\"] == 4000, (\n            f\"4000 cents were paid, but the income shows {sales['income_cents']}\"\n        )\nE       AssertionError: 4000 cents were paid, but the income shows 10000\nE       assert 10000 == 4000\n\ntests/test_file.py:36: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    }
+  ],
+  "reported": 4,
+  "scored": true
+}

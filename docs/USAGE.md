@@ -90,7 +90,7 @@ Score a demo run with the answer key:
 
 Four apps in `benchmark/apps/` hide 20 bugs. `benchmark.py` lets one general agent and the team of specialists look for them, and the referee counts.
 
-**Result** ([V2_REPORT.md](../V2_REPORT.md)): one agent, also the cheap one, found all 32 bugs in these four apps and the larger one below. The full team ran only on the gym app, where all setups tied at 5 of 5. Each result is one run, and Claude wrote the apps and the bugs and also hunted them. So this shows that one agent is enough for apps of this size, and it does not show whether a team is better or worse.
+**Result** ([V2_REPORT.md](../V2_REPORT.md)): one agent, also the cheap one, found all 32 bugs in these four apps and the larger one below. The full team ran on the four small apps and tied there, with 20 of 20 bugs and no false alarms; it did not run on the larger one. Each result is one run, and Claude wrote the apps and the bugs and also hunted them. So this shows that one agent is enough for apps of this size, and it does not show whether a team is better or worse.
 
 Try it without Claude usage:
 
