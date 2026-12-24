@@ -97,3 +97,4 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Nothing is repeated,** except after a technical failure, and then the report says so. Reaching the time limit is a result, not a failure. A missed bug is reported as missed.
 - **Frozen after this:** both hunters, the judge, the contract, both copies of the shop, the answers, the referee and the scoring. `evidence/v5/frozen.txt` is their fingerprint, and `compare_hunters.py` refuses to run if it does not match.
 - **The 6 bugs** were designed after `hunter-v5.md` was committed, by the same author who wrote it. That is a weakness that the report must name.
+- **Result:** 6 bugs each, and 1 false alarm of the new hunter on the clean copy. By the rule, `hunter.md` stays the default. `hunter-v5.md` stays in the project as part of the test.

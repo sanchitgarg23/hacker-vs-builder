@@ -74,6 +74,14 @@ The first time, this builds a Docker image with Chromium (about 1.4 GB), which t
 
 `--demo-pages clean` uses the same store without the bugs. `BROWSER.md` has the rules for browser tests.
 
+See the hunter on a print shop with 6 bugs about file uploads and simulated payments (`--demo-prints clean` uses the shop without them):
+
+```bash
+.venv/bin/python run.py --demo-prints
+```
+
+`hunter-v5.md` has extra instructions about uploads and payments. They are not used by default, because they did not find more: [V5_REPORT.md](../V5_REPORT.md).
+
 Why one hunter is the default: [V2_REPORT.md](../V2_REPORT.md).
 
 Each run has its own folder in `sites/`:
@@ -88,7 +96,7 @@ Each run has its own folder in `sites/`:
 
 ## Check the project itself
 
-These tests (v1's Tests A and B, v2's Checks A, B and A2, v4's browser tests) need Docker but no Claude usage:
+These tests (v1's Tests A and B, v2's Checks A, B and A2, v4's browser tests, v5's print shop) need Docker but no Claude usage:
 
 ```bash
 .venv/bin/python -m pytest tests -v
@@ -104,6 +112,16 @@ Score a run on the store with page bugs:
 
 ```bash
 .venv/bin/python check_pages.py sites/DEMO_FOLDER
+```
+
+Score a run on the print shop, or show the comparison of the two hunters again (it needs the saved runs in `sites/`, which are not in git; the result is in `evidence/v5/comparison.txt`):
+
+```bash
+.venv/bin/python check_prints.py sites/DEMO_FOLDER
+```
+
+```bash
+.venv/bin/python compare_hunters.py --report
 ```
 
 ## Compare a team with one agent (v2)

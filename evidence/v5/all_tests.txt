@@ -1,0 +1,153 @@
+Three groups, run at the same time.
+
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 42 items
+
+tests/test_a_referee.py::test_demo_features_pass PASSED                  [  2%]
+tests/test_a_referee.py::test_answer_test_fails_on_demo PASSED           [  4%]
+tests/test_a_referee.py::test_fixed_copy_passes_everything PASSED        [  7%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[crash] PASSED     [  9%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[import] PASSED    [ 11%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[syntax] PASSED    [ 14%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[no-test] PASSED   [ 16%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[skip] PASSED      [ 19%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[xfail] PASSED     [ 21%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[exit] PASSED      [ 23%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[fixture] PASSED   [ 26%]
+tests/test_a_referee.py::test_broken_tests_are_invalid[mixed] PASSED     [ 28%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[] PASSED [ 30%]
+tests/test_a_referee.py::test_endless_test_is_invalid_and_stopped[import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN)] PASSED [ 33%]
+tests/test_a_referee.py::test_no_internet PASSED                         [ 35%]
+tests/test_a_referee.py::test_agent_conftest_is_ignored PASSED           [ 38%]
+tests/test_b_loop.py::test_real_bug_is_accepted_and_fixed PASSED         [ 40%]
+tests/test_b_loop.py::test_unproven_and_rejected_findings_are_false_alarms PASSED [ 42%]
+tests/test_b_loop.py::test_repair_that_breaks_login_is_thrown_away PASSED [ 45%]
+tests/test_b_loop.py::test_second_repair_can_succeed PASSED              [ 47%]
+tests/test_b_loop.py::test_hacker_cannot_change_the_site PASSED          [ 50%]
+tests/test_b_loop.py::test_docker_off_and_signed_out_messages_are_clear PASSED [ 52%]
+tests/test_b_loop.py::test_usage_limit_stops_cleanly_and_continue_goes_on PASSED [ 54%]
+tests/test_b_loop.py::test_builder_gets_a_second_try_and_limits_hold PASSED [ 57%]
+tests/test_b_loop.py::test_agents_never_see_the_answer_key PASSED        [ 59%]
+tests/test_b_loop.py::test_one_hunter_is_the_default PASSED              [ 61%]
+tests/test_b_loop.py::test_team_option_calls_the_four_specialists PASSED [ 64%]
+tests/test_b_loop.py::test_stop_message_keeps_the_choice PASSED          [ 66%]
+tests/test_b_loop.py::test_hunter_has_the_general_hunters_instructions PASSED [ 69%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[gym] PASSED [ 71%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[food] PASSED [ 73%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tickets] PASSED [ 76%]
+tests/test_v2_a_hidden_bugs.py::test_feature_tests_pass_on_clean_and_buggy[tasks] PASSED [ 78%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[gym] PASSED [ 80%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[food] PASSED [ 83%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tickets] PASSED [ 85%]
+tests/test_v2_a_hidden_bugs.py::test_every_answer_test_sees_only_its_own_bug[tasks] PASSED [ 88%]
+tests/test_v2_a_hidden_bugs.py::test_the_mix_of_bugs PASSED              [ 90%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[gym] PASSED [ 92%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[food] PASSED [ 95%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tickets] PASSED [ 97%]
+tests/test_v2_a_hidden_bugs.py::test_agents_get_nothing_from_the_answers[tasks] PASSED [100%]
+
+======================== 42 passed in 446.12s (0:07:26) ========================
+
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 49 items
+
+tests/test_v2_b_benchmark.py::test_three_known_bugs_score_three PASSED   [  2%]
+tests/test_v2_b_benchmark.py::test_duplicates_count_once PASSED          [  4%]
+tests/test_v2_b_benchmark.py::test_false_alarms_and_review PASSED        [  6%]
+tests/test_v2_b_benchmark.py::test_only_ten_findings_count PASSED        [  8%]
+tests/test_v2_b_benchmark.py::test_stopping_and_starting_again_repeats_nothing PASSED [ 10%]
+tests/test_v2_b_benchmark.py::test_ctrl_c_is_not_a_technical_failure PASSED [ 12%]
+tests/test_v2_b_benchmark.py::test_technical_failure_is_noted_and_repeated_but_a_timeout_counts PASSED [ 14%]
+tests/test_v2_b_benchmark.py::test_same_prompt_for_all_and_the_right_models PASSED [ 16%]
+tests/test_v2_b_benchmark.py::test_chosen_setups_run_only_their_slots_and_count_later PASSED [ 18%]
+tests/test_v2_b_benchmark.py::test_changed_instructions_are_refused PASSED [ 20%]
+tests/test_v2_b_benchmark.py::test_usage_limit_stops_the_command_cleanly PASSED [ 22%]
+tests/test_v2_b_benchmark.py::test_dry_run_uses_no_claude_and_saves_nothing PASSED [ 24%]
+tests/test_v2_c_hard.py::test_feature_tests_pass[clean] PASSED           [ 26%]
+tests/test_v2_c_hard.py::test_feature_tests_pass[buggy] PASSED           [ 28%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[1] PASSED [ 30%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[2] PASSED [ 32%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[3] PASSED [ 34%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[4] PASSED [ 36%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[5] PASSED [ 38%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[6] PASSED [ 40%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[7] PASSED [ 42%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[8] PASSED [ 44%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[9] PASSED [ 46%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[10] PASSED [ 48%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[11] PASSED [ 51%]
+tests/test_v2_c_hard.py::test_answer_test_sees_only_its_own_bug[12] PASSED [ 53%]
+tests/test_v2_c_hard.py::test_list_of_bugs_is_complete PASSED            [ 55%]
+tests/test_v2_c_hard.py::test_size_of_the_app PASSED                     [ 57%]
+tests/test_v2_c_hard.py::test_agents_get_nothing_from_the_answers PASSED [ 59%]
+tests/test_v2_c_hard.py::test_first_benchmark_is_untouched PASSED        [ 61%]
+tests/test_v2_c_hard.py::test_hard_mode_uses_its_own_app_limits_and_results PASSED [ 63%]
+tests/test_v5_prints.py::test_three_bugs_of_each_kind PASSED             [ 65%]
+tests/test_v5_prints.py::test_buggy_shop_is_the_clean_one_with_the_six_bugs PASSED [ 67%]
+tests/test_v5_prints.py::test_feature_tests_pass_and_give_nothing_away[clean] PASSED [ 69%]
+tests/test_v5_prints.py::test_feature_tests_pass_and_give_nothing_away[buggy] PASSED [ 71%]
+tests/test_v5_prints.py::test_every_answer_test_reacts_only_to_its_own_bug PASSED [ 73%]
+tests/test_v5_prints.py::test_new_hunter_is_the_old_one_with_two_more_parts PASSED [ 75%]
+tests/test_v5_prints.py::test_both_hunters_have_the_same_limits PASSED   [ 77%]
+tests/test_v5_prints.py::test_agents_get_nothing_from_the_answers[hunter] PASSED [ 79%]
+tests/test_v5_prints.py::test_agents_get_nothing_from_the_answers[hunter-v5] PASSED [ 81%]
+tests/test_v5_prints.py::test_decision_rule[old0-new0-clean0-True] PASSED [ 83%]
+tests/test_v5_prints.py::test_decision_rule[old1-new1-clean1-False] PASSED [ 85%]
+tests/test_v5_prints.py::test_decision_rule[old2-new2-clean2-False] PASSED [ 87%]
+tests/test_v5_prints.py::test_decision_rule[old3-new3-clean3-False] PASSED [ 89%]
+tests/test_v5_prints.py::test_decision_rule[old4-new4-clean4-False] PASSED [ 91%]
+tests/test_v5_prints.py::test_decision_rule[old5-new5-clean5-True] PASSED [ 93%]
+tests/test_v5_prints.py::test_a_run_needs_the_freeze_and_happens_once PASSED [ 95%]
+tests/test_v5_prints.py::test_scoring PASSED                             [ 97%]
+tests/test_v5_prints.py::test_print_shop_bugs_are_proven_and_fixed PASSED [100%]
+
+======================== 49 passed in 495.78s (0:08:15) ========================
+
+============================= test session starts ==============================
+platform darwin -- Python 3.13.12, pytest-9.2.0, pluggy-1.7.0 -- PROJECT/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: PROJECT
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 28 items
+
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[crash] PASSED [  3%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[click_runs_into_the_limit] PASSED [  7%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[expect_runs_into_the_limit] PASSED [ 10%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[limit_turned_into_an_assert] PASSED [ 14%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[limit_hidden_before_an_assert] PASSED [ 17%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[skipped] PASSED [ 21%]
+tests/test_v4_browser.py::test_crashes_and_time_limits_prove_nothing[no_test] PASSED [ 25%]
+tests/test_v4_browser.py::test_endless_test_is_stopped PASSED            [ 28%]
+tests/test_v4_browser.py::test_site_that_does_not_start_proves_nothing PASSED [ 32%]
+tests/test_v4_browser.py::test_plain_assert_decides PASSED               [ 35%]
+tests/test_v4_browser.py::test_sizes_and_separate_visitors PASSED        [ 39%]
+tests/test_v4_browser.py::test_no_internet PASSED                        [ 42%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail fail fail-fail] PASSED [ 46%]
+tests/test_v4_browser.py::test_three_runs_must_agree[pass pass pass-pass] PASSED [ 50%]
+tests/test_v4_browser.py::test_three_runs_must_agree[invalid invalid invalid-invalid] PASSED [ 53%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail fail pass-unreliable] PASSED [ 57%]
+tests/test_v4_browser.py::test_three_runs_must_agree[pass fail fail-unreliable] PASSED [ 60%]
+tests/test_v4_browser.py::test_three_runs_must_agree[fail invalid fail-unreliable] PASSED [ 64%]
+tests/test_v4_browser.py::test_buggy_store_is_the_clean_store_with_3_bugs PASSED [ 67%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[1] PASSED [ 71%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[2] PASSED [ 75%]
+tests/test_v4_browser.py::test_answer_test_sees_only_its_own_bug[3] PASSED [ 78%]
+tests/test_v4_browser.py::test_ordinary_tests_do_not_see_the_page_bugs PASSED [ 82%]
+tests/test_v4_browser.py::test_page_bugs_are_proven_and_fixed PASSED     [ 85%]
+tests/test_v4_browser.py::test_repair_that_breaks_the_page_is_thrown_away PASSED [ 89%]
+tests/test_v4_browser.py::test_browser_option_adds_the_tester_to_the_hunter PASSED [ 92%]
+tests/test_v4_browser.py::test_browser_tool_shows_the_site_and_tries_tests PASSED [ 96%]
+tests/test_v4_browser.py::test_only_the_browser_tester_gets_the_browser PASSED [100%]
+
+======================== 28 passed in 289.69s (0:04:49) ========================

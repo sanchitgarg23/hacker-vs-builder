@@ -25,7 +25,8 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Real, unplanted bugs found while building those apps | **34**, found by the four specialists (not the single hunter), all proven by a test and then fixed |
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
-| Automated tests of the project itself | 101 pass |
+| Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
+| Automated tests of the project itself | 119 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -47,6 +48,10 @@ The full method and all limits are in [V2_REPORT.md](V2_REPORT.md).
 The Browser Tester uses the site like a customer, on a desktop and on a phone. It looks for broken buttons, wrong numbers, missing messages and layouts that do not fit. Each of its tests runs 3 times, and it counts only if all 3 runs agree.
 
 It found all 3 planted page bugs in one run. On the clean copy of the store no finding was rejected, but it reported 2 real mistakes there that I had not known about, so that copy was not perfectly clean. Details and limits: [V4_REPORT.md](V4_REPORT.md).
+
+### Last test: better instructions did not help
+
+I wrote extra instructions about file uploads and payments for the hunter, and a rule for when they become the default, before the first run. On a small print shop, the old and the new hunter both found all 6 hidden bugs, and the new one gave 1 false alarm on the clean copy. So the old instructions stay. Each result is one run, and the bugs were too easy to show a difference. Details: [V5_REPORT.md](V5_REPORT.md).
 
 ## How a bug is proven
 
@@ -76,6 +81,9 @@ python3 -m venv .venv
 # Watch the Browser Tester find 3 page bugs (the first time, it builds a browser image)
 .venv/bin/python run.py --demo-pages --rounds 1
 
+# Watch it find 6 bugs in a print shop with uploads and simulated payments
+.venv/bin/python run.py --demo-prints
+
 # Build your own site, and test it in a browser too
 .venv/bin/python run.py --browser "An online store for handmade candles"
 ```
@@ -89,7 +97,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 | `run.py` | The loop: build, hunt, judge, fix |
 | `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
 | `browser.py`, `browser_tool.py` | The same for browser tests, and the Browser Tester's browser |
-| `demo_store/`, `page_store/` | The practice stores |
+| `demo_store/`, `page_store/`, `print_shop/` | The practice stores |
 | `.claude/agents/` | The instructions for each agent |
 | `benchmark.py`, `benchmark/` | The apps with hidden bugs, the scoring and the results |
 | `tests/` | Tests of the project itself |
@@ -97,7 +105,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 
 ## Limits
 
-- It builds small FastAPI and SQLite sites for learning, not for real customers.
+- It builds small FastAPI and SQLite sites for learning, not for real customers. Payments are always simulated.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.
 - Finding no bugs does not prove that a site is safe.
 

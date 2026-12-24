@@ -1,0 +1,47 @@
+[
+  {
+    "site": "demo-20261224-233942",
+    "status": "finished",
+    "found": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "missed": [],
+    "found_by": {
+      "1": [
+        "r1_hunter_5"
+      ],
+      "2": [
+        "r1_hunter_3"
+      ],
+      "3": [
+        "r1_hunter_6"
+      ],
+      "4": [
+        "r1_hunter_2"
+      ],
+      "5": [
+        "r1_hunter_4"
+      ],
+      "6": [
+        "r1_hunter_1"
+      ]
+    },
+    "reported": 6,
+    "false_alarms": [],
+    "other_accepted": [],
+    "answer_tests_now": {
+      "1": "pass",
+      "2": "pass",
+      "3": "pass",
+      "4": "pass",
+      "5": "pass",
+      "6": "pass"
+    },
+    "features_broken": []
+  }
+]

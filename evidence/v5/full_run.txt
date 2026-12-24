@@ -1,0 +1,15 @@
+Site:   PROJECT/sites/demo-20261224-233942
+Report: PROJECT/sites/demo-20261224-233942/report.html
+[23:39:42] Referee is running the feature tests
+[23:39:44] Round 1 starts
+[23:39:44] Looking for problems: Hunter
+[23:41:11] Referee is testing 6 reported problems, one at a time
+[23:41:14] Judge is deciding on 6 proven problems
+[23:41:37] Fixer is repairing 6 bugs (try 1 of 2)
+[23:42:30] Repair kept: 6 of 6 bugs fixed, nothing broken
+[23:42:30] Round 2 starts
+[23:42:30] Looking for problems: Hunter
+[23:44:18] No new real bugs in this round, so the run ends here
+[23:44:18] Referee is running the feature tests
+
+Finished. Bugs proven: 6, fixed: 6, still open: 0, false alarms: 0

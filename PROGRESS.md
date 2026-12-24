@@ -92,3 +92,8 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Step 3: 6 bugs in `print_shop/buggy`, 3 about uploads and 3 about payments. Each answer test reacts only to its own bug, in 14 versions of the shop.
 - [x] Step 4: decision rule in `DECISIONS.md`, everything frozen (`evidence/v5/frozen.txt`)
 - [x] Step 5: old and new hunter both found 6 of 6 bugs with 0 false alarms on the buggy copy; the new one gave 1 false alarm on the clean copy (`evidence/v5/comparison.txt`). By the rule, the old instructions stay.
+- [x] Step 6: full run with the old hunter: 6 of 6 bugs found, proven and fixed, 0 false alarms (`evidence/v5/full_run.txt`)
+- [x] All tests pass: 119 of 119, 18 of them new (`evidence/v5/all_tests.txt`)
+- [x] `V5_REPORT.md` written, README and `docs/USAGE.md` updated
+
+**DONE. This is the last version. Nothing is pushed.**
