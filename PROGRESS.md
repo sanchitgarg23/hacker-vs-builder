@@ -88,4 +88,4 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 # v5: uploads and simulated payments, 2026-12-24
 
 - [x] Step 1: `hunter-v5.md` written and committed before any bug was designed
-- [ ] Step 2: clean print shop written and tried by hand in a browser. Its 24 tests pass on this Mac, but the referee has not run them yet: Docker's engine crashed because the disk was full. Next: restart Docker, run the referee on it, then `run.py --demo-prints clean --rounds 1`.
+- [x] Step 2: clean print shop written; attacked by the old hunter for one round (`evidence/v5/attack_clean.txt`); 2 real mistakes repaired. Docker had crashed on a full disk and was restarted.

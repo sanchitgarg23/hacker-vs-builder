@@ -1,0 +1,137 @@
+{
+  "idea": "Inkwell Prints: an online print shop. Customers upload pictures, order prints on paper and pay by card. Payments are simulated: there is no real bank and there are no real cards.\n\nPeople\n- Everybody who signs up is a customer. The person who runs the server makes staff with `python -m app.staff DATABASE EMAIL staff`.\n\nPictures\n- A picture is a PNG or JPEG file of at most 5 MB, with sides from 100 to 10,000 pixels. A customer can keep 50 pictures.\n- Pictures are private. Only their owner sees them, and the staff see the pictures of paid orders, because they print them.\n- The owner can share a picture with a link. It works for 7 days, or until the owner turns it off or makes a new one. Whoever has the link can look at the picture.\n- The owner can rename a picture and delete it, but not while it is part of an order that is still open.\n\nPrints and prices\n- There are four sizes, on matte or glossy paper. Glossy costs $0.20 more for each print. A picture needs enough pixels for the size.\n- 25 or more copies in one line are 10% cheaper, 100 or more are 20% cheaper.\n- Staff change prices and make discount codes: a percentage or an amount off the prints, with a smallest order value and an end date. Each customer can use a code for one order. If that order is cancelled, the code can be used again.\n- Shipping costs $4.90. It is free when the prints cost $40 or more after all discounts.\n\nOrders\n- An order has up to 30 lines, each with a picture, a size, a paper and 1 to 500 copies. It keeps the prices of the moment it was placed or last changed.\n- An order is unpaid, paid, printing, sent or cancelled. The customer can change it until it is paid and cancel it until it is printed. Staff can cancel it until it is sent. A cancelled order is paid back in full.\n- Staff see the paid orders, print them and send them.\n\nPayments\n- Customers pay with a card number, an expiry date and a security code. The simulated bank accepts every valid card number, but it always declines 4000 0000 0000 0002. After a declined card the customer can try again.\n- The page sends the total that the customer saw. If the order has changed since then, nothing is paid.\n- Customers can save a card for the next time and remove it again.\n- A request can carry an `Idempotency-Key`. Sending the same request again with the same key gives the same answer and does nothing twice.\n- When prints arrive damaged, staff pay back a part or all of what was paid.\n- Every paid order has a receipt. Staff see the takings of each day: what came in, what was paid back and the difference.",
+  "demo": true,
+  "status": "finished",
+  "message": "",
+  "now": "",
+  "started": "2026-12-24T23:29:13",
+  "built": true,
+  "round": 1,
+  "features": {
+    "test_contract.py": "pass",
+    "test_orders.py": "pass",
+    "test_pictures.py": "pass"
+  },
+  "findings": [
+    {
+      "id": "r1_hunter_1",
+      "file": "test_r1_hunter_1.py",
+      "agent": "hunter",
+      "round": 1,
+      "title": "Renaming a picture silently throws away everything before a slash or backslash in the new name.",
+      "status": "fixed",
+      "reason": "The idea lets owners rename a picture, but rename() runs the typed title through clean_name, which is meant for upload paths, so 'Holiday 24/12' is saved as '12' with a success answer and most of the customer's text is silently lost. The test is fair: it accepts a refusal, and also a repair that replaces the slash with another character.",
+      "referee": "fail",
+      "detail": "tests/test_file.py::test_rename_keeps_the_whole_name\nclient = <starlette.testclient.TestClient object at 0xffff9c3497f0>\nnew_user = <function new_user.<locals>.make at 0xffff9c019620>\n\n    def test_rename_keeps_the_whole_name(client, new_user):\n        headers = new_user(\"ana@example.com\")\n        sent = client.post(\"/api/pictures\", headers=headers, files={\"file\": (\"a.png\", _png(), \"image/png\")})\n        if sent.status_code != 201:\n            raise RuntimeError(f\"upload failed: {sent.status_code} {sent.text}\")\n        path = f\"/api/pictures/{sent.json()['id']}\"\n    \n        renamed = client.patch(path, headers=headers, json={\"name\": \"Holiday 24/12\"})\n        if renamed.status_code in (400, 409, 422):\n            return  # saying that a slash is not allowed is fine too\n        assert renamed.status_code == 200\n    \n        name = client.get(path, headers=headers).json()[\"name\"]\n>       assert \"Holiday\" in name and \"12\" in name, f\"the picture was saved as {name!r}\"\nE       AssertionError: the picture was saved as '12'\nE       assert ('Holiday' in '12')\n\ntests/test_file.py:34: AssertionError",
+      "fixed_in_round": 1
+    }
+  ],
+  "repairs": [
+    {
+      "round": 1,
+      "try": 1,
+      "kept": true,
+      "fixed": [
+        "r1_hunter_1"
+      ],
+      "reason": "1 of 1 bugs fixed, nothing broken"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "hunter",
+      "ok": true,
+      "stop": null,
+      "summary": "I found one problem and wrote a test for it. I couldn't run it here, but tracing the code shows its `assert` should fail on the current site.\n\n1. `new_tests/test_1.py`: renaming a picture to \"Holiday 24/12\" reports success but saves it as \"12\", because `rename` in `app/pictures.py` treats the new name as a file path.",
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "output_tokens": 12177,
+      "usage": {
+        "claude-sonnet-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 12177,
+          "cacheReadInputTokens": 59535,
+          "cacheCreationInputTokens": 56053,
+          "webSearchRequests": 0,
+          "costUSD": 0.35195150000000003,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 8683,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 56053,
+          "canonicalModel": "claude-sonnet-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.35195150000000003,
+      "seconds": 86,
+      "round": 1,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "ok": true,
+      "stop": null,
+      "summary": "I judged the one finding, `r1_hunter_1`, as **real** and wrote the verdict to `verdicts.json`. I read the code and the test but did not run anything.\n\n- **Cause:** `rename` in `app/pictures.py` passes the typed name through `clean_name`. That function is meant for upload file paths and keeps only the text after the last slash or backslash.\n- **Harm:** the idea says the owner can rename a picture. A customer who types \"Holiday 24/12\" gets a success answer, but the picture is saved as \"12\". The page's Rename button sends the typed name straight to this code and gives no warning.\n- **Test:** it is fair. It passes if the site keeps the whole name, swaps the slash for another character, or refuses the name with a 400, 409 or 422.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 1574,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 1574,
+          "cacheReadInputTokens": 27119,
+          "cacheCreationInputTokens": 12610,
+          "webSearchRequests": 0,
+          "costUSD": 0.1378158,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 23,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12610,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.1378158,
+      "seconds": 15,
+      "round": 1
+    },
+    {
+      "agent": "fixer",
+      "ok": true,
+      "stop": null,
+      "summary": "Renaming a picture now keeps the whole name, so \"Holiday 24/12\" is saved as \"Holiday 24/12\". I couldn't run anything here, so I checked this by tracing the tests through the code.\n\n**Cause:** `rename()` cleaned the typed title with `clean_name`, which also cut upload paths down to their last part. Everything before a slash or backslash was lost.\n\n**Repair, all in `app/pictures.py`:**\n- `clean_name` now only removes characters that can't be shown, trims spaces and limits the length. Renaming uses this.\n- A new `upload_name` keeps only the last part of a path and then calls `clean_name`. Only uploads use it, so uploaded files are named as before.\n- When a picture file is sent to the browser, slashes and backslashes in its suggested file name become `-`. Otherwise a browser saving the file could drop the same part of the name. The stored name doesn't change.\n\n**Traced tests:**\n- **Bug test:** the rename returns 200, and reading the picture back gives \"Holiday 24/12\", which contains both \"Holiday\" and \"12\".\n- **`tests/test_pictures.py`:** the upload is still named `beach.png`, renaming to \"Holiday\" still works, and the file and share responses have the same content and type.\n\nThe page needs no change: it sends the typed name as it is and shows names as plain text.",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "output_tokens": 2185,
+      "usage": {
+        "claude-opus-5-6": {
+          "inputTokens": 8,
+          "outputTokens": 2185,
+          "cacheReadInputTokens": 33229,
+          "cacheCreationInputTokens": 13867,
+          "webSearchRequests": 0,
+          "costUSD": 0.16131379999999998,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 273,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 13867,
+          "canonicalModel": "claude-opus-5-6",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "cost_usd": 0.16131379999999998,
+      "seconds": 22,
+      "round": 1
+    }
+  ],
+  "updated": "2026-12-24T23:31:30"
+}

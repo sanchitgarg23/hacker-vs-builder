@@ -49,6 +49,10 @@ class Basket(BaseModel):
     code: text(0, 30) = ""
 
 
+class Quote(Basket):
+    order_id: BodyId | None = None  # when an order is changed, so that it does not compete with itself for its code
+
+
 class NewOrder(Basket):
     address: text(5, 300)
 
@@ -100,9 +104,11 @@ def write_lines(con, order_id: int, lines: list[dict]) -> None:
 
 
 @router.post("/quote")
-def quote(body: Basket, db: Db, user: User):
+def quote(body: Quote, db: Db, user: User):
     with db.read() as con:
-        price = pricing.price_order(con, body.lines, body.code, user)
+        if body.order_id:
+            require_status(find_own(con, body.order_id, user), "unpaid")
+        price = pricing.price_order(con, body.lines, body.code, user, body.order_id)
     return {key: value for key, value in price.items() if key != "code_id"}
 
 

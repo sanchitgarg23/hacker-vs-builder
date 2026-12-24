@@ -216,7 +216,7 @@ onForm('order', async (values, pressed) => {
   const body = { ...values, lines: basket.map(({ name, ...line }) => line) };
   if (!basket.length) throw new Error('Add a picture to the order first.');
   if (pressed && pressed.value === 'price') {
-    $('price').textContent = priceText(await api('POST', '/quote', { lines: body.lines, code: body.code }));
+    $('price').textContent = priceText(await api('POST', '/quote', { lines: body.lines, code: body.code, order_id: changing }));
     return '';
   }
   const order = changing ? await api('PUT', '/orders/' + changing, body) : await api('POST', '/orders', body);

@@ -69,6 +69,8 @@ def test_discount_code(client, customer, staff):
     assert (order["discount_cents"], order["total_cents"]) == (45, 895)
     assert place(client, customer, lines, "SPRING").status_code == 409
     assert place(client, customer, lines, "WINTER").status_code == 409
+    basket = {"lines": lines, "code": "SPRING", "order_id": order["id"]}
+    assert client.post("/api/quote", headers=customer, json=basket).json()["discount_cents"] == 45
 
 
 def test_change_and_cancel_before_paying(client, customer):

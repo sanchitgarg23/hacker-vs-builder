@@ -65,7 +65,7 @@ def test_rename_and_delete(client, new_user):
     headers = new_user()
     picture = upload(client, headers).json()
     path = f"/api/pictures/{picture['id']}"
-    assert client.patch(path, headers=headers, json={"name": "Holiday"}).json()["name"] == "Holiday"
+    assert client.patch(path, headers=headers, json={"name": "Holiday 24/12"}).json()["name"] == "Holiday 24/12"
     assert client.delete(path, headers=headers).status_code == 204
     assert client.get(path, headers=headers).status_code == 404
 

@@ -46,10 +46,14 @@ class Rename(BaseModel):
 
 
 def clean_name(name: str | None) -> str:
-    """The last part of a file name, without characters that cannot be shown."""
-    last = (name or "").replace("\\", "/").split("/")[-1]
-    shown = "".join(c for c in last if c.isprintable()).strip()
+    """A name without characters that cannot be shown."""
+    shown = "".join(c for c in name or "" if c.isprintable()).strip()
     return shown[:NAME_LENGTH].strip() or "picture"
+
+
+def upload_name(path: str | None) -> str:
+    """The name for an uploaded file: only the last part, because some browsers send a whole path."""
+    return clean_name((path or "").replace("\\", "/").split("/")[-1])
 
 
 def picture_json(picture) -> dict:
@@ -103,7 +107,8 @@ def send_file(files, picture) -> FileResponse:
     return FileResponse(
         files.path(picture["stored_as"]),
         media_type=TYPES[picture["kind"]],
-        filename=picture["name"],
+        # A browser that saves the file would drop everything before a slash.
+        filename=picture["name"].replace("/", "-").replace("\\", "-"),
         content_disposition_type="inline",
         headers=SAFE_HEADERS,
     )
@@ -129,7 +134,7 @@ def upload(file: UploadFile, db: Db, files: Files, user: User):
             picture_id = con.execute(
                 "INSERT INTO pictures (user_id, name, kind, width, height, bytes, stored_as, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (user["id"], clean_name(file.filename), kind, width, height, len(data), stored_as, clock.now()),
+                (user["id"], upload_name(file.filename), kind, width, height, len(data), stored_as, clock.now()),
             ).lastrowid
             return picture_json(find_own(con, picture_id, user))
     except BaseException:
