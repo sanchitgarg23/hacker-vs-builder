@@ -1,133 +1,90 @@
 # Hacker vs Builder
 
-Type a website idea. AI agents build the site, attack it, prove the bugs with tests and fix them.
+**Type a website idea. AI agents build it, attack it, prove each bug with a failing test, and fix it.**
 
+```mermaid
+flowchart LR
+    A[Your idea] --> B[Builder]
+    B --> H[Hunter]
+    H -->|bug + test| R[Referee<br/>plain code, no AI]
+    R -->|test really fails| J[Judge]
+    J -->|really wrong| F[Fixer]
+    F --> R2[Referee<br/>runs every test again]
+    R2 -->|next round| H
 ```
-idea -> Builder -> Hunter -> Referee -> Judge -> Fixer -> Referee -> next round
-```
 
-The referee is plain code. A bug counts only when a test fails in front of the referee and the judge agrees that the behaviour is wrong.
+AI agents are good at claiming they found a bug or fixed one. This project does not take their word for it. Every claim must come with a test, and a small program without any AI runs that test in a sealed Docker container.
 
-## What you need
+## Results
 
-- A Mac with Python 3.10 or newer
-- Docker Desktop, running
-- Claude Code, signed in with your Claude plan. No API key is used. If `claude` is not on your PATH, the copy inside the Claude desktop app is used. You can also set `CLAUDE_BIN` to its full path.
+| What was tested | Result |
+|---|---|
+| Hidden bugs found by one low-cost agent | **32 of 32**, across 5 apps, with 0 false alarms |
+| Real, unplanted bugs found while building those apps | **34**, all proven by a test and then fixed |
+| Demo store with a planted bug | found and fixed in all 5 repeat runs |
+| Automated tests of the project itself | 73 pass |
 
-Set it up once, in this folder:
+![Bugs found by each setup on each app](benchmark/chart.svg)
+
+### The surprise: I did not need my team of agents
+
+Version 1 had four specialist bug hunters. I built a benchmark to show that the team was better than one agent. It did not show that: one general agent on a cheaper model already found every hidden bug, so there was nothing left for a team to add. I made the single hunter the default and kept the team as an option.
+
+**Read these numbers with care:**
+
+- The full team ran on only one of the five apps, where it tied with the single agent. It did not lose.
+- Each benchmark result is one run.
+- Claude wrote the apps and most of the code, planted the bugs, and also hunted them. Bugs made by people may be harder.
+- The largest app has about 5,800 lines of Python. This says nothing about much larger projects.
+
+The full method and all limits are in [V2_REPORT.md](V2_REPORT.md).
+
+## How a bug is proven
+
+1. The Hunter reads the code and writes a test that describes the **correct** behaviour.
+2. The Referee runs it on the current site. It counts only if an `assert` fails. A crash or a broken test proves nothing.
+3. The Judge decides whether the behaviour is really wrong, or whether the test asks for something unreasonable.
+4. The Fixer changes the code.
+5. The Referee runs the new test, the feature tests and all earlier bug tests. If something that worked is now broken, the repair is thrown away.
+
+## Safety
+
+- Agents get file tools only: no shell and no web access. Each one works in a temporary copy.
+- Tests run in Docker without internet, with a read-only disk and with memory, CPU and time limits.
+- Agents attack only sites that this project made, on your own computer.
+
+## Try it
+
+You need a Mac, Python 3.11 or newer, Docker Desktop, and Claude Code signed in with a Claude plan. No API key is needed.
 
 ```bash
 python3 -m venv .venv
-```
-
-```bash
 .venv/bin/pip install -r requirements.txt
-```
 
-## Use it
+# Watch it find and fix a planted bug (about a minute)
+.venv/bin/python run.py --demo --rounds 1
 
-Build a new site:
-
-```bash
+# Build your own site
 .venv/bin/python run.py "An online store for handmade candles"
 ```
 
-Use the demo store, which has one planted bug:
+Each run writes a `report.html` that updates while the agents work. All commands are in [docs/USAGE.md](docs/USAGE.md).
 
-```bash
-.venv/bin/python run.py --demo --rounds 1
-```
+## Project map
 
-Play more rounds on a site, or go on after a stop:
-
-```bash
-.venv/bin/python run.py --continue sites/SITE_FOLDER
-```
-
-Open a finished site at http://localhost:8000 (Ctrl-C stops it):
-
-```bash
-.venv/bin/python open_site.py sites/SITE_FOLDER
-```
-
-Some sites have an owner's login that is set from outside; the top of `app/main.py` says so. Put the settings in `sites/SITE_FOLDER/site.env`, for example `SHOP_OWNER_EMAIL=me@example.com` on one line and `SHOP_OWNER_PASSWORD=...` on the next, before you open the site for the first time.
-
-`--rounds` sets the number of rounds. The default is 2.
-
-One hunter on Sonnet looks for every kind of bug. To send the four specialists on Opus instead (access, input, logic and ordinary bugs), add `--team` to any of these commands:
-
-```bash
-.venv/bin/python run.py --demo --rounds 1 --team
-```
-
-Why one hunter is the default: `V2_REPORT.md`.
-
-Each run has its own folder in `sites/`:
-
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `report.html` | Open it in a browser. It refreshes itself during the run. |
-| `results.json` | The same facts as data |
-| `app/` | The site |
-| `tests/` | Its feature tests |
-| `bugs/` | One test for each reported problem |
+| `run.py` | The loop: build, hunt, judge, fix |
+| `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
+| `.claude/agents/` | The instructions for each agent |
+| `benchmark.py`, `benchmark/` | The apps with hidden bugs, the scoring and the results |
+| `tests/` | Tests of the project itself |
+| `evidence/` | Output of the real runs behind the numbers above |
 
-## Check the project itself
+## Limits
 
-These tests (v1's Tests A and B, v2's Checks A, B and A2) need Docker but no Claude usage:
+- It builds small FastAPI and SQLite sites for learning, not for real customers.
+- It tests the server. It does not click through pages in a browser.
+- Finding no bugs does not prove that a site is safe.
 
-```bash
-.venv/bin/python -m pytest tests -v
-```
-
-Score a demo run with the answer key:
-
-```bash
-.venv/bin/python check_answer.py sites/DEMO_FOLDER
-```
-
-## Compare a team with one agent (v2)
-
-Four apps in `benchmark/apps/` hide 20 bugs. `benchmark.py` lets one general agent and the team of specialists look for them, and the referee counts.
-
-**Result** (`V2_REPORT.md`): one agent, also the cheap one, found all 32 bugs in these four apps and the larger one below. The full team ran only on the gym app, where all setups tied at 5 of 5. Each result is one run, and Claude wrote the apps and the bugs and also hunted them. So this shows that one agent is enough for apps of this size, and it does not show whether a team is better or worse.
-
-Try it without Claude usage:
-
-```bash
-.venv/bin/python benchmark.py --dry-run
-```
-
-Run what is missing. This uses a lot of your Claude plan; after a stop, the same command goes on:
-
-```bash
-.venv/bin/python benchmark.py
-```
-
-Show the results so far:
-
-```bash
-.venv/bin/python benchmark.py --report
-```
-
-A harder test has one large online marketplace with 12 bugs. Add `--hard` to any of these commands:
-
-```bash
-.venv/bin/python benchmark.py --hard --report
-```
-
-Draw the chart of the report again from the saved results:
-
-```bash
-.venv/bin/python benchmark/chart.py
-```
-
-Do not open `benchmark/answers/` or `benchmark/hard/answers/` if you want to look for the bugs yourself.
-
-## Good to know
-
-- Generated sites are for learning and trying ideas. They are not ready for real customers.
-- Agents have file tools only, and each works in a temporary copy of the site.
-- If your Claude usage limit runs out, the run stops, saves its state and prints the command to go on later.
-- If extra usage is turned on in your Claude account, long runs may use it.
-- The rules every site follows are in `CONTRACT.md`. Small choices are explained in `DECISIONS.md`.
+Built with Python, Docker, pytest, FastAPI and Claude Code.

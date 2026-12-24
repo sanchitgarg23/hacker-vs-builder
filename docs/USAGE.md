@@ -1,0 +1,133 @@
+# Hacker vs Builder
+
+Type a website idea. AI agents build the site, attack it, prove the bugs with tests and fix them.
+
+```
+idea -> Builder -> Hunter -> Referee -> Judge -> Fixer -> Referee -> next round
+```
+
+The referee is plain code. A bug counts only when a test fails in front of the referee and the judge agrees that the behaviour is wrong.
+
+## What you need
+
+- A Mac with Python 3.11 or newer
+- Docker Desktop, running
+- Claude Code, signed in with your Claude plan. No API key is used. If `claude` is not on your PATH, the copy inside the Claude desktop app is used. You can also set `CLAUDE_BIN` to its full path.
+
+Run every command in the project folder, not in `docs/`. Set it up once:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt
+```
+
+## Use it
+
+Build a new site:
+
+```bash
+.venv/bin/python run.py "An online store for handmade candles"
+```
+
+Use the demo store, which has one planted bug:
+
+```bash
+.venv/bin/python run.py --demo --rounds 1
+```
+
+Play more rounds on a site, or go on after a stop:
+
+```bash
+.venv/bin/python run.py --continue sites/SITE_FOLDER
+```
+
+Open a finished site at http://localhost:8000 (Ctrl-C stops it):
+
+```bash
+.venv/bin/python open_site.py sites/SITE_FOLDER
+```
+
+Some sites have an owner's login that is set from outside; the top of `app/main.py` says so. Put the settings in `sites/SITE_FOLDER/site.env`, for example `SHOP_OWNER_EMAIL=me@example.com` on one line and `SHOP_OWNER_PASSWORD=...` on the next, before you open the site for the first time.
+
+`--rounds` sets the number of rounds. The default is 2.
+
+One hunter on Sonnet looks for every kind of bug. To send the four specialists on Opus instead (access, input, logic and ordinary bugs), add `--team` to any of these commands:
+
+```bash
+.venv/bin/python run.py --demo --rounds 1 --team
+```
+
+Why one hunter is the default: [V2_REPORT.md](../V2_REPORT.md).
+
+Each run has its own folder in `sites/`:
+
+| File | What it is |
+|---|---|
+| `report.html` | Open it in a browser. It refreshes itself during the run. |
+| `results.json` | The same facts as data |
+| `app/` | The site |
+| `tests/` | Its feature tests |
+| `bugs/` | One test for each reported problem |
+
+## Check the project itself
+
+These tests (v1's Tests A and B, v2's Checks A, B and A2) need Docker but no Claude usage:
+
+```bash
+.venv/bin/python -m pytest tests -v
+```
+
+Score a demo run with the answer key:
+
+```bash
+.venv/bin/python check_answer.py sites/DEMO_FOLDER
+```
+
+## Compare a team with one agent (v2)
+
+Four apps in `benchmark/apps/` hide 20 bugs. `benchmark.py` lets one general agent and the team of specialists look for them, and the referee counts.
+
+**Result** ([V2_REPORT.md](../V2_REPORT.md)): one agent, also the cheap one, found all 32 bugs in these four apps and the larger one below. The full team ran only on the gym app, where all setups tied at 5 of 5. Each result is one run, and Claude wrote the apps and the bugs and also hunted them. So this shows that one agent is enough for apps of this size, and it does not show whether a team is better or worse.
+
+Try it without Claude usage:
+
+```bash
+.venv/bin/python benchmark.py --dry-run
+```
+
+Run what is missing. This uses a lot of your Claude plan; after a stop, the same command goes on:
+
+```bash
+.venv/bin/python benchmark.py
+```
+
+Show the results so far:
+
+```bash
+.venv/bin/python benchmark.py --report
+```
+
+A harder test has one large online marketplace with 12 bugs. Add `--hard` to any of these commands:
+
+```bash
+.venv/bin/python benchmark.py --hard --report
+```
+
+Draw the chart of the report again from the saved results:
+
+```bash
+.venv/bin/python benchmark/chart.py
+```
+
+Do not open `benchmark/answers/` or `benchmark/hard/answers/` if you want to look for the bugs yourself.
+
+## Good to know
+
+- Generated sites are for learning and trying ideas. They are not ready for real customers.
+- Agents have file tools only, and each works in a temporary copy of the site.
+- If your Claude usage limit runs out, the run stops, saves its state and prints the command to go on later.
+- If extra usage is turned on in your Claude account, long runs may use it.
+- The rules every site follows are in [CONTRACT.md](../CONTRACT.md). Small choices are explained in [DECISIONS.md](../DECISIONS.md).

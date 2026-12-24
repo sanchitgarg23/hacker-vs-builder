@@ -58,3 +58,9 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **`--team` is chosen at each start.** It is not saved with a site. If a team run stops, the printed command to go on includes `--team`.
 - **Test B's earlier tests run with `--team`,** because they are about the four specialists. Their checks did not change. Four new tests cover the hunter and the option.
 - **Chart:** `benchmark/chart.py` writes an SVG with plain Python, so no new package is needed. Setups that did not run on an app are shown as "not run".
+
+## Ready for GitHub
+
+- **The old README is `docs/USAGE.md`,** and `GITHUB_README.md` became `README.md`.
+- **Python 3.11 or newer,** not 3.10: six of the pinned packages need 3.11. The tests were run on 3.13 only.
+- **`evidence/`:** the full path of the project folder was replaced with `PROJECT`, and nothing else was changed. Older commits still contain the path.

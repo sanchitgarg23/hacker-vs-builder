@@ -53,3 +53,10 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] README updated
 
 **DONE. `--team` was tested with stand-in agents only since this change. v3 is not started.**
+
+# Ready for GitHub, 2026-12-24
+
+- [x] READMEs moved, links and numbers checked (one was wrong: the Python version)
+- [x] Folder path replaced in 19 files of `evidence/`
+- [x] All files and the full git history searched for passwords, keys, tokens and private emails
+- [x] All tests pass, 73 of 73
