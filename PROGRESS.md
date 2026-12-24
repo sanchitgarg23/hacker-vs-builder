@@ -89,3 +89,5 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 
 - [x] Step 1: `hunter-v5.md` written and committed before any bug was designed
 - [x] Step 2: clean print shop written; attacked by the old hunter for one round (`evidence/v5/attack_clean.txt`); 2 real mistakes repaired. Docker had crashed on a full disk and was restarted.
+- [x] Step 3: 6 bugs in `print_shop/buggy`, 3 about uploads and 3 about payments. Each answer test reacts only to its own bug, in 14 versions of the shop.
+- [x] Step 4: decision rule in `DECISIONS.md`, everything frozen (`evidence/v5/frozen.txt`)
