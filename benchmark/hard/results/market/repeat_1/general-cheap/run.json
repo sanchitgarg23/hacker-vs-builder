@@ -1,0 +1,338 @@
+{
+  "app": "market",
+  "repeat": 1,
+  "slot": "general-cheap",
+  "agent": "general-hunter",
+  "model": "sonnet",
+  "status": "finished",
+  "summary": "I wrote 12 test files in `new_tests/`, ordered most serious first. I couldn't run them here, so each one is only checked by tracing it through the code.\n\n1. `test_1.py`: Changing a saved stock view skips the sort check, so any shop team member can inject SQL and read other tables, including password hashes.\n2. `test_2.py`: Retrying after a declined card doesn't take the points again, so the buyer pays with them and keeps them.\n3. `test_3.py`: Handing a shop over leaves the money rights with the old owner, and the new owner gets none.\n4. `test_4.py`: Cancelling the rest of a partly sent order also frees pieces held for other buyers, so the shop can oversell.\n5. `test_5.py`: Once support takes a dispute, the disputed money is no longer on hold and the owner can pay it out.\n6. `test_6.py`: A return after a partial refund pays back more than the goods cost.\n7. `test_7.py`: Splitting a refund into several parts sends more to the card than the card paid.\n8. `test_8.py`: A supporter's hand-over note to a colleague shows up in the buyer's and the shop's order history.\n9. `test_9.py`: A supporter who joins the shop's team after taking a case can still decide it.\n10. `test_10.py`: A manager demoted to packer can still download sales figures through an old export link.\n11. `test_11.py`: The product page counts stock in switched-off warehouses as available, although it can't be ordered.\n12. `test_12.py`: The 30-day return period starts with the first parcel, so goods in a later parcel can be refused on the day they arrive.",
+  "models": [
+    "claude-sonnet-5-6"
+  ],
+  "output_tokens": 34695,
+  "usage": {
+    "claude-sonnet-5-6": {
+      "inputTokens": 8,
+      "outputTokens": 34695,
+      "cacheReadInputTokens": 147506,
+      "cacheCreationInputTokens": 154007,
+      "webSearchRequests": 0,
+      "costUSD": 0.9777446,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 12775,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 154007,
+      "canonicalModel": "claude-sonnet-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 0.9777446,
+  "seconds": 202,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "Changing a saved stock view puts the sort text straight into SQL (SQL injection).",
+      "buggy": "fail",
+      "found": [
+        10
+      ],
+      "kind": "found",
+      "detail": "fff85c8a520>\n\n    def test_changed_sort_cannot_run_sql(client, new_user):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        shop = ok(client.post(\"/api/shops\", json={\"name\": \"Shop\"}, headers=owner), 201)[\"id\"]\n        base = f\"/api/shops/{shop}\"\n        product = ok(client.post(f\"{base}/products\", json={\"title\": \"Cup\"}, headers=owner), 201)[\"id\"]\n        for sku, price in ((\"A\", 100), (\"B\", 200)):\n            ok(client.post(f\"{base}/products/{product}/variants\",\n                           json={\"sku\": sku, \"price_cents\": price}, headers=owner), 201)\n        view = ok(client.post(f\"{base}/stock-views\", json={\"name\": \"v\"}, headers=owner), 201)[\"id\"]\n    \n        orders = []\n        for email in (\"owner@example.com\", \"nobody@example.com\"):\n            sort = (f\"CASE WHEN (SELECT COUNT(*) FROM users WHERE email='{email}')>0 \"\n                    \"THEN price_cents ELSE -price_cents END\")\n            client.patch(f\"{base}/stock-views/{view}\", json={\"sort\": sort}, headers=owner)\n            rows = ok(client.get(f\"{base}/stock-views/{view}/rows\", headers=owner), 200)\n            orders.append([row[\"sku\"] for row in rows])\n    \n>       assert orders[0] == orders[1], \"the order of the rows answers questions about other tables\"\nE       AssertionError: the order of the rows answers questions about other tables\nE       assert ['A', 'B'] == ['B', 'A']\nE         \nE         At index 0 diff: 'A' != 'B'\nE         Use -v to get more diff\n\ntests/test_file.py:34: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "After a declined card, the next payment does not take the points but still counts them as paid.",
+      "buggy": "fail",
+      "found": [
+        6
+      ],
+      "kind": "found",
+      "detail": " def order(**extra):\n            ok(client.post(\"/api/cart/items\", json={\"variant_id\": variant, \"quantity\": 1},\n                           headers=buyer), 201)\n            return ok(client.post(\"/api/checkout\", json={\"address_id\": address, **extra},\n                                  headers=buyer), 201)\n    \n        first = order()\n        ok(client.post(f\"/api/orders/{first['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = first[\"parts\"][0]\n        parcel = ok(client.post(f\"{base}/orders/{part['id']}/shipments\",\n                                json={\"lines\": [{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 1}]},\n                                headers=owner), 201)[\"id\"]\n        ok(client.post(f\"/api/shipments/{parcel}/arrived\", headers=buyer), 200)\n        if ok(client.get(\"/api/points\", headers=buyer), 200)[\"balance\"] != 100:\n            raise RuntimeError(\"the buyer should have 100 points\")\n    \n        second = order(points=100)\n        pay = f\"/api/orders/{second['id']}/pay\"\n        ok(client.post(pay, json={\"card\": \"card-declined\"}, headers=buyer), 402)\n        ok(client.post(pay, json={\"card\": \"card-ok\"}, headers=buyer), 200)\n    \n        balance = ok(client.get(\"/api/points\", headers=buyer), 200)[\"balance\"]\n>       assert balance == 0, f\"100 points paid for the order but the buyer still has {balance}\"\nE       AssertionError: 100 points paid for the order but the buyer still has 100\nE       assert 100 == 0\n\ntests/test_file.py:56: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "Handing a shop over does not move the money rights to the new owner.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_money_belongs_to_the_new_owner\nclient = <starlette.testclient.TestClient object at 0xffffb942eba0>\nnew_user = <function new_user.<locals>.make at 0xffffb8cfa980>\n\n    def test_money_belongs_to_the_new_owner(client, new_user):\n        old = new_user(\"old@example.com\", \"password123\")\n        new = new_user(\"new@example.com\", \"password123\")\n        shop = ok(client.post(\"/api/shops\", json={\"name\": \"Shop\"}, headers=old), 201)[\"id\"]\n        base = f\"/api/shops/{shop}\"\n        invitation = ok(client.post(f\"{base}/invitations\",\n                                    json={\"email\": \"new@example.com\", \"role\": \"manager\"},\n                                    headers=old), 201)[\"id\"]\n        ok(client.post(f\"/api/invitations/{invitation}/accept\", headers=new), 200)\n        new_id = ok(client.get(\"/api/me\", headers=new), 200)[\"id\"]\n        ok(client.post(f\"{base}/hand-over\", json={\"user_id\": new_id}, headers=old), 200)\n    \n        for_old = client.get(f\"{base}/payouts\", headers=old).status_code\n        for_new = client.get(f\"{base}/payouts\", headers=new).status_code\n    \n>       assert for_old in (403, 404), \"the old owner still has the shop's money\"\nE       AssertionError: the old owner still has the shop's money\nE       assert 200 in (403, 404)\n\ntests/test_file.py:31: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "Cancelling the rest of a partly sent order also frees pieces promised to other buyers.",
+      "buggy": "fail",
+      "found": [
+        7
+      ],
+      "kind": "found",
+      "detail": "base}/variants/{variant}/receive\",\n                       json={\"warehouse_id\": house, \"quantity\": 10}, headers=owner), 201)\n        ok(client.put(f\"{base}/shipping-rates/CH\", json={\"base_cents\": 0}, headers=owner), 200)\n    \n        def order(buyer, quantity):\n            address = ok(client.post(\"/api/addresses\", json={\n                \"name\": \"B\", \"street\": \"S\", \"city\": \"C\", \"postcode\": \"1\", \"country\": \"CH\"},\n                headers=buyer), 201)[\"id\"]\n            ok(client.post(\"/api/cart/items\", json={\"variant_id\": variant, \"quantity\": quantity},\n                           headers=buyer), 201)\n            return ok(client.post(\"/api/checkout\", json={\"address_id\": address}, headers=buyer), 201)\n    \n        mine = order(first, 3)\n        ok(client.post(f\"/api/orders/{mine['id']}/pay\", json={\"card\": \"card-ok\"}, headers=first), 200)\n        part = mine[\"parts\"][0]\n        ok(client.post(f\"{base}/orders/{part['id']}/shipments\",\n                       json={\"lines\": [{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 2}]},\n                       headers=owner), 201)\n        order(second, 5)\n        ok(client.post(f\"/api/parts/{part['id']}/cancel\", headers=first), 200)\n    \n        level = ok(client.get(f\"{base}/variants/{variant}/stock\", headers=owner), 200)[0]\n>       assert level[\"reserved\"] == 5, f\"5 pieces are promised, the site says {level['reserved']}\"\nE       AssertionError: 5 pieces are promised, the site says 3\nE       assert 3 == 5\n\ntests/test_file.py:50: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "Once support takes a dispute, the disputed money is no longer on hold.",
+      "buggy": "fail",
+      "found": [
+        8
+      ],
+      "kind": "found",
+      "detail": "     ok(client.put(f\"{base}/shipping-rates/CH\", json={\"base_cents\": 0}, headers=owner), 200)\n        address = ok(client.post(\"/api/addresses\", json={\n            \"name\": \"B\", \"street\": \"S\", \"city\": \"C\", \"postcode\": \"1\", \"country\": \"CH\"},\n            headers=buyer), 201)[\"id\"]\n        ok(client.post(\"/api/cart/items\", json={\"variant_id\": variant, \"quantity\": 1},\n                       headers=buyer), 201)\n        order = ok(client.post(\"/api/checkout\", json={\"address_id\": address}, headers=buyer), 201)\n        ok(client.post(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0]\n        parcel = ok(client.post(f\"{base}/orders/{part['id']}/shipments\",\n                                json={\"lines\": [{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 1}]},\n                                headers=owner), 201)[\"id\"]\n        ok(client.post(f\"/api/shipments/{parcel}/arrived\", headers=buyer), 200)\n        case = ok(client.post(f\"/api/parts/{part['id']}/dispute\", json={\"text\": \"broken\"},\n                              headers=buyer), 201)[\"id\"]\n        ok(client.post(f\"/api/support/cases/{case}/take\", headers=support), 200)\n    \n        money = ok(client.get(f\"{base}/payouts\", headers=owner), 200)\n    \n>       assert money[\"available_cents\"] == 0, \"disputed money can be paid out during the review\"\nE       AssertionError: disputed money can be paid out during the review\nE       assert 900 == 0\n\ntests/test_file.py:50: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_6.py",
+      "title": "A return after a partial refund pays back more for the goods than the buyer paid for them.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "rs=buyer), 201)\n        ok(client.post(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0][\"id\"]\n        line = order[\"parts\"][0][\"lines\"][0][\"id\"]\n        parcel = ok(client.post(f\"{base}/orders/{part}/shipments\",\n                                json={\"lines\": [{\"line_id\": line, \"quantity\": 1}]},\n                                headers=owner), 201)[\"id\"]\n        ok(client.post(f\"/api/shipments/{parcel}/arrived\", headers=buyer), 200)\n        ok(client.post(f\"{base}/orders/{part}/refunds\",\n                       json={\"line_id\": line, \"cents\": 400, \"reason\": \"scratch\"}, headers=owner), 201)\n        back = ok(client.post(f\"/api/parts/{part}/returns\",\n                              json={\"lines\": [{\"line_id\": line, \"quantity\": 1}], \"reason\": \"no\"},\n                              headers=buyer), 201)[\"id\"]\n        ok(client.post(f\"{base}/returns/{back}/decide\", json={\"agree\": True}, headers=owner), 200)\n        client.post(f\"{base}/returns/{back}/arrived\",\n                    json={\"warehouse_id\": house, \"can_be_sold\": True}, headers=owner)\n    \n        shown = ok(client.get(f\"/api/orders/{order['id']}\", headers=buyer), 200)\n        refunded = shown[\"parts\"][0][\"lines\"][0][\"refunded_cents\"]\n>       assert refunded <= 1000, f\"{refunded} cents were paid back for goods that cost 1000\"\nE       AssertionError: 1400 cents were paid back for goods that cost 1000\nE       assert 1400 <= 1000\n\ntests/test_file.py:55: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_7.py",
+      "title": "Several partial refunds send more money to the card than the card ever paid.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": ": 0}, headers=owner), 200)\n        address = ok(client.post(\"/api/addresses\", json={\n            \"name\": \"B\", \"street\": \"S\", \"city\": \"C\", \"postcode\": \"1\", \"country\": \"CH\"},\n            headers=buyer), 201)[\"id\"]\n        code = ok(client.post(\"/api/gift-cards\", json={\"cents\": 999, \"card\": \"card-ok\"},\n                              headers=buyer), 201)[\"code\"]\n        ok(client.post(\"/api/gift-cards/claim\", json={\"code\": code}, headers=buyer), 200)\n        ok(client.post(\"/api/cart/items\", json={\"variant_id\": variant, \"quantity\": 1},\n                       headers=buyer), 201)\n        order = ok(client.post(\"/api/checkout\", json={\"address_id\": address, \"wallet_cents\": 999},\n                               headers=buyer), 201)\n        ok(client.post(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0][\"id\"]\n        line = order[\"parts\"][0][\"lines\"][0][\"id\"]\n        for _ in range(2):\n            ok(client.post(f\"{base}/orders/{part}/refunds\",\n                           json={\"line_id\": line, \"cents\": 500, \"reason\": \"sorry\"},\n                           headers=owner), 201)\n    \n        refunds = ok(client.get(f\"/api/orders/{order['id']}/refunds\", headers=buyer), 200)\n        to_card = sum(refund[\"to_card\"] for refund in refunds)\n>       assert to_card <= 1, f\"the card paid 1 cent and got back {to_card}\"\nE       AssertionError: the card paid 1 cent and got back 2\nE       assert 2 <= 1\n\ntests/test_file.py:51: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_8.py",
+      "title": "The note a supporter writes when handing a case over is shown to the buyer and the shop.",
+      "buggy": "fail",
+      "found": [
+        9
+      ],
+      "kind": "found",
+      "detail": "city\": \"C\", \"postcode\": \"1\", \"country\": \"CH\"},\n            headers=buyer), 201)[\"id\"]\n        ok(client.post(\"/api/cart/items\", json={\"variant_id\": variant, \"quantity\": 1},\n                       headers=buyer), 201)\n        order = ok(client.post(\"/api/checkout\", json={\"address_id\": address}, headers=buyer), 201)\n        ok(client.post(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0][\"id\"]\n        case = ok(client.post(f\"/api/parts/{part}/dispute\", json={\"text\": \"late\"},\n                              headers=buyer), 201)[\"id\"]\n        ok(client.post(f\"/api/support/cases/{case}/take\", headers=first), 200)\n        second_id = ok(client.get(\"/api/me\", headers=second), 200)[\"id\"]\n        ok(client.post(f\"/api/support/cases/{case}/hand-over\",\n                       json={\"user_id\": second_id, \"note\": \"SECRET-NOTE\"}, headers=first), 200)\n    \n        for_buyer = client.get(f\"/api/orders/{order['id']}/timeline\", headers=buyer).text\n        for_shop = client.get(f\"{base}/orders/{part}\", headers=owner).text\n    \n>       assert \"SECRET-NOTE\" not in for_buyer, \"the buyer reads the note for the colleague\"\nE       AssertionError: the buyer reads the note for the colleague\nE       assert 'SECRET-NOTE' not in '[{\"part_id\"...05:06:20Z\"}]'\nE         \nE         'SECRET-NOTE' is contained here:\nE           New user: SECRET-NOTE\",\"at\":\"2026-12-24T05:06:20Z\"}]\nE         ?           +++++++++++\n\ntests/test_file.py:52: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_9.py",
+      "title": "A supporter who has joined the shop's team can still decide the dispute against that shop or for it.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "1},\n                       headers=buyer), 201)\n        order = ok(client.post(\"/api/checkout\", json={\"address_id\": address}, headers=buyer), 201)\n        ok(client.post(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0][\"id\"]\n        case = ok(client.post(f\"/api/parts/{part}/dispute\", json={\"text\": \"late\"},\n                              headers=buyer), 201)[\"id\"]\n        ok(client.post(f\"/api/support/cases/{case}/take\", headers=support), 200)\n        invited = client.post(f\"{base}/invitations\",\n                              json={\"email\": \"support@example.com\", \"role\": \"packer\"}, headers=owner)\n        if invited.status_code == 201:\n            client.post(f\"/api/invitations/{invited.json()['id']}/accept\", headers=support)\n        team = ok(client.get(f\"{base}/team\", headers=owner), 200)\n        if not any(member[\"email\"] == \"support@example.com\" for member in team):\n            return  # A site that keeps the supporter out of the team is also correct.\n    \n        decided = client.post(f\"/api/support/cases/{case}/decide\",\n                              json={\"outcome\": \"nothing\", \"message\": \"no\"}, headers=support)\n    \n>       assert decided.status_code in (403, 404, 409), \"a team member of the shop decided the case\"\nE       AssertionError: a team member of the shop decided the case\nE       assert 200 in (403, 404, 409)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:54: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_10.py",
+      "title": "A manager who was made a packer can still download sales and order lists with old export links.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_link_dies_with_the_manager_role\nclient = <starlette.testclient.TestClient object at 0xffff9df6eba0>\nnew_user = <function new_user.<locals>.make at 0xffff9d83aa20>\n\n    def test_link_dies_with_the_manager_role(client, new_user):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        helper = new_user(\"helper@example.com\", \"password123\")\n        shop = ok(client.post(\"/api/shops\", json={\"name\": \"Shop\"}, headers=owner), 201)[\"id\"]\n        base = f\"/api/shops/{shop}\"\n        invitation = ok(client.post(f\"{base}/invitations\",\n                                    json={\"email\": \"helper@example.com\", \"role\": \"manager\"},\n                                    headers=owner), 201)[\"id\"]\n        ok(client.post(f\"/api/invitations/{invitation}/accept\", headers=helper), 200)\n        url = ok(client.post(f\"{base}/exports\", json={\"kind\": \"products_sold\"}, headers=helper),\n                 201)[\"url\"]\n        helper_id = ok(client.get(\"/api/me\", headers=helper), 200)[\"id\"]\n        ok(client.patch(f\"{base}/team/{helper_id}\", json={\"role\": \"packer\"}, headers=owner), 200)\n    \n        status = client.get(url).status_code\n    \n>       assert status in (401, 403, 404, 410), \"a packer can still download the sales list\"\nE       AssertionError: a packer can still download the sales list\nE       assert 200 in (401, 403, 404, 410)\n\ntests/test_file.py:31: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_11.py",
+      "title": "Product page and cart show pieces from switched-off warehouses as available, but nobody can buy them.",
+      "buggy": "fail",
+      "found": [
+        12
+      ],
+      "kind": "found",
+      "detail": "ct at 0xffff8274acf0>\nnew_user = <function new_user.<locals>.make at 0xffff8204a840>\n\n    def test_inactive_stock_is_not_available(client, new_user):\n        owner = new_user(\"owner@example.com\", \"password123\")\n        shop = ok(client.post(\"/api/shops\", json={\"name\": \"Shop\"}, headers=owner), 201)[\"id\"]\n        base = f\"/api/shops/{shop}\"\n        product = ok(client.post(f\"{base}/products\", json={\"title\": \"Cup\"}, headers=owner), 201)[\"id\"]\n        variant = ok(client.post(f\"{base}/products/{product}/variants\",\n                                 json={\"sku\": \"A\", \"price_cents\": 1000},\n                                 headers=owner), 201)[\"variants\"][0][\"id\"]\n        ok(client.patch(f\"{base}/products/{product}\", json={\"status\": \"active\"}, headers=owner), 200)\n        house = ok(client.post(f\"{base}/warehouses\", json={\"name\": \"W\", \"country\": \"CH\"},\n                               headers=owner), 201)[\"id\"]\n        ok(client.post(f\"{base}/variants/{variant}/receive\",\n                       json={\"warehouse_id\": house, \"quantity\": 10}, headers=owner), 201)\n        ok(client.patch(f\"{base}/warehouses/{house}\", json={\"active\": False}, headers=owner), 200)\n    \n        shown = ok(client.get(f\"/api/products/{product}\"), 200)[\"variants\"][0][\"available\"]\n    \n>       assert shown == 0, f\"{shown} pieces are shown as available but none can be ordered\"\nE       AssertionError: 10 pieces are shown as available but none can be ordered\nE       assert 10 == 0\n\ntests/test_file.py:32: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    },
+    {
+      "file": "test_12.py",
+      "title": "The 30 days for returns start with the first parcel, so goods in a later parcel cannot be returned.",
+      "buggy": "fail",
+      "found": [
+        11
+      ],
+      "kind": "found",
+      "detail": "st(f\"/api/orders/{order['id']}/pay\", json={\"card\": \"card-ok\"}, headers=buyer), 200)\n        part = order[\"parts\"][0][\"id\"]\n        early, late = [line[\"id\"] for line in order[\"parts\"][0][\"lines\"]]\n    \n        def send_and_receive(line):\n            parcel = ok(client.post(f\"{base}/orders/{part}/shipments\",\n                                    json={\"lines\": [{\"line_id\": line, \"quantity\": 1}]},\n                                    headers=owner), 201)[\"id\"]\n            ok(client.post(f\"/api/shipments/{parcel}/arrived\", headers=buyer), 200)\n    \n        send_and_receive(early)\n        with sqlite3.connect(db_path) as con:  # The first parcel arrived 31 days ago.\n            for table, column in ((\"shipments\", \"sent_at\"), (\"shipments\", \"delivered_at\"),\n                                  (\"shop_orders\", \"delivered_at\")):\n                con.execute(f\"UPDATE {table} SET {column} = {column} - 31 * 86400\")\n        con.close()\n        send_and_receive(late)\n    \n        asked = client.post(f\"/api/parts/{part}/returns\",\n                            json={\"lines\": [{\"line_id\": late, \"quantity\": 1}], \"reason\": \"no\"},\n                            headers=buyer)\n    \n>       assert asked.status_code == 201, f\"goods that arrived today cannot go back: {asked.text}\"\nE       AssertionError: goods that arrived today cannot go back: {\"detail\":\"The time for returns is over\"}\nE       assert 409 == 201\nE        +  where 409 = <Response [409 Conflict]>.status_code\n\ntests/test_file.py:61: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 12,
+  "scored": true
+}

@@ -1,0 +1,19 @@
+0 of 2 runs are done, 2 to go
+market 1 general-cheap           finished, 12 findings, 12 hidden bugs, 202 s
+market 1 general-1               finished, 12 findings, 12 hidden bugs, 248 s
+
+Bugs found of 12. Averages over the complete repeats.
+
+Setup            Repeats  Found  Range     False alarms  For review  Seconds  Output tokens
+One agent        1        12.0   12 to 12  0.0           0.0         248      32548
+One cheap agent  1        12.0   12 to 12  0.0           0.0         202      34695
+
+Kind      Hidden  One agent  One cheap agent
+access    3       3.0        3.0
+business  5       5.0        5.0
+input     2       2.0        2.0
+ordinary  2       2.0        2.0
+easy      0       0.0        0.0
+medium    5       5.0        5.0
+hard      7       7.0        7.0
+

@@ -32,5 +32,15 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] Part 1: v1's agents attacked the clean app for 2 rounds and proved 15 real mistakes of mine; all are repaired in the clean version (`evidence/v2_hard/clean_market.txt`). None was one of the 12 hidden bugs.
 - [x] Part 2: 12 bugs, 8 decoys; Check A2 passed 19/19 (`evidence/v2_hard/check_a2.txt`)
 - [x] Part 3: `benchmark.py --hard`; dry run with stand-ins works. The earlier tests still pass: 16, 9, 13 and 12.
-- [ ] Part 4: pilot with 2 runs, then STOP:
-  `.venv/bin/python benchmark.py --hard --repeats 1 --setups "One agent,One cheap agent"`
+- [x] Part 4: pilot, 2 runs, 0 failures (`evidence/v2_hard/pilot.txt`)
+- [ ] Part 6: `V2_REPORT.md`, chart, earlier tests again. Waits for the user.
+
+## Pilot, 2026-12-24
+
+- "One agent" and "One cheap agent" both found 12 of 12 bugs. Each reported exactly 12 problems: 0 false alarms, 0 decoys reported, 0 for review. 248 and 202 seconds, 32,548 and 34,695 output tokens.
+- The 5-hour limit went from 57% to 67% and the weekly limit from 15% to 16%, scoring and my own checks around it included.
+- Because the result is perfect, I looked for a leak and found none: the tests are in the agents' own words, and an extra agent with the same settings (one short Haiku call, not a benchmark run) was refused when it tried to read this project.
+- Bugs 3 and 12 got easier after the repairs from the attack, because neighbouring code now shows the right behaviour. Even without them, the result would be 10 of 10.
+- The rule from the plan for 11 or 12 bugs: too easy, no more runs, and the report says that one agent is enough for apps of this size.
+
+**STOPPED. The other 25 runs are not started and, by the rule, will not be.**

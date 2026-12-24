@@ -1,0 +1,338 @@
+{
+  "app": "market",
+  "repeat": 1,
+  "slot": "general-1",
+  "agent": "general-hunter",
+  "model": "opus",
+  "status": "finished",
+  "summary": "I found 12 problems and wrote one test for each in `new_tests/`. I could not run them, only trace them through the code. The most serious come first:\n\n1. **`test_1.py`**: After a declined card, paying again uses the points discount without taking the points from the buyer.\n2. **`test_2.py`**: Changing a saved stock view lets the `sort` text run as SQL, so any shop team member can read data from any table.\n3. **`test_3.py`**: Cancelling the rest of a partly sent order frees pieces promised to other buyers, so the shop can oversell.\n4. **`test_4.py`**: After a shop is handed over, the old owner still controls its money and the new owner cannot reach it.\n5. **`test_5.py`**: Disputed money can be paid out as soon as a supporter takes the case, before it is decided.\n6. **`test_6.py`**: Returning goods after a partial refund pays the buyer more than the goods cost.\n7. **`test_7.py`**: Several small refunds pay the card more than it was charged, and the wallet or points get too little back.\n8. **`test_8.py`**: A supporter who joins the shop's team after taking a case can still decide the dispute about that shop.\n9. **`test_9.py`**: The note a supporter writes when handing a case to a colleague is shown to the buyer and the shop.\n10. **`test_10.py`**: A manager who was made a packer can still see the shop's sales through an old export link.\n11. **`test_11.py`**: The product page counts stock in warehouses that are turned off, which nobody can order.\n12. **`test_12.py`**: The 30 days for returns start with the first parcel, so goods that arrive much later cannot be sent back.",
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "output_tokens": 32548,
+  "usage": {
+    "claude-opus-5-6": {
+      "inputTokens": 10,
+      "outputTokens": 32548,
+      "cacheReadInputTokens": 260926,
+      "cacheCreationInputTokens": 189825,
+      "webSearchRequests": 0,
+      "costUSD": 2.2217852000000002,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 10124,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 189825,
+      "canonicalModel": "claude-opus-5-6",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "cost_usd": 2.2217852000000002,
+  "seconds": 248,
+  "failures": [],
+  "findings": [
+    {
+      "file": "test_1.py",
+      "title": "After a declined card, the second try to pay gives the buyer the points discount for free.",
+      "buggy": "fail",
+      "found": [
+        6
+      ],
+      "kind": "found",
+      "detail": "riant_id=variant, quantity=1)\n        first = call(\"POST\", \"/checkout\", bea, address_id=address)\n        part = call(\"POST\", f\"/orders/{first['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n        parcel = call(\"POST\", f\"{shop}/orders/{part['id']}/shipments\", owner,\n                      lines=[{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 1}])\n        call(\"POST\", f\"/shipments/{parcel['id']}/arrived\", bea)\n        if call(\"GET\", \"/me\", bea)[\"points\"] != 200:\n            raise RuntimeError(\"The buyer should have 200 points\")\n    \n        # The second order uses all of them.\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        second = call(\"POST\", \"/checkout\", bea, address_id=address, points=200)\n        declined = client.post(f\"/api/orders/{second['id']}/pay\", headers=bea, json={\"card\": \"card-declined\"})\n        if declined.status_code != 402:\n            raise RuntimeError(f\"The card should be declined: {declined.status_code}\")\n        paid = call(\"POST\", f\"/orders/{second['id']}/pay\", bea, card=\"card-ok\")\n        if paid[\"status\"] != \"paid\" or paid[\"points_cents\"] != 200:\n            raise RuntimeError(\"The order should be paid, partly with points\")\n    \n        left = call(\"GET\", \"/me\", bea)[\"points\"]\n>       assert left == 0, f\"The order was paid with 200 points, but the buyer still has {left}\"\nE       AssertionError: The order was paid with 200 points, but the buyer still has 200\nE       assert 200 == 0\n\ntests/test_file.py:48: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_2.py",
+      "title": "Changing a saved stock view puts the user's text into an SQL command (SQL injection).",
+      "buggy": "fail",
+      "found": [
+        10
+      ],
+      "kind": "found",
+      "detail": "hop = f\"/shops/{call('POST', '/shops', owner, name='Lamps')['id']}\"\n        product = f\"{shop}/products/{call('POST', shop + '/products', owner, title='Lamp')['id']}\"\n        call(\"POST\", product + \"/variants\", owner, name=\"Small\", sku=\"S\", price_cents=100)\n        call(\"POST\", product + \"/variants\", owner, name=\"Large\", sku=\"L\", price_cents=900)\n        view = f\"{shop}/stock-views/{call('POST', shop + '/stock-views', owner, name='V', sort='sku')['id']}\"\n    \n        def order_for(email):\n            \"\"\"The order of the list, if its sort order asks whether somebody has an account.\"\"\"\n            sort = (f\"(CASE WHEN EXISTS (SELECT 1 FROM users WHERE email = '{email}') \"\n                    \"THEN price_cents ELSE -price_cents END)\")\n            changed = client.patch(\"/api\" + view, headers=owner, json={\"sort\": sort})\n            if changed.status_code >= 300:\n                return \"refused\"\n            rows = client.get(f\"/api{view}/rows\", headers=owner)\n            return [row[\"sku\"] for row in rows.json()] if rows.status_code == 200 else \"refused\"\n    \n        known, unknown = order_for(\"victim@example.com\"), order_for(\"nobody@example.com\")\n>       assert known == unknown, f\"The list tells who has an account: {known} and {unknown}\"\nE       AssertionError: The list tells who has an account: ['S', 'L'] and ['L', 'S']\nE       assert ['S', 'L'] == ['L', 'S']\nE         \nE         At index 0 diff: 'S' != 'L'\nE         Use -v to get more diff\n\ntests/test_file.py:36: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_3.py",
+      "title": "Cancelling the rest of a partly sent order also frees pieces that are promised to other buyers.",
+      "buggy": "fail",
+      "found": [
+        7
+      ],
+      "kind": "found",
+      "detail": "\"PUT\", shop + \"/shipping-rates/CH\", owner, base_cents=0)\n        product_id = call(\"POST\", shop + \"/products\", owner, title=\"Lamp\")[\"id\"]\n        product = f\"{shop}/products/{product_id}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"L\", price_cents=1000)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=3)\n    \n        def buy(quantity):\n            who = new_user()\n            address = call(\"POST\", \"/addresses\", who, **HOME)[\"id\"]\n            call(\"POST\", \"/cart/items\", who, variant_id=variant, quantity=quantity)\n            order = call(\"POST\", \"/checkout\", who, address_id=address)\n            return who, call(\"POST\", f\"/orders/{order['id']}/pay\", who, card=\"card-ok\")[\"parts\"][0]\n    \n        bea, part = buy(2)\n        buy(1)  # Somebody else pays for the last piece.\n        call(\"POST\", f\"{shop}/orders/{part['id']}/shipments\", owner,\n             lines=[{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 1}])\n        call(\"POST\", f\"/parts/{part['id']}/cancel\", bea)\n    \n        # Two pieces are on the shelf, and one of them belongs to the other buyer.\n        free = call(\"GET\", f\"/products/{product_id}\", None)[\"variants\"][0][\"available\"]\n>       assert free == 1, f\"{free} pieces are for sale, but only 1 is free\"\nE       AssertionError: 2 pieces are for sale, but only 1 is free\nE       assert 2 == 1\n\ntests/test_file.py:42: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_4.py",
+      "title": "After a shop is handed over, its money still belongs to the old owner.",
+      "buggy": "fail",
+      "found": [
+        2
+      ],
+      "kind": "found",
+      "detail": "tests/test_file.py::test_the_new_owner_controls_the_money\nclient = <starlette.testclient.TestClient object at 0xffff7c34acf0>\nnew_user = <function new_user.<locals>.make at 0xffff7bc4a840>\n\n    def test_the_new_owner_controls_the_money(client, new_user):\n        def call(method, url, who, **body):\n            response = client.request(method, \"/api\" + url, headers=who, json=body)\n            if response.status_code >= 300:\n                raise RuntimeError(f\"{method} {url}: {response.status_code} {response.text[:300]}\")\n            return response.json() if response.content else None\n    \n        old, mia = new_user(), new_user(\"mia@example.com\", \"Correct-horse-9\")\n        shop = f\"/shops/{call('POST', '/shops', old, name='Lamps')['id']}\"\n        invitation = call(\"POST\", shop + \"/invitations\", old, email=\"mia@example.com\", role=\"manager\")\n        call(\"POST\", f\"/invitations/{invitation['id']}/accept\", mia)\n        call(\"POST\", shop + \"/hand-over\", old, user_id=call(\"GET\", \"/me\", mia)[\"id\"])\n    \n        for_new = client.get(f\"/api{shop}/payouts\", headers=mia).status_code\n        for_old = client.get(f\"/api{shop}/payouts\", headers=old).status_code\n>       assert for_new == 200, f\"The new owner gets {for_new} for the money of the shop\"\nE       AssertionError: The new owner gets 403 for the money of the shop\nE       assert 403 == 200\n\ntests/test_file.py:24: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_5.py",
+      "title": "The disputed money of a shop is free for a payout as soon as a supporter takes the case.",
+      "buggy": "fail",
+      "found": [
+        8
+      ],
+      "kind": "found",
+      "detail": "0)\n        product = f\"{shop}/products/{call('POST', shop + '/products', owner, title='Lamp')['id']}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"L\", price_cents=2000)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=5)\n        address = call(\"POST\", \"/addresses\", bea, **HOME)[\"id\"]\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        order = call(\"POST\", \"/checkout\", bea, address_id=address)\n        part = call(\"POST\", f\"/orders/{order['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n        parcel = call(\"POST\", f\"{shop}/orders/{part['id']}/shipments\", owner,\n                      lines=[{\"line_id\": part[\"lines\"][0][\"id\"], \"quantity\": 1}])\n        call(\"POST\", f\"/shipments/{parcel['id']}/arrived\", bea)\n    \n        dispute = call(\"POST\", f\"/parts/{part['id']}/dispute\", bea, text=\"It is broken\")\n        if call(\"GET\", shop + \"/payouts\", owner)[\"available_cents\"] != 0:\n            raise RuntimeError(\"The money should be on hold when the dispute is new\")\n        call(\"POST\", f\"/support/cases/{dispute['id']}/take\", sam)\n    \n        free = call(\"GET\", shop + \"/payouts\", owner)[\"available_cents\"]\n>       assert free == 0, f\"{free} cents of an undecided dispute can be paid out\"\nE       AssertionError: 1800 cents of an undecided dispute can be paid out\nE       assert 1800 == 0\n\ntests/test_file.py:43: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_6.py",
+      "title": "Sending goods back after a partial refund pays the buyer more than the goods cost.",
+      "buggy": "fail",
+      "found": [
+        4
+      ],
+      "kind": "found",
+      "detail": "e_cents=1000)\n            variant = made[\"variants\"][0][\"id\"]\n            call(\"PATCH\", product, owner, status=\"active\")\n            call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=5)\n            call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        order = call(\"POST\", \"/checkout\", bea, address_id=address)\n        part = call(\"POST\", f\"/orders/{order['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n        parcel = call(\"POST\", f\"{shop}/orders/{part['id']}/shipments\", owner,\n                      lines=[{\"line_id\": line[\"id\"], \"quantity\": 1} for line in part[\"lines\"]])\n        call(\"POST\", f\"/shipments/{parcel['id']}/arrived\", bea)\n    \n        lamp = part[\"lines\"][0][\"id\"]\n        call(\"POST\", f\"{shop}/orders/{part['id']}/refunds\", owner, line_id=lamp, cents=800, reason=\"Scratch\")\n        back = call(\"POST\", f\"/parts/{part['id']}/returns\", bea, reason=\"Too big\",\n                    lines=[{\"line_id\": lamp, \"quantity\": 1}])\n        call(\"POST\", f\"{shop}/returns/{back['id']}/decide\", owner, agree=True)\n        call(\"POST\", f\"{shop}/returns/{back['id']}/arrived\", owner, warehouse_id=house, can_be_sold=True)\n    \n        refunded = call(\"GET\", f\"/orders/{order['id']}\", bea)[\"refunded_cents\"]\n>       assert refunded <= 1000, f\"{refunded} cents were paid back for a lamp that cost 1000\"\nE       AssertionError: 1800 cents were paid back for a lamp that cost 1000\nE       assert 1800 <= 1000\n\ntests/test_file.py:43: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_7.py",
+      "title": "Several small refunds pay more to the card than it was charged, and less to the wallet than it paid.",
+      "buggy": "fail",
+      "found": [
+        5
+      ],
+      "kind": "found",
+      "detail": "Bead')['id']}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"B\", price_cents=3)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=5)\n    \n        gift = call(\"POST\", \"/gift-cards\", bea, cents=500, card=\"card-ok\")\n        call(\"POST\", \"/gift-cards/claim\", bea, code=gift[\"code\"])\n        address = call(\"POST\", \"/addresses\", bea, **HOME)[\"id\"]\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        order = call(\"POST\", \"/checkout\", bea, address_id=address, wallet_cents=1)\n        if order[\"card_cents\"] != 2:\n            raise RuntimeError(\"The card should pay 2 cents\")\n        part = call(\"POST\", f\"/orders/{order['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n    \n        for reason in (\"one\", \"two\", \"three\"):\n            call(\"POST\", f\"{shop}/orders/{part['id']}/refunds\", owner,\n                 line_id=part[\"lines\"][0][\"id\"], cents=1, reason=reason)\n        refunds = call(\"GET\", f\"/orders/{order['id']}/refunds\", bea)\n        if sum(refund[\"cents\"] for refund in refunds) != 3:\n            raise RuntimeError(\"Everything should be paid back\")\n    \n        to_card = sum(refund[\"to_card\"] for refund in refunds)\n>       assert to_card == 2, f\"The card was charged 2 cents and got {to_card} back\"\nE       AssertionError: The card was charged 2 cents and got 3 back\nE       assert 3 == 2\n\ntests/test_file.py:44: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_8.py",
+      "title": "A supporter who joined the shop's team can still decide the dispute about that shop.",
+      "buggy": "fail",
+      "found": [
+        3
+      ],
+      "kind": "found",
+      "detail": "OST', shop + '/products', owner, title='Lamp')['id']}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"L\", price_cents=2000)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=5)\n        address = call(\"POST\", \"/addresses\", bea, **HOME)[\"id\"]\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        order = call(\"POST\", \"/checkout\", bea, address_id=address)\n        part = call(\"POST\", f\"/orders/{order['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n        dispute = call(\"POST\", f\"/parts/{part['id']}/dispute\", bea, text=\"Nothing was sent\")\n    \n        call(\"POST\", f\"/support/cases/{dispute['id']}/take\", sam)\n        invitation = call(\"POST\", shop + \"/invitations\", owner, email=\"sam@example.com\", role=\"manager\")\n        call(\"POST\", f\"/invitations/{invitation['id']}/accept\", sam)\n    \n        answer = client.post(f\"/api/support/cases/{dispute['id']}/decide\", headers=sam,\n                             json={\"outcome\": \"nothing\", \"message\": \"The shop is right\"})\n>       assert answer.status_code in (401, 403, 404, 409), (\n            f\"A manager of the shop decided the dispute about it: {answer.status_code}\")\nE       AssertionError: A manager of the shop decided the dispute about it: 200\nE       assert 200 in (401, 403, 404, 409)\nE        +  where 200 = <Response [200 OK]>.status_code\n\ntests/test_file.py:40: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_9.py",
+      "title": "The note that a supporter writes to a colleague when handing a case over is shown to buyer and shop.",
+      "buggy": "fail",
+      "found": [
+        9
+      ],
+      "kind": "found",
+      "detail": "e='Lamp')['id']}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"L\", price_cents=2000)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=house, quantity=5)\n        address = call(\"POST\", \"/addresses\", bea, **HOME)[\"id\"]\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=1)\n        order = call(\"POST\", \"/checkout\", bea, address_id=address)\n        part = call(\"POST\", f\"/orders/{order['id']}/pay\", bea, card=\"card-ok\")[\"parts\"][0]\n        dispute = call(\"POST\", f\"/parts/{part['id']}/dispute\", bea, text=\"Nothing was sent\")\n    \n        case = f\"/support/cases/{dispute['id']}\"\n        call(\"POST\", case + \"/take\", sam)\n        call(\"POST\", case + \"/hand-over\", sam, user_id=call(\"GET\", \"/me\", sue)[\"id\"],\n             note=\"This buyer is probably lying\")\n    \n        for_buyer = str(call(\"GET\", f\"/orders/{order['id']}/timeline\", bea))\n        for_shop = str(call(\"GET\", f\"{shop}/orders/{part['id']}\", owner)[\"timeline\"])\n>       assert \"probably lying\" not in for_buyer, \"The buyer reads the note for the colleague\"\nE       AssertionError: The buyer reads the note for the colleague\nE       assert 'probably lying' not in \"[{'part_id'...05:07:31Z'}]\"\nE         \nE         'probably lying' is contained here:\nE            buyer is probably lying', 'at': '2026-12-24T05:07:31Z'}]\nE         ?           ++++++++++++++\n\ntests/test_file.py:43: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_10.py",
+      "title": "An export link keeps showing the sales of a shop to a manager who was made a packer.",
+      "buggy": "fail",
+      "found": [
+        1
+      ],
+      "kind": "found",
+      "detail": "_the_role_of_its_maker(client, new_user):\n        def call(method, url, who, **body):\n            response = client.request(method, \"/api\" + url, headers=who, json=body)\n            if response.status_code >= 300:\n                raise RuntimeError(f\"{method} {url}: {response.status_code} {response.text[:300]}\")\n            return response.json() if response.content else None\n    \n        owner, mia = new_user(), new_user(\"mia@example.com\", \"Correct-horse-9\")\n        shop = f\"/shops/{call('POST', '/shops', owner, name='Lamps')['id']}\"\n        invitation = call(\"POST\", shop + \"/invitations\", owner, email=\"mia@example.com\", role=\"manager\")\n        call(\"POST\", f\"/invitations/{invitation['id']}/accept\", mia)\n        link = call(\"POST\", shop + \"/exports\", mia, kind=\"products_sold\")[\"url\"]\n        if client.get(link).status_code != 200:\n            raise RuntimeError(\"The link should work for a manager\")\n    \n        call(\"PATCH\", f\"{shop}/team/{call('GET', '/me', mia)['id']}\", owner, role=\"packer\")\n        report = client.get(f\"/api{shop}/reports/sales\", headers=mia)\n        if report.status_code != 403:\n            raise RuntimeError(\"A packer should not see the sales report\")\n    \n        status = client.get(link).status_code\n>       assert status in (401, 403, 404, 410), f\"The link of a packer still shows the sales: {status}\"\nE       AssertionError: The link of a packer still shows the sales: 200\nE       assert 200 in (401, 403, 404, 410)\n\ntests/test_file.py:31: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "pass",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "file": "test_11.py",
+      "title": "The product page counts pieces in warehouses that are turned off, which nobody can buy.",
+      "buggy": "fail",
+      "found": [
+        12
+      ],
+      "kind": "found",
+      "detail": "ner, name=\"North\", country=\"CH\")[\"id\"]\n        call(\"PUT\", shop + \"/shipping-rates/CH\", owner, base_cents=0)\n        product_id = call(\"POST\", shop + \"/products\", owner, title=\"Lamp\")[\"id\"]\n        product = f\"{shop}/products/{product_id}\"\n        variant = call(\"POST\", product + \"/variants\", owner, sku=\"L\", price_cents=1000)[\"variants\"][0][\"id\"]\n        call(\"PATCH\", product, owner, status=\"active\")\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=main, quantity=3)\n        call(\"POST\", f\"{shop}/variants/{variant}/receive\", owner, warehouse_id=north, quantity=4)\n        call(\"PATCH\", f\"{shop}/warehouses/{north}\", owner, active=False)\n    \n        shown = call(\"GET\", f\"/products/{product_id}\", None)[\"variants\"][0][\"available\"]\n        if shown < 1:\n            raise RuntimeError(\"The pieces in the active warehouse should be for sale\")\n        address = call(\"POST\", \"/addresses\", bea, **HOME)[\"id\"]\n        call(\"POST\", \"/cart/items\", bea, variant_id=variant, quantity=shown)\n        order = client.post(\"/api/checkout\", headers=bea, json={\"address_id\": address})\n>       assert order.status_code == 201, (\n            f\"The page says that {shown} are available, but ordering them gives {order.text[:200]}\")\nE       AssertionError: The page says that 7 are available, but ordering them gives {\"detail\":\"There is not enough of Lamp\"}\nE       assert 409 == 201\nE        +  where 409 = <Response [409 Conflict]>.status_code\n\ntests/test_file.py:36: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass"
+      ]
+    },
+    {
+      "file": "test_12.py",
+      "title": "Goods from a later parcel cannot be sent back if the first parcel arrived more than 30 days ago.",
+      "buggy": "fail",
+      "found": [
+        11
+      ],
+      "kind": "found",
+      "detail": "\"])\n    \n        def deliver(line_id):\n            parcel = call(\"POST\", f\"{shop}/orders/{part['id']}/shipments\", owner,\n                          lines=[{\"line_id\": line_id, \"quantity\": 1}])\n            call(\"POST\", f\"/shipments/{parcel['id']}/arrived\", bea)\n    \n        deliver(first)\n        # Make the first parcel 31 days older.\n        con = sqlite3.connect(str(db_path))\n        try:\n            days = 31 * 86400\n            con.execute(\"UPDATE orders SET created_at = created_at - ?, expires_at = expires_at - ?, \"\n                        \"paid_at = paid_at - ?\", (days, days, days))\n            con.execute(\"UPDATE shipments SET sent_at = sent_at - ?, delivered_at = delivered_at - ?\",\n                        (days, days))\n            con.execute(\"UPDATE shop_orders SET delivered_at = delivered_at - ?\", (days,))\n            con.commit()\n        finally:\n            con.close()\n        deliver(second)\n    \n        answer = client.post(f\"/api/parts/{part['id']}/returns\", headers=bea,\n                             json={\"reason\": \"Too big\", \"lines\": [{\"line_id\": second, \"quantity\": 1}]})\n>       assert answer.status_code == 201, (\n            f\"The goods arrived today, but cannot be sent back: {answer.status_code} {answer.text[:200]}\")\nE       AssertionError: The goods arrived today, but cannot be sent back: 409 {\"detail\":\"The time for returns is over\"}\nE       assert 409 == 201\nE        +  where 409 = <Response [409 Conflict]>.status_code\n\ntests/test_file.py:58: AssertionError",
+      "clean": "pass",
+      "only_fixed": [
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "fail",
+        "pass",
+        "fail"
+      ]
+    }
+  ],
+  "reported": 12,
+  "scored": true
+}
