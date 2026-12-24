@@ -108,5 +108,6 @@ Each run writes a `report.html` that updates while the agents work. All commands
 - It builds small FastAPI and SQLite sites for learning, not for real customers. Payments are always simulated.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.
 - Finding no bugs does not prove that a site is safe.
+- Passing tests do not prove that a repair is good, so a person must read it. In the print shop run the Fixer stopped storing the full card number, but it still stored a slow, salted hash made from the card number and the security code. All tests passed. Keeping only the last four digits, as the clean shop does, is better. See [V5_REPORT.md](V5_REPORT.md), section 5.
 
 Built with Python, Docker, pytest, Playwright, FastAPI and Claude Code. MIT licence, see [LICENSE](LICENSE).
