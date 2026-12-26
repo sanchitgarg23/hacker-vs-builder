@@ -151,3 +151,15 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All tests pass: 162 of 162; all 3 fingerprints match
 
 **Next:** step 2, the design judge. It is a new agent, so the owner must agree first. Then step 3 (stronger hunter) and step 4 (the owner's own project, which also needs a yes). They are in `LATER.md`. Nothing is pushed.
+
+# The design judge (step 2 of 4), 2026-12-27
+
+- [x] The owner agreed to the new agent, `design-judge.md`. No existing agent was changed.
+- [x] `design.py` and `browser_files/pictures.py`: pictures on desktop and phone, 10 checks, points counted by code
+- [x] `run.py`: a weak design goes back to the Builder, twice at most; clearly worse or broken versions never stay
+- [x] "How it looks" on each site's page, with pictures, points and what the judge would change. Looked at on desktop and phone.
+- [x] Real judge on copies of the two marketplaces: the basic one got 60 of 100, the rebuilt one 75 and, in a second look, 70. Neither passes.
+- [x] All tests pass: 174 of 174; all 3 fingerprints match
+- [ ] **Not proven yet: that a real Builder makes a real site better after a return.** The one live trial ended after about 9 minutes, because the disk was full and Docker stopped. With stand-in agents the loop works. It was not repeated, because 91% of the 5-hour Claude limit was used.
+
+**Next:** when the limit has reset and at least 10 GB of disk are free, improve a site through "What is wrong or missing?" and compare its points before and after. Then step 3 (stronger hunter) and step 4 (the owner's own project; not started, and it needs a yes because it widens rule 5 in `CLAUDE.md`). Nothing is pushed: there is no GitHub repository for this project yet.

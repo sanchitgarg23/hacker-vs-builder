@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import browser
+import design
 import referee
 import replay
 from report import counts, write_report
@@ -76,6 +77,10 @@ FIX_TRIES = 2
 
 class Stop(Exception):
     """The run cannot go on. The message is for the person at the keyboard."""
+
+
+class NotBuilt(Stop):
+    """The Builder could not make a version that passes everything."""
 
 
 # ---------- What the owner said before ----------
@@ -321,6 +326,11 @@ class Run:
                 shutil.copy(browser.RULES, folder)
                 yield folder
                 return
+            if agent == design.NAME:  # neither does somebody who judges the look
+                (folder / ".claude/agents").mkdir(parents=True)
+                shutil.copy(HERE / ".claude/agents" / f"{agent}.md", folder / ".claude/agents")
+                yield folder
+                return
             prepare_folder(folder, self.site, agent)
             if any(is_browser_test(self.bug_file(finding)) for finding in [*bugs, *new_tests]):
                 shutil.copy(browser.RULES, folder)
@@ -353,6 +363,7 @@ class Run:
         with self.workspace(BUILDER) as folder:
             self.construct(folder, prompt, f"You are building this site: {self.task}")
             self.state["built"] = True
+            self.state["design_left"] = design.RETURNS
             self.say("The site is built and its feature tests pass")
 
     def improve(self):
@@ -378,15 +389,106 @@ class Run:
             ), task + "You are making that change.", fixed)  # fmt: skip
         self.state.setdefault("changes", []).append(wish)
         self.state["change"] = ""
+        self.state["design_left"] = design.RETURNS
         self.say("The site is changed, and its feature tests pass")
 
-    def construct(self, folder, prompt, task, fixed=()):
+    # Judging the design
+
+    def polish(self):
+        """Show the site to the design judge, and send it back to the Builder until it passes or the limit is reached."""
+        best = None
+        with tempfile.TemporaryDirectory(prefix="hvb-design-") as name:
+            before = Path(name).resolve()
+            while (left := self.state.get("design_left")) is not None:
+                review = self.look(best["fix"] if best else [])
+                if not review:
+                    self.say("The design has no score this time. The run goes on without it")
+                    break
+                if best and review["score"] < best["score"] - design.WOBBLE:
+                    self.restore(before)
+                    review["thrown_away"] = True
+                    self.say(f"The new design has only {review['score']} of 100 points, so the earlier one is back")
+                    break
+                if review["passed"]:
+                    self.say(f"The design passes with {review['score']} of 100 points")
+                    break
+                if not left:
+                    self.say(f"The design has {review['score']} of 100 points and does not pass, but the limit of {design.RETURNS} returns is reached")
+                    break
+                best = review
+                self.set_aside(before)
+                self.state["design_left"] = left - 1
+                self.say(f"The design has {review['score']} of 100 points and needs {design.PASS}. It goes back to the Builder "
+                         f"({design.RETURNS - left + 1} of at most {design.RETURNS} times)")  # fmt: skip
+                try:
+                    self.redesign(review)
+                except NotBuilt:
+                    self.say("The Builder could not improve the design without breaking something, so the earlier one stays")
+                    break
+            self.state["design_left"] = None
+            self.save()
+
+    def look(self, asked):
+        """One look of the design judge, at new pictures. None if there is no usable answer."""
+        looks = self.state.setdefault("design", [])
+        number = len(looks) + 1
+        self.say("Design judge is looking at the site on desktop and phone")
+        pictures = self.site / "design" / f"look_{number}"
+        views, problems = design.take_pictures(self.site, pictures)
+        if not views:
+            self.say("The pictures could not be taken")
+            return None
+        prompt = design.prompt(self.state["idea"], self.state.get("needs", ""), views, problems, asked)
+        for _ in range(2):
+            with self.workspace(design.NAME) as folder:
+                shutil.copytree(pictures, folder / "pictures")
+                log = self.site / f"design_{number}.jsonl"
+                self.ask(design.NAME, prompt, folder, browser_options(self.site, folder, log, "mcp__browser__use_site"))
+                review = design.read_review(folder / "design.json")
+            if review:
+                looks.append({"look": number, **review, "views": views})
+                self.save()
+                return looks[-1]
+            self.say("The design judge's answer could not be used")
+        return None
+
+    def redesign(self, review):
+        fixed = self.with_status("fixed")
+        with self.workspace(BUILDER, bugs=fixed) as folder:
+            if self.state.get("needs"):
+                (folder / "NEEDS.md").write_text(self.state["needs"])
+            shutil.copytree(self.site / "design" / f"look_{review['look']}", folder / "pictures")
+            task = (
+                f"The site in app/ was built from this idea: {self.task}\n\n"
+                "Its server and its functions pass all tests. A strict design judge looked at it on desktop and on phone, and "
+                f"the design does not pass yet.\n\n{design.complaints(review)}\n\n"
+            )
+            self.construct(folder, task + (
+                "The judge's pictures are in pictures/. Look at them and at the site first. Find what is behind each point and "
+                "repair it everywhere, not only in the place that is named. Keep what already got 2 points.\n\n"
+                "Change the design, not what the site does: everything in NEEDS.md must still work, and the tests in tests/ and "
+                "bugs/ must still pass. Touch the server only where the page really needs it."
+            ), task + "You are improving the design.", fixed, tries=2)  # fmt: skip
+
+    def set_aside(self, folder):
+        for part in ("app", "tests"):
+            shutil.rmtree(folder / part, ignore_errors=True)
+            shutil.copytree(self.site / part, folder / part, ignore=shutil.ignore_patterns("__pycache__"))
+        (folder / "NEEDS.md").write_text(self.state.get("needs", ""))
+
+    def restore(self, folder):
+        self.adopt(folder / "app")
+        shutil.rmtree(self.site / "tests", ignore_errors=True)
+        shutil.copytree(folder / "tests", self.site / "tests")
+        self.state["needs"] = (folder / "NEEDS.md").read_text()
+
+    def construct(self, folder, prompt, task, fixed=(), tries=BUILD_TRIES):
         """Let the Builder work until everything passes. Only then does its work reach the real site."""
         (folder / "app").mkdir(exist_ok=True)
         shutil.copy(GOOGLE_LOGIN, folder / "app")
         log = self.site / f"builder_{datetime.now():%Y%m%d-%H%M%S}.jsonl"
-        for attempt in range(1, BUILD_TRIES + 1):
-            self.say(f"Builder is working (try {attempt} of {BUILD_TRIES})")
+        for attempt in range(1, tries + 1):
+            self.say(f"Builder is working (try {attempt} of {tries})")
             self.ask(BUILDER, prompt, folder, browser_options(folder, folder, log, "mcp__browser__use_site"))
             problems = self.check_build(folder, fixed)
             if not problems:
@@ -409,7 +511,7 @@ class Run:
                 "test_contract.py is the referee's own test of CONTRACT.md, and test_page.py opens the page in a browser.\n\n"
                 + problems
             )
-        raise Stop(f"The builder could not make a working site in {BUILD_TRIES} tries. See report.html.")
+        raise NotBuilt(f"The builder could not make a working site in {tries} tries. See report.html.")
 
     def adopt(self, app):
         """Put a tested app folder in the place of the real one."""
@@ -665,6 +767,7 @@ class Run:
             self.build()
         if self.state.get("change"):
             self.improve()
+        self.polish()
         self.check_features()
         bad = [name for name, result in self.state["features"].items() if result != "pass"]
         if bad:
@@ -767,6 +870,7 @@ def write_project(site, idea):
         "- `data/site.db`: the SQLite database. It appears when the site is opened for the first time.\n"
         "- `tests/`: the feature tests. `bugs/`: a test for each reported bug, if there are any.\n"
         "- `report.html`: what the attack found. `replay/`: the site before and after each fix, so the old bugs are still in it.\n"
+        "- `design/`: the pictures that the design judge looked at.\n"
         "- `site.env`: your settings, such as the owner's login. Do not share this file or `data/`.\n\n"
         "## Run it without Hacker vs Builder\n\n"
         "AI wrote this code. Hacker vs Builder opens it in a sealed container. These commands run it directly on your "

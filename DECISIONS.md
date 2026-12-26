@@ -153,3 +153,15 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **"Refused" is said only if the fixed site really refuses.** Many repairs make the site do the right thing instead, and then the page says that.
 - **Not possible:** bugs from before today, and bugs of the Browser Tester, because their tests click in a page instead of sending requests. The page says so.
 - **The marketplace's three bugs of today** got their old version from a copy made while the Hunter was attacking, before the repair. The replay proves it is the right one: each test fails on it and passes on the repaired site.
+
+## The design judge, 2026-12-27
+
+- **The owner said yes to this new agent.** `design-judge.md` is a new file. No existing agent was changed.
+- **Plain code does what plain code can do:** it takes the pictures, measures sideways scrolling, counts the points and decides who passes. The judge only gives 0, 1 or 2 points for each of 10 fixed checks, with a reason. An answer with a missing check or other points does not count.
+- **80 of 100, and no 0.** So at most four checks may be only "so-so", and a site that is unusable on a phone never passes.
+- **At most 2 returns to the Builder,** because each one costs a lot of a Pro plan. After that the run goes on, and the page says that the design does not pass. A weak design never stops the attack.
+- **A new design that is clearly worse is thrown away,** and one that breaks a test never reaches the site. "Clearly" means more than 5 points, because the same marketplace got 75 points in one look and 70 in the next.
+- **The judge does not see the code,** like the Browser Tester. It uses the site itself for what the pictures cannot show, such as the cart and the seller's area.
+- **Which views are pictured:** the start page, the login, then the page of one item of each kind, then other views, 6 at most. Views with the same text count once. Sites without addresses after `#` get only their start page, and the judge clicks through the rest.
+- **It is an opinion.** The page says so.
+- **Sites from before today** are judged when the owner next improves them, not before, because it changes the site.

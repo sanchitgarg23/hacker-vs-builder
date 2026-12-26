@@ -24,12 +24,14 @@ import webbrowser
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+import design
 import referee
 import replay
 from report import counts
@@ -41,7 +43,7 @@ LONGEST_AGENT = 31 * 60  # seconds; a run that saved nothing for longer than thi
 LOW_DISK_GB = 5
 PAGE_RULES = (
     "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; "
-    "img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+    "img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 )
 
 
@@ -342,9 +344,18 @@ def make_app():
             "agents": [{k: a.get(k) for k in ("agent", "round", "ok", "seconds", "summary")} for a in saved["agents"]],
             "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
             "needs": saved.get("needs", ""), "changes": saved.get("changes", []), "change": saved.get("change", ""),
+            "design": saved.get("design", []), "design_checks": design.CHECKS, "design_pass": design.PASS,
             "behind": behind(folder),
             "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
         }  # fmt: skip
+
+    @app.get("/api/picture/{site}/{look}/{size}/{number}")
+    def picture(site: str, look: int, size: Literal["desktop", "phone"], number: int):
+        """One of the pictures that the design judge looked at."""
+        file = folder_of(site) / "design" / f"look_{look}" / f"{size}_{number}.jpg"
+        if not file.is_file():
+            raise HTTPException(404, "There is no such picture.")
+        return FileResponse(file, media_type="image/jpeg")
 
     @app.post("/api/start", status_code=202)
     def start(wish: Start):

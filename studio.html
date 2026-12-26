@@ -123,6 +123,10 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .learned { list-style: none; margin: 16px 0 0; padding: 0; border-top: 3px solid var(--ink); }
 .learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
 .learned button { flex: none; }
+.marks b { font-size: 34px; line-height: 1; } .marks b.b { color: var(--blue-text, var(--blue)); } .marks b.r { color: var(--red-text); } .looks { padding-left: 1.4em; margin: 10px 0; }
+.shots { display: flex; gap: 10px; overflow-x: auto; margin: 14px 0; padding-bottom: 6px; } .shot { flex: none; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.shot.desktop { width: 260px; height: 190px; } .shot.phone { width: 110px; height: 220px; } .shot:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.checks td { vertical-align: top; } .checks td:first-child span { display: block; font-size: 14px; } .checks td:last-child { white-space: nowrap; font-weight: 700; } .checks .p0 { color: var(--red-text); }
 .hack { background: var(--red); border-color: var(--red); color: #fff; } .hack:hover:not(:disabled) { background: #b80023; border-color: #b80023; }
 .stage:not(:empty) { margin: 14px 0 20px; } .bug .stage h3 { font-size: 18px; margin-top: 22px; }
 .story { margin: 10px 0 0; padding: 0 0 0 1.6em; } .story li { padding: 8px 0 8px 6px; border-bottom: 1px solid var(--line); transition: opacity .35s, transform .35s; } .story li::marker { font-weight: 700; }
@@ -246,6 +250,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   <div class="two">
     <div>
       <section><h2>What the attack found</h2><div id="bugs"></div><div id="checked"></div></section>
+      <section id="design" class="later" hidden></section>
       <section id="promises" class="later" hidden></section>
     </div>
     <div>
@@ -352,7 +357,7 @@ function drawHome() {
 
 /* ---------- One run ---------- */
 const stepOf = text =>
-  /Builder is|site is not ready|site is built|Referee is testing the site|site is changed/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
+  /Builder is|site is not ready|site is built|Referee is testing the site|site is changed|[Dd]esign|pictures could not/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
   : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs/.test(text) ? 4 : null;
 
 function drawRun() {
@@ -412,6 +417,9 @@ function drawRun() {
       run.needs ? list(run.needs.split("\n").filter(l => /^\s*[-*] /.test(l)).map(l => l.replace(/^\s*[-*] /, "").replace(/\*\*|`/g, ""))) : null].filter(Boolean));
   });
 
+  $("design").hidden = !run.design.length;
+  draw("design", [run.site, run.design], () => $("design").replaceChildren(...designOf()));
+
   $("behind").hidden = !run.built;
   draw("behind", [run.site, run.behind], () => {
     const { files, addresses, tables } = run.behind, rows = tables.some(t => t.rows != null);
@@ -450,7 +458,7 @@ function drawRun() {
   draw("log", [run.site, run.log, run.agents.length], () => {
     const list = el("ol", { className: "log", tabIndex: 0, ariaLabel: "Log of the run" });
     const rows = run.log.length ? run.log.map(l => { const m = l.match(/^\[([\d:]+)\] (.*)$/); return m ? [m[1], m[2]] : ["", l]; })
-      : run.agents.map(a => [clock(a.seconds), `Round ${a.round}: ${AGENTS[a.agent] || a.agent[0].toUpperCase() + a.agent.slice(1).replace("-v6", "")} ${a.ok ? "finished" : "did not finish"}`]);
+      : run.agents.map(a => [clock(a.seconds), `Round ${a.round}: ${AGENTS[a.agent] || a.agent[0].toUpperCase() + a.agent.slice(1).replace("-v6", "").replace("-", " ")} ${a.ok ? "finished" : "did not finish"}`]);
     list.append(...rows.map(([time, text]) => el("li", {}, el("time", { textContent: time }), el("span", { textContent: text }))));
     $("log").replaceChildren(rows.length ? list : el("p", { className: "empty soft", textContent: "Nothing yet." }));
     list.scrollTop = list.scrollHeight;
@@ -487,6 +495,23 @@ function drawRun() {
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
 $("to-settings").onclick = () => $("settings").querySelector("input").focus();
+/* ---------- How it looks ---------- */
+const CHECK_NAMES = { first_look: "First look", character: "Character", layout: "Layout", phone: "Phone", type: "Text", colour: "Colour", pictures: "Pictures", consistency: "Consistency", content: "Content", tasks: "Forms and tasks" };
+function designOf() {
+  const looks = run.design, kept = looks.filter(l => !l.thrown_away).at(-1) || looks.at(-1), points = ["Weak", "So-so", "Good"];
+  const shot = (view, size) => {
+    const src = `/api/picture/${encodeURIComponent(run.site)}/${kept.look}/${size}/${view.picture.match(/\d+/)[0]}`;
+    return el("a", { href: src, target: "_blank", rel: "noopener", className: "shot " + size }, el("img", { src, loading: "lazy", alt: `${view.address} on ${size}` }));
+  };
+  const row = size => el("div", { className: "shots" }, ...kept.views.filter(v => v.picture.startsWith(size)).map(v => shot(v, size)));
+  return [el("h2", { textContent: "How it looks" }),
+    el("p", { className: "marks" }, el("b", { className: kept.passed ? "b" : "r", textContent: kept.score }), ` of 100. ${kept.passed ? "The design passes." : `It does not pass: it needs ${run.design_pass}, and no weak check.`}`),
+    el("p", { className: "soft", textContent: "The design judge looked at these pictures and used the site itself. The points are its opinion, not a proof like the tests." }),
+    looks.length > 1 ? el("ol", { className: "looks" }, ...looks.map(l => el("li", {}, el("b", { textContent: `${l.score} of 100` }), l.thrown_away ? ", worse than before, so it was thrown away" : l.passed ? ", passes" : l === looks.at(-1) ? ", does not pass" : ", sent back to the Builder"))) : null,
+    row("desktop"), row("phone"),
+    el("table", { className: "tables checks" }, el("tbody", {}, ...kept.checks.map(c => el("tr", {}, el("td", {}, el("b", { textContent: CHECK_NAMES[c.check] || c.check }), el("span", { className: "soft", textContent: c.why })), el("td", { className: "p" + c.points, textContent: points[c.points] }))))),
+    kept.fix.length ? el("details", {}, el("summary", { textContent: "What the judge would still change" }), el("ul", { className: "plain-list" }, ...kept.fix.map(t => el("li", { textContent: t })))) : null].filter(Boolean);
+}
 /* ---------- Watch the hack ---------- */
 let watched = {};
 /* The button and the replay below it. They are kept, so that a new drawing of the list does not stop a replay. */
