@@ -130,3 +130,14 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All tests pass: 137 of 137, 3 of them new; fingerprints match
 
 **DONE. Nothing is pushed.**
+
+# A maker that aims higher and learns from the owner, 2026-12-27
+
+- [x] `builder-v6.md`: lists what real sites of this kind need, builds all of it, and looks at its page in a browser
+- [x] "What is wrong or missing?" on each site's page, remembered for new sites if wanted (`--change`, `--remember`)
+- [x] Google login as one supplied, tested file. Tested with a stand-in for Google; a site's container reaches the real Google. **Not tested: a login with real Google keys,** which only the owner can make.
+- [x] "Behind this site" (server and database) and "Show the files"; each site's folder is a complete project
+- [x] The marketplace improved through the new box: passed on the Builder's first try after 24 minutes, then attacked for one round: 3 bugs found, proven and fixed, 0 false alarms. Looked at on desktop and phone; card, login and Google account checks repeated on a copy.
+- [x] All tests pass: 156 of 156; all 3 fingerprints match
+
+**DONE. Nothing is pushed.**
