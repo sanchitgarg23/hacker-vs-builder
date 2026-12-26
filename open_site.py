@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import referee
+from run import SITES
 
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
@@ -22,7 +23,8 @@ try:
     image = referee.prepare()
 except referee.DockerProblem as problem:
     sys.exit(str(problem))
-settings = ["--env-file", str(site / "site.env")] if (site / "site.env").is_file() else []
+files = [file for file in (SITES / "google.env", site / "site.env") if file.is_file()]  # all sites share Google's keys
+settings = [part for file in files for part in ("--env-file", str(file))]
 data = site / "data"
 data.mkdir(exist_ok=True)
 print(f"Open http://localhost:{port} (Ctrl-C stops it)", flush=True)

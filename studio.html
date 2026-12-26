@@ -54,7 +54,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--blue); outline: 
 .chips button { font-size: 14px; font-weight: 500; border: 1px solid var(--line); padding: 0 12px; border-radius: 22px; }
 details.more { border-top: 1px solid var(--line); margin-bottom: 14px; }
 details.more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-details.more summary::before, .bug summary::before { content: "+"; width: 1.2em; font-weight: 700; flex: none; }
+details > summary::before { content: "+"; width: 1.2em; font-weight: 700; flex: none; }
 details[open] > summary::before { content: "–"; }
 .option { display: flex; gap: 12px; padding: 8px 0; align-items: flex-start; }
 .option input[type=checkbox] { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--blue); flex: none; }
@@ -118,6 +118,18 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .log li { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; padding: 5px 0; overflow-wrap: anywhere; }
 .log time { color: var(--soft); font-variant-numeric: tabular-nums; }
 #checked h3 { font-size: 19px; margin: 32px 0 4px; } #checked .full { margin-top: 12px; }
+.wish { border: 3px solid var(--ink); border-radius: 6px; padding: 18px; margin-top: 28px; } .wish > label { display: block; margin-bottom: 10px; }
+.wish textarea { min-height: 84px; } .later { margin-top: 44px; }
+.learned { list-style: none; margin: 16px 0 0; padding: 0; border-top: 3px solid var(--ink); }
+.learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
+.learned button { flex: none; }
+.path { font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; margin-top: 4px; }
+.settings details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.plain-list { margin: 12px 0 0; padding-left: 1.2em; } .plain-list li { margin: 6px 0; overflow-wrap: anywhere; }
+.tables { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; } .tables th, .tables td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.tables th { border-bottom: 3px solid var(--ink); } .tables :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+#behind ul { font: 13px/1.6 ui-monospace, Menlo, monospace; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.steps { padding-left: 1.2em; margin: 8px 0; font-size: 15px; } .steps code { overflow-wrap: anywhere; font: 13px ui-monospace, Menlo, monospace; }
 .settings { margin-bottom: 40px; } .settings label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; overflow-wrap: anywhere; }
 .settings button { margin-top: 14px; }
 footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px; color: var(--soft); }
@@ -191,6 +203,11 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
       <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
     </svg>
   </div></section>
+  <section class="band block" id="learned" hidden><div class="in">
+    <h2>What it learned from you</h2>
+    <p class="soft">You found this wrong with earlier sites. Every new site is built with it in mind.</p>
+    <ul class="learned" id="lessons"></ul>
+  </div></section>
   <section class="band block"><div class="in">
     <h2>Your sites</h2>
     <p class="warn" id="disk" hidden></p>
@@ -209,11 +226,21 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   <ol class="track" id="track"></ol>
   <p class="now" id="now" role="status"></p>
   <p class="soft" id="hint" hidden>This site has settings of its own, such as an owner's login. <button class="text" id="to-settings">Set them before you open it</button></p>
+  <form class="wish" id="wish" hidden>
+    <label for="change"><b>What is wrong or missing?</b> Say it in your own words. The Builder changes the site, and then it is attacked again.</label>
+    <textarea id="change" maxlength="3000" placeholder="The look is boring, and I miss product pages with reviews."></textarea>
+    <div class="option"><input type="checkbox" id="remember" checked><label for="remember">Remember this for every new site<small>You can remove it again on the start page.</small></label></div>
+    <div class="go"><button class="main" id="improve">Improve the site</button><span class="soft">Your saved data in the site stays.</span></div>
+  </form>
   <dl class="score" id="score"></dl>
   <div class="two">
-    <section><h2>What the attack found</h2><div id="bugs"></div><div id="checked"></div></section>
+    <div>
+      <section><h2>What the attack found</h2><div id="bugs"></div><div id="checked"></div></section>
+      <section id="promises" class="later" hidden></section>
+    </div>
     <div>
       <section class="settings" id="settings" hidden></section>
+      <section class="settings" id="behind" hidden></section>
       <section><h2>What happened</h2><div id="log"></div></section>
     </div>
   </div>
@@ -298,6 +325,9 @@ function drawHome() {
   $("build").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Build and attack it";
   $("disk").hidden = !all.low_disk;
   $("disk").textContent = all.low_disk ? `Only ${all.low_disk} GB is free on this Mac. Docker can crash when the disk is full, so free some space before a long run.` : "";
+  $("learned").hidden = !all.lessons.length;
+  draw("lessons", all.lessons, () => $("lessons").replaceChildren(...all.lessons.map(text => el("li", {}, el("span", { textContent: text }),
+    el("button", { className: "text", textContent: "Forget", ariaLabel: "Forget: " + text, onclick: async () => { try { await call("/api/forget", { text }); } catch (error) { $("start-error").textContent = error.message; } refresh(); } })))));
   draw("sites", [all.sites, showAll], () => {
     if (!all.sites.length) { $("sites").replaceChildren(el("p", { className: "empty soft", textContent: "Nothing here yet. Your first site will appear as soon as you start it." })); return; }
     const list = el("ul", { className: "sites" });
@@ -312,7 +342,7 @@ function drawHome() {
 
 /* ---------- One run ---------- */
 const stepOf = text =>
-  /Builder is|site is not ready|site is built/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
+  /Builder is|site is not ready|site is built|Referee is testing the site|site is changed/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
   : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs/.test(text) ? 4 : null;
 
 function drawRun() {
@@ -329,6 +359,7 @@ function drawRun() {
       if (shown) parts.push(el("a", { className: "button", href: `http://localhost:${shown.port}/`, target: "_blank", rel: "noopener", textContent: "Go to the open site" }),
         el("button", { className: "text", textContent: "Close it", onclick: () => act("/api/close", {}) }));
       else if (run.built) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
+      if (run.built) parts.push(el("button", { textContent: "Show the files", onclick: () => act("/api/files", { site: run.site }) }));
       if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
         onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2 }, "r-error") }));
     }
@@ -359,6 +390,31 @@ function drawRun() {
       : run.counts.open ? `${many(run.counts.open, "bug")} could not be fixed. Attack it again to give the Fixer another try.`
       : run.counts.proven ? `Finished. ${run.counts.proven === 1 ? "The bug" : `All ${run.counts.proven} bugs`} found ${run.counts.proven === 1 ? "is" : "are"} fixed, and all feature tests pass.` : run.findings.length ? "Finished. Problems were reported, but none of them was a real bug." : "Finished. The attack found no bugs, so there was nothing to prove or fix.")]));
 
+  $("wish").hidden = live || run.status === "elsewhere" || !run.built;
+  $("improve").disabled = busy; $("improve").textContent = busy ? "Another run is still going" : "Improve the site";
+
+  $("promises").hidden = !run.needs && !run.changes.length;
+  draw("promises", [run.site, run.needs, run.changes], () => {
+    const list = texts => el("ul", { className: "plain-list" }, ...texts.map(t => el("li", { textContent: t })));
+    $("promises").replaceChildren(...[run.changes.length ? el("h2", { textContent: "What you asked to change" }) : null, run.changes.length ? list(run.changes) : null,
+      run.needs ? el("h2", { textContent: "What this site promises", className: run.changes.length ? "later" : "" }) : null,
+      run.needs ? el("p", { className: "soft", textContent: "The Builder wrote this list first. The Hunter checks the site against it." }) : null,
+      run.needs ? list(run.needs.split("\n").filter(l => /^\s*[-*] /.test(l)).map(l => l.replace(/^\s*[-*] /, "").replace(/\*\*|`/g, ""))) : null].filter(Boolean));
+  });
+
+  $("behind").hidden = !run.built;
+  draw("behind", [run.site, run.behind], () => {
+    const { files, addresses, tables } = run.behind, rows = tables.some(t => t.rows != null);
+    const more = (title, items) => el("details", {}, el("summary", { textContent: title }), el("ul", {}, ...items.map(t => el("li", { textContent: t }))));
+    $("behind").replaceChildren(el("h2", { textContent: "Behind this site" }),
+      el("p", { className: "soft", textContent: `A Python server and a page with ${many(files.reduce((n, f) => n + f.lines, 0), "line")} of code, and a SQLite database with ${many(tables.length, "table")}.` }),
+      el("p", { className: "soft", textContent: "The files stay in this folder until you delete it:" }), el("p", { className: "path", textContent: run.behind.folder }),
+      el("table", { className: "tables" }, el("thead", {}, el("tr", {}, el("th", { textContent: "Table in the database" }), el("th", { textContent: "Rows" }))),
+        el("tbody", {}, ...tables.map(t => el("tr", {}, el("td", { textContent: t.name }), el("td", { textContent: t.rows ?? "–" }))))),
+      ...[rows ? null : el("p", { className: "soft", textContent: "The database is filled when you open the site for the first time." })].filter(Boolean),
+      more(`${many(addresses.length, "address")}`.replace("addresss", "addresses") + " of the server", addresses), more("Files", files.map(f => `${f.name}, ${many(f.lines, "line")}`)));
+  });
+
   draw("score", run.counts, () => $("score").replaceChildren(...[["Bugs proven", "proven", "r"], ["Fixed", "fixed", "b"], ["Still open", "open", ""], ["False alarms", "false_alarms", ""]]
     .map(([label, key, colour]) => el("div", {}, el("dt", { textContent: label }), el("dd", { className: run.counts[key] ? colour : "", textContent: run.counts[key] })))));
 
@@ -384,7 +440,7 @@ function drawRun() {
   draw("log", [run.site, run.log, run.agents.length], () => {
     const list = el("ol", { className: "log", tabIndex: 0, ariaLabel: "Log of the run" });
     const rows = run.log.length ? run.log.map(l => { const m = l.match(/^\[([\d:]+)\] (.*)$/); return m ? [m[1], m[2]] : ["", l]; })
-      : run.agents.map(a => [clock(a.seconds), `Round ${a.round}: ${AGENTS[a.agent] || a.agent[0].toUpperCase() + a.agent.slice(1)} ${a.ok ? "finished" : "did not finish"}`]);
+      : run.agents.map(a => [clock(a.seconds), `Round ${a.round}: ${AGENTS[a.agent] || a.agent[0].toUpperCase() + a.agent.slice(1).replace("-v6", "")} ${a.ok ? "finished" : "did not finish"}`]);
     list.append(...rows.map(([time, text]) => el("li", {}, el("time", { textContent: time }), el("span", { textContent: text }))));
     $("log").replaceChildren(rows.length ? list : el("p", { className: "empty soft", textContent: "Nothing yet." }));
     list.scrollTop = list.scrollHeight;
@@ -408,7 +464,15 @@ function drawRun() {
         $("settings").querySelector("[role=status]").textContent = "Saved. Open the site to use them.";
       } catch (error) { note.textContent = error.message; }
     };
-    $("settings").replaceChildren(el("h2", { textContent: "Site settings" }), el("p", { className: "soft", textContent: "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), form);
+    const google = run.settings.some(s => s.name.startsWith("GOOGLE_"));
+    const step = (...parts) => el("li", {}, ...parts), code = text => el("code", { textContent: text });
+    const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener", textContent: text });
+    const help = google ? el("details", {}, el("summary", { textContent: "How to switch on Google login" }), el("ol", { className: "steps" },
+      step("Open ", link("https://console.cloud.google.com/auth/clients", "Google's page for clients"), ", sign in and choose or make a project."),
+      step("Create a client of the type ", el("b", { textContent: "Web application" }), "."),
+      step("Under authorized redirect URIs, add ", code("http://localhost:8000/auth/google/callback"), "."),
+      step("Copy the client ID and the client secret into the two Google fields here. You do this once: all your sites use them."))) : "";
+    $("settings").replaceChildren(el("h2", { textContent: "Site settings" }), el("p", { className: "soft", textContent: "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), help, form);
   });
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
@@ -418,6 +482,13 @@ async function act(path, body) {
   try { await call(path, body); } catch (error) { $("r-error").textContent = error.message; }
   refresh();
 }
+$("wish").onsubmit = async e => {
+  e.preventDefault();
+  const change = $("change").value.trim();
+  if (!change) { $("r-error").textContent = "Write what is wrong or missing first."; $("change").focus(); return; }
+  await begin({ site: run.site, change, remember: $("remember").checked, rounds: 1 }, "r-error");
+  if (!$("r-error").textContent) $("change").value = "";
+};
 async function openSite(e) {
   const button = e.currentTarget, tab = window.open("", "_blank");  // now, because browsers block it after waiting
   button.disabled = true; button.textContent = "Opening…"; $("r-error").textContent = "";

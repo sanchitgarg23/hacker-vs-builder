@@ -4,6 +4,7 @@ The first tests use the team of four, as in v1. The last ones use the one hunter
 """
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -57,7 +58,7 @@ def loop(tmp_path):
             )
             self.output = done.stdout + done.stderr
             assert done.returncode == code, self.output
-            found = list(sites.glob("*")) if sites.exists() else []
+            found = [p for p in sites.glob("*") if p.is_dir()] if sites.exists() else []
             self.site = found[0] if found else None
             self.state = json.loads((self.site / "results.json").read_text()) if found else None
             return self.state
@@ -157,8 +158,8 @@ def test_usage_limit_stops_cleanly_and_continue_goes_on(loop):
 
 def test_builder_gets_a_second_try_and_limits_hold(loop):
     tests = {f"tests/{p.name}": p.read_text() for p in (ROOT / "demo_store/tests").glob("test_*.py")}
-    loop.prepare("builder", {"app/main.py": BREAKS_LOGIN, "app/static/index.html": DEMO_PAGE, **tests}, call=1)
-    loop.prepare("builder", {"app/main.py": DEMO_MAIN}, call=2)
+    loop.prepare("builder-v6", {"app/main.py": BREAKS_LOGIN, "app/static/index.html": DEMO_PAGE, **tests}, call=1)
+    loop.prepare("builder-v6", {"app/main.py": DEMO_MAIN}, call=2)
     loop.prepare("access-hacker", {"new_tests/test_1.py": REAL_BUG})
     loop.prepare("logic-hacker", {f"new_tests/test_{n}.py": CORRECT for n in range(1, 7)})
     loop.prepare("input-hacker", {"new_tests/test_1.py": REAL_BUG})
@@ -167,7 +168,7 @@ def test_builder_gets_a_second_try_and_limits_hold(loop):
     loop.prepare("judge", {"verdicts.json": both}, call=2)
     loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
     loop.run("A store", "--rounds", "1")
-    assert "test_contract.py" in (loop.folder / "builder/prompt_2.txt").read_text()
+    assert "test_contract.py" in (loop.folder / "builder-v6/prompt_2.txt").read_text()
     status = loop.status()
     assert sum(name.startswith("r1_logic") for name in status) == 4
     assert status[FIRST] == "fixed" and status["r1_input_hacker_1"] == "duplicate"
@@ -228,14 +229,14 @@ def test_hunter_has_the_general_hunters_instructions():
 def test_everybody_gets_the_rules_of_a_new_site_but_not_of_a_demo(loop):
     files = {"app/main.py": DEMO_MAIN, "app/static/index.html": DEMO_PAGE,
              "tests/test_shop.py": "def test_page(client):\n    assert client.get('/').status_code == 200\n"}  # fmt: skip
-    loop.prepare("builder", files)
+    loop.prepare("builder-v6", files)
     loop.prepare("hunter", {"new_tests/test_1.py": REAL_BUG}, call=1)
     loop.prepare("judge", {"verdicts.json": [verdict("r1_hunter_1", "real")]})
     loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
     state = loop.run("A small shop", "--rounds", "1", team=False)
     assert loop.status() == {"r1_hunter_1": "fixed"}
     assert state["idea"] == "A small shop"
-    for agent in ("builder", "hunter", "judge", "fixer"):
+    for agent in ("builder-v6", "hunter", "judge", "fixer"):
         prompt = (loop.folder / agent / "prompt_1.txt").read_text()
         assert "A small shop\n\n" + state["rules"] in prompt and "6-digit code" in prompt, agent
 
@@ -244,3 +245,48 @@ def test_a_demo_has_no_added_rules(loop):
     state = loop.run("--demo", "--rounds", "1", team=False)
     assert state["rules"] == ""
     assert "6-digit code" not in (loop.folder / "hunter/prompt_1.txt").read_text()
+
+
+SMALL_TEST = "def test_page(client):\n    assert client.get('/').status_code == 200\n"
+
+
+def finished_site(loop, main=None):
+    """A site that the stand-in Builder made, without an attack that finds anything."""
+    loop.prepare("builder-v6", {"app/main.py": main or FIXED_MAIN, "app/static/index.html": DEMO_PAGE, "NEEDS.md": "- Orders can be repeated\n",
+                                "app/google_login.py": "raise SystemExit('changed')", "tests/test_shop.py": SMALL_TEST}, call=1)  # fmt: skip
+    return loop.run("A small shop", "--rounds", "1", team=False)
+
+
+def test_the_site_promises_what_it_needs_and_keeps_the_supplied_part(loop):
+    state = finished_site(loop)
+    assert state["needs"] == "- Orders can be repeated"
+    assert "The site promises to do all of this:\n- Orders can be repeated" in (loop.folder / "hunter/prompt_1.txt").read_text()
+    assert (loop.site / "app/google_login.py").read_text() == (ROOT / "site_parts/google_login.py").read_text()
+
+
+def test_owner_can_change_a_site_and_new_sites_remember_it(loop):
+    finished_site(loop)
+    page = DEMO_PAGE.replace("</title>", " 2</title>")
+    loop.prepare("builder-v6", {"app/static/index.html": page, "tests/test_new.py": SMALL_TEST}, call=2)
+    state = loop.run("--continue", str(loop.site), "--change", "The look is\nboring", "--remember", "--rounds", "1", team=False)
+    assert (state["changes"], state["change"]) == (["The look is\nboring"], "")
+    assert (loop.site / "app/static/index.html").read_text() == page
+    assert {f.name for f in (loop.site / "tests").glob("*.py")} == {"test_shop.py", "test_new.py"}
+    assert "- The look is boring" in (loop.folder / "hunter/prompt_2.txt").read_text()
+    assert json.loads((loop.site.parent / "lessons.json").read_text()) == ["The look is\nboring"]
+
+
+def test_a_change_that_loses_the_owners_data_is_thrown_away(loop):
+    finished_site(loop)
+    (loop.site / "data").mkdir()
+    sqlite3.connect(loop.site / "data/site.db").executescript("CREATE TABLE users(id INTEGER PRIMARY KEY, other TEXT)")
+    before = loop.main()
+    loop.prepare("builder-v6", {"app/main.py": FIXED_MAIN + "\n# new\n"}, call="any")
+    state = loop.run("--continue", str(loop.site), "--change", "More", "--rounds", "1", team=False, code=1)
+    assert "saved data" in loop.output and loop.main() == before
+    assert (state["change"], state.get("changes")) == ("More", None)
+
+
+def test_a_change_needs_a_site_and_a_text(loop):
+    loop.run("A shop", "--change", "More", code=2)
+    loop.run("--continue", "sites/x", "--change", " ", code=2)

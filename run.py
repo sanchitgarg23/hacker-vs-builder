@@ -3,6 +3,7 @@
     python run.py "An online store for handmade candles"
     python run.py --demo
     python run.py --continue sites/SITE_FOLDER
+    python run.py --continue sites/SITE_FOLDER --change "What is wrong or missing"
 
 One hunter looks for every kind of bug. Add --team to send four specialists instead.
 Add --browser to send the Browser Tester as well. It uses the page like a customer.
@@ -33,20 +34,11 @@ DEMO_IDEA = "A small online store with signup, login, logout, products and order
 HUNTER = ["hunter"]
 TEAM = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
 BROWSER_TESTER = "browser-tester"
+BUILDER = "builder-v6"
 TOOLS = "Read,Write,Edit,Glob,Grep"
 BROWSER_TOOLS = "mcp__browser__use_site,mcp__browser__try_test"
-MINUTES = {"builder": 30, "hunter": 30, "hunter-v5": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
+MINUTES = {"builder": 30, "builder-v6": 60, "hunter": 30, "hunter-v5": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
 MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "browser-tester": 8}  # everyone else: 4
-DESIGN = (
-    "Make the page look finished, as if a good designer made it for this one subject:\n"
-    "- Choose a few colours and a type style that fit the subject, with clear contrast. Use only fonts of the computer.\n"
-    "- Give the page a clear order: what the site offers comes first, and the main action is easy to see. "
-    "Show logging in and signing up only where they are needed.\n"
-    "- Show things as well-spaced cards or rows, not as bare tables and forms. Draw simple pictures with CSS or inline SVG.\n"
-    "- Design empty lists, waiting, success and errors too, close to where they happen.\n"
-    "- It must work on a phone 375 pixels wide without scrolling sideways, and with the keyboard. Label every field.\n"
-    "Working features and correct rules are more important than looks."
-)
 RULES = (
     "These rules hold for every site that has the thing they are about. If the idea clearly says otherwise, the idea wins.\n\n"
     "Paying by card. No real bank and no real money are involved, but it works like a real payment:\n"
@@ -68,14 +60,41 @@ RULES = (
     "- The page asks for a new password twice.\n"
     "- After 5 wrong passwords in a row for one email address, logging in with that address is refused with 429 for "
     "15 minutes, even with the right password. It works the same for an address without an account.\n"
-    "- There is no email service, so the site says nothing that suggests that it has checked an email address."
+    "- People can also log in with Google. app/google_login.py is supplied and explains how to use it. It is the only part "
+    "that may talk to an outside service, and nobody changes it. Until the owner has added the Google keys, the button "
+    "answers that it is not set up yet. That is not a bug.\n"
+    "- There is no email service, so the site says nothing that suggests that it has checked an email address.\n\n"
+    "What is missing also counts. If the site lacks a protection or a result that every real site of this kind has, and "
+    "somebody is harmed or misled by that, it is a problem, even if nothing here names it."
 )
+GOOGLE_LOGIN = HERE / "site_parts/google_login.py"
+MOST_LESSONS = 30
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
 
 class Stop(Exception):
     """The run cannot go on. The message is for the person at the keyboard."""
+
+
+# ---------- What the owner said before ----------
+
+
+def read_lessons(sites=SITES):
+    """What the owner found wrong with earlier sites. Every new site is built with it."""
+    try:
+        return [str(lesson) for lesson in json.loads((sites / "lessons.json").read_text())]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def write_lessons(lessons, sites=SITES):
+    sites.mkdir(parents=True, exist_ok=True)
+    (sites / "lessons.json").write_text(json.dumps(lessons[-MOST_LESSONS:], indent=2))
+
+
+def bullets(texts):
+    return "\n".join("- " + " ".join(text.split()) for text in texts)
 
 
 # ---------- Claude Code ----------
@@ -225,10 +244,10 @@ def browser_prompt(idea, limit):
     )
 
 
-def browser_options(site, folder, log):
+def browser_options(site, folder, log, tools=BROWSER_TOOLS):
     """Lets Claude Code start browser_tool.py for this one agent."""
     server = {"command": sys.executable, "args": [str(HERE / "browser_tool.py"), str(site), str(folder), str(log)]}
-    return ["--mcp-config", json.dumps({"mcpServers": {"browser": server}}), "--allowedTools", BROWSER_TOOLS]
+    return ["--mcp-config", json.dumps({"mcpServers": {"browser": server}}), "--allowedTools", tools]
 
 
 def is_browser_test(file):
@@ -256,8 +275,19 @@ class Run:
 
     @property
     def task(self):
-        """The idea, with the rules that this site was built by. Demo and older sites have only their idea."""
-        return "\n\n".join(filter(None, [self.state["idea"], self.state.get("rules")]))
+        """The idea and everything else that this site must do. Demo and older sites have only their idea."""
+        state, parts = self.state, [self.state["idea"]]
+        if state.get("rules"):
+            parts.append(state["rules"])
+        if state.get("lessons"):
+            parts.append("The owner found this wrong with earlier sites. Get it right here from the start, "
+                         "where it fits this site:\n" + bullets(state["lessons"]))  # fmt: skip
+        if state.get("needs"):
+            parts.append("The site promises to do all of this:\n" + state["needs"])
+        if state.get("changes"):
+            parts.append("The owner asked for these changes later, the newest last. If they differ from anything above, "
+                         "they win:\n" + bullets(state["changes"]))  # fmt: skip
+        return "\n\n".join(parts)
 
     # Saving and talking
 
@@ -301,8 +331,8 @@ class Run:
     def bug_file(self, finding):
         return self.site / "bugs" / finding["file"]
 
-    def ask(self, agent, prompt, folder):
-        entry = call_agent(self.claude, agent, prompt, folder)
+    def ask(self, agent, prompt, folder, more=()):
+        entry = call_agent(self.claude, agent, prompt, folder, more=more)
         entry["round"] = self.state["round"]
         self.state["agents"].append(entry)
         self.save()
@@ -317,46 +347,100 @@ class Run:
     def build(self):
         prompt = (
             f"Build this site: {self.task}\n\n"
-            "Read CONTRACT.md first. Write app/main.py, app/static/index.html and the feature tests in tests/.\n\n"
-            + DESIGN
+            "Read CONTRACT.md first. Write NEEDS.md, app/main.py, app/static/index.html and the feature tests in tests/."
         )
-        with self.workspace("builder") as folder:
-            for attempt in range(1, BUILD_TRIES + 1):
-                self.say(f"Builder is working (try {attempt} of {BUILD_TRIES})")
-                self.ask("builder", prompt, folder)
-                problems = self.check_build(folder)
-                if not problems:
-                    referee.copy_app(folder / "app", self.site / "app")
-                    (self.site / "tests").mkdir(exist_ok=True)
-                    for test in folder.glob("tests/test_*.py"):
-                        shutil.copy(test, self.site / "tests")
-                    self.state["built"] = True
-                    self.say("The site is built and its feature tests pass")
-                    return
-                self.say("The site is not ready: " + problems.splitlines()[0])
-                prompt = (
-                    f"You are building this site: {self.task}\n\n"
-                    "Your work so far is in this folder. The referee ran the tests and found the problems below. "
-                    "Find the cause of each one and repair it. Change a test only if the test itself is wrong. "
-                    "test_contract.py is the referee's own test of CONTRACT.md.\n\n" + problems
-                )
+        with self.workspace(BUILDER) as folder:
+            self.construct(folder, prompt, f"You are building this site: {self.task}")
+            self.state["built"] = True
+            self.say("The site is built and its feature tests pass")
+
+    def improve(self):
+        """Change a finished site as the owner asked. The old site stays until the new one passes everything."""
+        wish = self.state["change"]
+        self.state["rules"] = RULES  # an older site gets today's rules too
+        task = (
+            f"The site in app/ was built from this idea: {self.task}\n\n"
+            f"The owner looked at it and says:\n\n{wish}\n\n"
+        )
+        fixed = self.with_status("fixed")
+        with self.workspace(BUILDER, bugs=fixed) as folder:
+            if self.state.get("needs"):
+                (folder / "NEEDS.md").write_text(self.state["needs"])
+            self.construct(folder, task + (
+                "Improve the site until the owner would be satisfied. Look at it first, in the code and in the browser. "
+                "Take the complaint seriously: find what is behind it, and repair that everywhere, not only in the place they "
+                "name. If it is about the look or about what the site can do, rework it to your full standard instead of "
+                "touching it up. Bring the site up to all rules above as well.\n\n"
+                "Keep what works, and keep the owner's data: the database already exists and has the old tables. "
+                "Update NEEDS.md, or write it if it is missing. Add tests for what is new. Change an old test only where this "
+                "wish or a rule changes what it checks. The tests in bugs/ belong to repaired bugs and must still pass."
+            ), task + "You are making that change.", fixed)  # fmt: skip
+        self.state.setdefault("changes", []).append(wish)
+        self.state["change"] = ""
+        self.say("The site is changed, and its feature tests pass")
+
+    def construct(self, folder, prompt, task, fixed=()):
+        """Let the Builder work until everything passes. Only then does its work reach the real site."""
+        (folder / "app").mkdir(exist_ok=True)
+        shutil.copy(GOOGLE_LOGIN, folder / "app")
+        log = self.site / f"builder_{datetime.now():%Y%m%d-%H%M%S}.jsonl"
+        for attempt in range(1, BUILD_TRIES + 1):
+            self.say(f"Builder is working (try {attempt} of {BUILD_TRIES})")
+            self.ask(BUILDER, prompt, folder, browser_options(folder, folder, log, "mcp__browser__use_site"))
+            problems = self.check_build(folder, fixed)
+            if not problems:
+                self.adopt(folder / "app")
+                tests = self.site / "tests"
+                shutil.rmtree(tests, ignore_errors=True)
+                tests.mkdir()
+                for test in folder.glob("tests/test_*.py"):
+                    shutil.copy(test, tests)
+                needs = folder / "NEEDS.md"
+                if needs.is_file() and not needs.is_symlink():
+                    self.state["needs"] = needs.read_text(errors="replace").strip()[:5000]
+                write_project(self.site, self.state["idea"])
+                return
+            self.say("The site is not ready: " + problems.splitlines()[0])
+            prompt = (
+                task + "\n\n"
+                "Your work so far is in this folder. The referee ran the tests and found the problems below. "
+                "Find the cause of each one and repair it. Change a test only if the test itself is wrong. "
+                "test_contract.py is the referee's own test of CONTRACT.md, and test_page.py opens the page in a browser.\n\n"
+                + problems
+            )
         raise Stop(f"The builder could not make a working site in {BUILD_TRIES} tries. See report.html.")
 
-    def check_build(self, folder):
+    def adopt(self, app):
+        """Put a tested app folder in the place of the real one."""
+        new, old = self.site / "app.new", self.site / "app.old"
+        for leftover in (new, old):
+            shutil.rmtree(leftover, ignore_errors=True)
+        referee.copy_app(app, new)
+        if (self.site / "app").exists():
+            (self.site / "app").rename(old)
+        new.rename(self.site / "app")
+        shutil.rmtree(old, ignore_errors=True)
+
+    def check_build(self, folder, fixed=()):
         missing = [p for p in ("app/main.py", "app/static/index.html") if not (folder / p).is_file()]
         if not list(folder.glob("tests/test_*.py")):
             missing.append("tests/test_*.py")
         if missing:
             return "Missing files: " + ", ".join(missing)
-        results = referee.judge_many(folder, referee.feature_tests(folder))
+        shutil.copy(GOOGLE_LOGIN, folder / "app")  # always the supplied one
+        self.say("Referee is testing the site")
+        results = judge_tests(folder, [*referee.feature_tests(folder), browser.PAGE_TEST])
         self.state["features"] = {r.file: r.result for r in results}
+        # The tests of repaired bugs come from the real site, never from the Builder's folder.
+        results += judge_tests(folder, [self.bug_file(f) for f in fixed]) if fixed else []
         bad = [r for r in results if r.result != "pass"]
-        if not bad:
-            return ""
-        return f"{len(bad)} test files do not pass\n\n" + describe(bad)
+        if bad:
+            return f"{len(bad)} test files do not pass\n\n" + describe(bad)
+        problem = open_old_data(folder / "app", self.site / "data/site.db")
+        return "The site does not work with the owner's saved data\n\n" + problem if problem else ""
 
     def feature_tests(self):
-        in_browser = BROWSER_TESTER in self.hackers or any(is_browser_test(self.bug_file(f)) for f in self.state["findings"])
+        in_browser = self.state.get("rules") or BROWSER_TESTER in self.hackers or any(is_browser_test(self.bug_file(f)) for f in self.state["findings"])
         return referee.feature_tests(self.site) + ([browser.PAGE_TEST] if in_browser else [])
 
     def check_features(self):
@@ -533,6 +617,8 @@ class Run:
         if not (folder / "app/main.py").is_file():
             repair["reason"] = "app/main.py is gone"
             return "\n\nAn earlier try was thrown away because it removed app/main.py."
+        if (self.site / "app" / GOOGLE_LOGIN.name).is_file():
+            shutil.copy(GOOGLE_LOGIN, folder / "app")  # always the supplied one
         worked = [f for f in self.feature_tests() if self.state["features"].get(f.name) == "pass"]
         worked += [self.bug_file(f) for f in fixed_before]
         # The tests come from the real site, never from the fixer's folder.
@@ -549,13 +635,7 @@ class Run:
         if not now_fixed:
             repair["reason"] = "it fixed nothing"
             return "\n\nAn earlier try was thrown away because every test still failed:\n\n" + describe(still_failing)
-        new, old = self.site / "app.new", self.site / "app.old"
-        for leftover in (new, old):
-            shutil.rmtree(leftover, ignore_errors=True)
-        referee.copy_app(folder / "app", new)
-        (self.site / "app").rename(old)
-        new.rename(self.site / "app")
-        shutil.rmtree(old)
+        self.adopt(folder / "app")
         for finding in now_fixed:
             finding["status"] = "fixed"
             finding["fixed_in_round"] = self.state["round"]
@@ -579,6 +659,8 @@ class Run:
     def play(self, rounds):
         if not self.state["built"]:
             self.build()
+        if self.state.get("change"):
+            self.improve()
         self.check_features()
         bad = [name for name, result in self.state["features"].items() if result != "pass"]
         if bad:
@@ -601,9 +683,94 @@ class Run:
 
 # ---------- Small helpers ----------
 
+OLD_DATA = """
+import re
+from fastapi.testclient import TestClient
+from app.main import create_app
+app = create_app("/data/site.db")
+client = TestClient(app, raise_server_exceptions=False, follow_redirects=False)
+new = client.post("/api/signup", json={"email": "old-data-check@example.com", "password": "Correct-horse-9"})
+assert new.status_code == 201, f"signup answers {new.status_code}: {new.text[:300]}"
+headers = {"Authorization": "Bearer " + new.json()["token"]}
+for path in sorted(p for p, does in app.openapi()["paths"].items() if "get" in does and "{" not in p):
+    answer = client.get(path, headers=headers)
+    assert answer.status_code < 500, f"GET {path} answers {answer.status_code}: {answer.text[:300]}"
+"""
+
+
+def open_old_data(app, database):
+    """Start an app on a copy of the owner's database. Returns what went wrong, or nothing."""
+    if not database.is_file():
+        return ""
+    with tempfile.TemporaryDirectory(prefix="hvb-data-") as name:
+        folder = Path(name).resolve()
+        referee.copy_app(app, folder / "app")
+        (folder / "data").mkdir()
+        for file in database.parent.glob(database.name + "*"):  # with SQLite's own extra files
+            shutil.copy(file, folder / "data")
+        try:
+            done = subprocess.run(
+                ["docker", "run", "--rm", "--network", "none", "--memory", "512m", "--cpus", "1", "--read-only",
+                 "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                 "--user", f"{os.getuid()}:{os.getgid()}", "--volume", f"{folder / 'app'}:/work/app:ro",
+                 "--volume", f"{folder / 'data'}:/data", referee.prepare(), "python", "-c", OLD_DATA],
+                capture_output=True, text=True, timeout=90,
+            )  # fmt: skip
+        except subprocess.TimeoutExpired:
+            return "It did not start within 90 seconds."
+    return "" if done.returncode == 0 else (done.stderr or done.stdout)[-2500:] or "It did not start."
+
 
 def describe(results):
     return "\n\n".join(f"### {r.file}: {r.result}\n{r.detail[-2500:]}" for r in results)
+
+
+START = '''"""Start this site on your computer: python start.py [PORT]"""
+import os
+import sys
+from pathlib import Path
+
+import uvicorn
+
+HERE = Path(__file__).resolve().parent
+os.chdir(HERE)
+for file in (HERE.parent / "google.env", HERE / "site.env"):  # the owner's settings, if there are any
+    for line in file.read_text().splitlines() if file.is_file() else []:
+        name, equals, value = line.partition("=")
+        if equals:
+            os.environ[name] = value
+
+from app.main import create_app  # noqa: E402
+
+(HERE / "data").mkdir(exist_ok=True)
+uvicorn.run(create_app(str(HERE / "data/site.db")), host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 8000)
+'''
+
+
+def write_project(site, idea):
+    """Make the site's folder a complete project that also works without this program."""
+    (site / "start.py").write_text(START)
+    shutil.copy(HERE / "requirements.txt", site)
+    fixtures = (referee.FILES / "conftest.py").read_text().split("import pytest\n", 1)[1].split("def _record(")[0]
+    fixtures = "\n".join(line for line in fixtures.splitlines() if not line.startswith(("RESULT_FILE", "_outcomes"))).strip()
+    (site / "conftest.py").write_text(f'"""What the tests share."""\nimport pytest\n\n\n{fixtures}\n')
+    (site / ".gitignore").write_text(".venv/\n__pycache__/\n.pytest_cache/\ndata/\nsite.env\n*.jsonl\n")
+    (site / "README.md").write_text(
+        f"# Your site\n\n{idea}\n\n"
+        "## Files\n\n"
+        "- `app/`: the server, in Python with FastAPI. It starts in `app/main.py`.\n"
+        "- `app/static/index.html`: the page, with its styles and script.\n"
+        "- `data/site.db`: the SQLite database. It appears when the site is opened for the first time.\n"
+        "- `tests/`: the feature tests. `bugs/`: a test for each reported bug, if there are any.\n"
+        "- `report.html`: what the attack found.\n"
+        "- `site.env`: your settings, such as the owner's login. Do not share this file or `data/`.\n\n"
+        "## Run it without Hacker vs Builder\n\n"
+        "AI wrote this code. Hacker vs Builder opens it in a sealed container. These commands run it directly on your "
+        "computer instead, so read the code first.\n\n"
+        "```bash\npython3 -m venv .venv\n```\n\n```bash\n.venv/bin/pip install -r requirements.txt\n```\n\n"
+        "```bash\n.venv/bin/python start.py\n```\n\n"
+        "Then open http://localhost:8000. Run the feature tests with `.venv/bin/python -m pytest tests`.\n"
+    )
 
 
 def title_of(code):
@@ -644,6 +811,7 @@ def new_site(idea, demo, store=HERE / "demo_store"):
     return site, {
         "idea": idea,
         "rules": "" if demo else RULES,
+        "lessons": [] if demo else read_lessons(),
         "demo": demo,
         "status": "running",
         "message": "",
@@ -668,6 +836,8 @@ def main():
     what.add_argument("--demo-prints", nargs="?", const="buggy", choices=["buggy", "clean"],
                       help="the print shop with 6 bugs about uploads and payments, or its clean copy")  # fmt: skip
     what.add_argument("--continue", dest="site", type=Path, metavar="SITE_FOLDER", help="play more rounds on a site")
+    parser.add_argument("--change", metavar="TEXT", help="with --continue: what is wrong or missing. The Builder changes it first")
+    parser.add_argument("--remember", action="store_true", help="with --change: also build every new site with this in mind")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
     parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
     parser.add_argument("--browser", action="store_true", help="also send the Browser Tester")
@@ -676,13 +846,19 @@ def main():
         parser.error("--rounds must be 1 or more")
     if options.idea is not None and not options.idea.strip():
         parser.error("the idea is empty")
+    change = (options.change or "").strip()
+    if options.change is not None and not (options.site and change):
+        parser.error("--change needs --continue and a text")
+    if options.remember and not change:
+        parser.error("--remember needs --change")
     hackers = [] if options.demo_pages else list(TEAM if options.team else HUNTER)
     if options.browser or options.demo_pages:
         hackers.append(BROWSER_TESTER)
 
     try:
         referee.prepare()
-        if BROWSER_TESTER in hackers and not browser.is_ready():
+        builds = options.site or not (options.demo or options.demo_pages or options.demo_prints)  # the Builder looks at its page
+        if (BROWSER_TESTER in hackers or builds) and not browser.is_ready():
             print("Building the browser image. This happens once and takes a few minutes.", flush=True)
             browser.prepare()
         claude = find_claude()
@@ -694,6 +870,8 @@ def main():
             except (OSError, ValueError):
                 raise Stop(f"{options.site} is not a site folder: it has no readable results.json.")
             state.update(status="running", message="")
+            if change:
+                state["change"] = change
         elif options.demo_pages:
             site, state = new_site(DEMO_IDEA, True, HERE / "page_store" / options.demo_pages)
         elif options.demo_prints:
@@ -704,6 +882,8 @@ def main():
     except (Stop, referee.DockerProblem) as problem:
         sys.exit(f"Stopped: {problem}")
 
+    if options.remember and change not in read_lessons():
+        write_lessons([*read_lessons(), change])
     run = Run(site, state, claude, hackers)
     print(f"Site:   {site}\nReport: {site / 'report.html'}", flush=True)
     code = 1

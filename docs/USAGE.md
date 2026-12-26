@@ -36,6 +36,16 @@ The page starts the same commands as below, one run at a time.
 
 If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 5555 4444, with any 3 digits and any expiry month that has not passed. 4000 0000 0000 0002 is always declined. The page then shows a simulated bank message with a 6-digit code to type in. After 5 wrong passwords, a login waits 15 minutes. Sites built before 27 December 2026 do not have these rules; build them again to get them.
 
+**Improve a site.** On its page, write what is wrong or missing and press "Improve the site". The Builder changes it, your saved data in it stays, and it is attacked again. With "Remember this for every new site", later sites are built with it too. The start page lists what was remembered.
+
+**Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
+
+**Google login.** Every new site has the button. It works after you did this once:
+
+1. Open https://console.cloud.google.com/auth/clients and make a client of the type "Web application".
+2. Add `http://localhost:8000/auth/google/callback` under authorized redirect URIs.
+3. Copy the client ID and the client secret into "Site settings" of any site. All sites use them. Then open the site again.
+
 ## Use the terminal
 
 Build a new site:
@@ -54,6 +64,12 @@ Play more rounds on a site, or go on after a stop:
 
 ```bash
 .venv/bin/python run.py --continue sites/SITE_FOLDER
+```
+
+Change a finished site, and remember it for new ones:
+
+```bash
+.venv/bin/python run.py --continue sites/SITE_FOLDER --change "The look is boring" --remember
 ```
 
 Open a finished site at http://localhost:8000 (Ctrl-C stops it):

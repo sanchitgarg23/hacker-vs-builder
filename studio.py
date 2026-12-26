@@ -12,6 +12,7 @@ import re
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from report import counts
-from run import SITES
+from run import SITES, read_lessons, write_lessons, write_project
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "studio.html"
@@ -122,14 +123,21 @@ class Shown:
         return self.output.read()[-1500:].strip() or "The site did not start."
 
     def stop(self):
-        stop_group(self.process, signal.SIGINT, signal.SIGTERM, signal.SIGKILL)
+        stop_group(self.process, signal.SIGTERM, signal.SIGKILL)  # a program started in the background ignores SIGINT
+        end = time.time() + 5
+        while time.time() < end and answers(self.port):  # so that the next site gets the same address
+            time.sleep(0.1)
+
+
+def answers(port):
+    with socket.socket() as test:
+        return test.connect_ex(("127.0.0.1", port)) == 0
 
 
 def free_port():
     for port in range(8000, 8100):
-        with socket.socket() as test:
-            if test.connect_ex(("127.0.0.1", port)):  # nobody answers there
-                return port
+        if not answers(port):
+            return port
     raise HTTPException(503, "No free port between 8000 and 8099.")
 
 
@@ -137,6 +145,8 @@ class Start(BaseModel):
     idea: str = Field("", max_length=6000)
     demo: bool = False
     site: str = ""
+    change: str = Field("", max_length=3000)
+    remember: bool = False
     rounds: int = Field(2, ge=1, le=5)
     browser: bool = False
     team: bool = False
@@ -148,6 +158,10 @@ class Chosen(BaseModel):
 
 class Settings(Chosen):
     values: dict[str, str]
+
+
+class Lesson(BaseModel):
+    text: str
 
 
 def folder_of(site):
@@ -175,10 +189,52 @@ def setting_names(folder):
     return list(dict.fromkeys(names))
 
 
-def saved_settings(folder):
-    file = folder / "site.env"
+def settings_file(folder, name):
+    """Google's keys belong to the owner, not to one site, so all sites share them."""
+    return SITES / "google.env" if name.startswith("GOOGLE_") else folder / "site.env"
+
+
+def read_settings(file):
     lines = file.read_text().splitlines() if file.is_file() else []
     return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def saved_settings(folder):
+    return {**read_settings(SITES / "google.env"), **read_settings(folder / "site.env")}
+
+
+def save_settings(file, values):
+    env = {**read_settings(file), **values}
+    file.touch(0o600)
+    file.chmod(0o600)
+    file.write_text("".join(f"{name}={value}\n" for name, value in env.items()))
+
+
+def behind(folder):
+    """What the site has behind its page: the addresses of its server and the tables of its database. No contents."""
+    files = {f: f.read_text(errors="replace") for f in sorted((folder / "app").rglob("*")) if f.suffix in (".py", ".html", ".css", ".js", ".sql")}
+    code = {f: text for f, text in files.items() if f.suffix == ".py"}
+    found = [m for text in code.values() for m in re.findall(r"""@\w+\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']""", text)]
+    tables = [{"name": name, "rows": None} for text in code.values()
+              for name in re.findall(r"CREATE TABLE(?: IF NOT EXISTS)?\s+[\"'`]?(\w+)", text, re.I)]  # fmt: skip
+    database = folder / "data/site.db"
+    if database.is_file():
+        try:
+            con = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=1)
+            try:
+                names = [n for (n,) in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
+                quoted = {n: '"' + n.replace('"', '""') + '"' for n in names}
+                tables = [{"name": n, "rows": con.execute(f"SELECT COUNT(*) FROM {quoted[n]}").fetchone()[0]} for n in names]
+            finally:
+                con.close()
+        except sqlite3.Error:
+            pass  # busy or damaged: the names from the code are enough
+    return {
+        "files": [{"name": str(f.relative_to(folder)), "lines": text.count("\n") + 1} for f, text in files.items()],
+        "folder": str(folder),
+        "addresses": [f"{method.upper()} {path}" for method, path in found],
+        "tables": list({t["name"]: t for t in tables}.values()),
+    }
 
 
 def make_app():
@@ -255,6 +311,7 @@ def make_app():
                 "seconds": round(time.time() - job.started), "lines": job.lines[-5:],
             },
             "shown": shown and shown.process.poll() is None and {"site": shown.site, "port": shown.port} or None,
+            "lessons": read_lessons(SITES),
             "low_disk": round(free, 1) if free < LOW_DISK_GB else None,
         }  # fmt: skip
 
@@ -277,12 +334,14 @@ def make_app():
             "features": saved["features"], "repairs": saved["repairs"], "findings": findings,
             "agents": [{k: a.get(k) for k in ("agent", "round", "ok", "seconds", "summary")} for a in saved["agents"]],
             "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
+            "needs": saved.get("needs", ""), "changes": saved.get("changes", []), "change": saved.get("change", ""),
+            "behind": behind(folder),
             "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
         }  # fmt: skip
 
     @app.post("/api/start", status_code=202)
     def start(wish: Start):
-        idea = wish.idea.strip()
+        idea, change = wish.idea.strip(), wish.change.strip()
         if wish.site:
             state = load(folder_of(wish.site))
             if not state:
@@ -290,6 +349,10 @@ def make_app():
             if status_of(wish.site, state) == "elsewhere":
                 raise HTTPException(409, "This run may still be going in a terminal.")
             arguments = ["--continue", str(SITES / wish.site)]
+            if change:
+                if not state["built"]:
+                    raise HTTPException(409, "This site is not built yet.")
+                arguments += [f"--change={change}"] + (["--remember"] if wish.remember else [])
         elif wish.demo:
             arguments = ["--demo"]
         elif idea:
@@ -355,14 +418,29 @@ def make_app():
         if any(re.search(r"[\x00-\x1f\x7f]", value) or len(value) > 500 for value in chosen.values.values()):
             raise HTTPException(422, "A setting must be one line of at most 500 characters.")
         with lock:
-            env = {**saved_settings(folder), **{name: value for name, value in chosen.values.items() if value}}
-            file = folder / "site.env"
-            file.touch(0o600)
-            file.chmod(0o600)
-            file.write_text("".join(f"{name}={value}\n" for name, value in env.items()))
+            for file in {settings_file(folder, name) for name in chosen.values}:
+                save_settings(file, {n: v.strip() if n.startswith("GOOGLE_") else v for n, v in chosen.values.items()
+                                     if v and settings_file(folder, n) == file})  # fmt: skip
             if now["shown"] and now["shown"].site == chosen.site:  # it reads them only when it starts
                 now["shown"].stop()
                 now["shown"] = None
+        return {"ok": True}
+
+    @app.post("/api/files")
+    def show_files(chosen: Chosen):
+        """Show the site's folder in the Finder, as a complete project."""
+        folder = folder_of(chosen.site)
+        if not (folder / "app/main.py").is_file():
+            raise HTTPException(409, "This site is not built yet.")
+        write_project(folder, load(folder)["idea"])
+        if subprocess.run(["open", str(folder)], capture_output=True).returncode:
+            raise HTTPException(502, f"The folder could not be opened. It is here: {folder}")
+        return {"ok": True}
+
+    @app.post("/api/forget")
+    def forget(lesson: Lesson):
+        with lock:
+            write_lessons([text for text in read_lessons(SITES) if text != lesson.text], SITES)
         return {"ok": True}
 
     return app

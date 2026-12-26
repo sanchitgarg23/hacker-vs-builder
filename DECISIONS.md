@@ -125,3 +125,20 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The bank's 6-digit code is shown on the page,** because there is no phone or email service. It shows how the confirmation works, but it does not prove who the buyer is.
 - **Email addresses are not checked,** for the same reason. The rules tell the Builder not to pretend that they are.
 - **Stop button repaired:** `run.py` ignored a stop if the page had been started in the background, because it inherits "ignore Ctrl-C" there. It now always listens.
+
+## A Builder that aims higher, and learns from the owner, 2026-12-27
+
+- **Why:** the sites were plain, had no Google login, and the maker did not improve by itself. The old Builder was told to build "exactly what the idea needs, and nothing extra", and it never saw its own page.
+- **`builder-v6.md`** is another version of the one Builder, not another agent, like `hunter-v5.md` was for the Hunter. `builder.md` did not change and is no longer used. The Builder has no part in the benchmark, so the fingerprints stay the same.
+- **It runs on Opus and may take 60 minutes.** It uses more of the Claude plan than before.
+- **It writes `NEEDS.md` first:** what real sites of this kind have. The list is saved with the site, and the Hunter, the Judge and the Fixer get it. So a promise that does not work is a bug.
+- **It looks at its page** with the browser tool of the Browser Tester, in the same sealed container. The referee's page test (opens on desktop and phone without script errors) now belongs to every new site.
+- **"What is wrong or missing?"** (`--continue SITE --change TEXT`) lets the Builder change a finished site. The old site stays until the new one passes the feature tests, the tests of all repaired bugs, and a start on a copy of the owner's saved data. This check signs up and reads every plain address; it cannot see every kind of lost data.
+- **`sites/lessons.json`** keeps what the owner found wrong, 30 at most, if "Remember" is ticked. Every new site is built with it. The maker does not judge or change these sentences; the owner can remove them on the start page.
+- **The Builder may change feature tests** when the owner's wish changes what they check. It cannot change the tests of repaired bugs or the referee's own tests.
+- **Google login** is one supplied file, `site_parts/google_login.py`, copied into every site and put back before every check, so that no agent invents or changes this part. It uses Google's server-side login with a state, a nonce and a one-time secret in a cookie. It is the only exception to "no outside services", so `CONTRACT.md` did not change.
+- **The owner's Google keys** are saved once in `sites/google.env`, readable only by this user, and every opened site gets them. A site's code can read them, so they should belong to a Google project that is used for nothing else.
+- **An account with the same email address** is taken over by the Google login, and its old password and sessions end. The site never checked that address, but Google did.
+- **"Behind this site"** shows the server's addresses and the number of rows in each table, never their contents.
+- **A closed site frees its address** before the next one opens, so sites normally open on port 8000, the one that Google is told about.
+- **Each site's folder is a complete project** with a README, requirements, `start.py` and its own test fixtures, so it can be moved, shared or run without this program. "Show the files" on the page opens it in the Finder and adds these files to older sites. Its README says that `start.py` runs the AI's code outside the container.
