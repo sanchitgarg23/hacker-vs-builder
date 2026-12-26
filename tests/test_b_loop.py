@@ -80,6 +80,9 @@ def test_real_bug_is_accepted_and_fixed(loop):
     assert loop.status() == {FIRST: "fixed"}
     assert loop.state["status"] == "finished"
     assert loop.main() == FIXED_MAIN
+    # Both versions are kept, so the hack can be watched later.
+    kept = loop.site / "replay" / loop.state["findings"][0]["versions"]
+    assert (kept / "new/app/main.py").read_text() == FIXED_MAIN != (kept / "old/app/main.py").read_text()
     report = (loop.site / "report.html").read_text()
     assert "<dt>Bugs fixed</dt><dd>1</dd>" in report and "http-equiv='refresh'" not in report
 

@@ -123,6 +123,15 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .learned { list-style: none; margin: 16px 0 0; padding: 0; border-top: 3px solid var(--ink); }
 .learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
 .learned button { flex: none; }
+.hack { background: var(--red); border-color: var(--red); color: #fff; } .hack:hover:not(:disabled) { background: #b80023; border-color: #b80023; }
+.stage:not(:empty) { margin: 14px 0 20px; } .bug .stage h3 { font-size: 18px; margin-top: 22px; }
+.story { margin: 10px 0 0; padding: 0 0 0 1.6em; } .story li { padding: 8px 0 8px 6px; border-bottom: 1px solid var(--line); transition: opacity .35s, transform .35s; } .story li::marker { font-weight: 700; }
+.story li.bad::marker { color: var(--red-text); } .wait { opacity: 0; transform: translateY(8px); }
+.story dl { margin: 4px 0 0; font-size: 14px; } .story dl div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 10px; } .story dt { color: var(--soft); } .story dd { margin: 0; overflow-wrap: anywhere; }
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; } .answers.end { margin: 20px 0 12px; transition: opacity .35s, transform .35s; }
+.answer { border: 2px solid; border-radius: 4px; padding: 10px 12px; overflow-wrap: anywhere; } .answer b, .answer span { display: block; } .answer.r { border-color: var(--red); } .answer.b { border-color: var(--blue); }
+.end .answer.r { background: var(--red); color: #fff; } .end .answer.b { background: var(--blue); color: #fff; }
+.story .tables :is(th, td) { padding-right: 10px; } .story .tables :is(th, td):last-child { text-align: left; }
 .path { font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; margin-top: 4px; }
 .settings details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
 .plain-list { margin: 12px 0 0; padding-left: 1.2em; } .plain-list li { margin: 6px 0; overflow-wrap: anywhere; }
@@ -147,6 +156,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   .track li::before { top: 0; bottom: 0; left: 10px; right: auto; width: 6px; height: auto; }
   .track li:last-child::before { display: none; }
   .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .answers { grid-template-columns: minmax(0, 1fr); }
   .bug summary { flex-wrap: wrap; } .bug summary b { flex: 1 1 80%; } .tag { margin-left: 1.4em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -425,7 +435,7 @@ function drawRun() {
       const part = (title, text, code) => text ? [el("h3", { textContent: title }), el(code ? "pre" : "p", { textContent: text, tabIndex: code ? 0 : -1 })] : [];
       const box = el("details", { className: "bug", open: openedBugs.has(f.id) },
         el("summary", {}, el("b", { textContent: f.title }), el("span", { className: "tag " + f.status, textContent: TAGS[f.status] || f.status })),
-        el("div", {}, el("p", { className: "soft", textContent: `Found by ${AGENTS[f.agent] || f.agent} in round ${f.round}${f.fixed_in_round ? `, fixed in round ${f.fixed_in_round}` : ""}` }),
+        el("div", {}, ...hackOf(f), el("p", { className: "soft", textContent: `Found by ${AGENTS[f.agent] || f.agent} in round ${f.round}${f.fixed_in_round ? `, fixed in round ${f.fixed_in_round}` : ""}` }),
           ...part(f.status === "false_alarm" ? "Why it does not count" : "Why it matters", f.reason), ...part("The test that proves it", f.code, true), ...part("What the referee saw", f.detail, true)));
       box.ontoggle = () => box.open ? openedBugs.add(f.id) : openedBugs.delete(f.id);
       return box;
@@ -477,6 +487,58 @@ function drawRun() {
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
 $("to-settings").onclick = () => $("settings").querySelector("input").focus();
+/* ---------- Watch the hack ---------- */
+let watched = {};
+/* The button and the replay below it. They are kept, so that a new drawing of the list does not stop a replay. */
+function hackOf(f) {
+  if (f.status !== "fixed") return [];
+  if (!f.replay) return [el("p", { className: "soft", textContent: f.id.includes("_browser_tester_") ? "This bug was on the page itself. Only attacks on the server can be replayed so far."
+    : "This bug cannot be replayed: it was fixed before the maker began to keep the old version of a site." })];
+  if (watched[f.id]) return watched[f.id];
+  const stage = el("div", { className: "stage" }), button = el("button", { className: "hack", textContent: "Watch the hack" }), site = run.site;
+  button.onclick = async () => {
+    button.disabled = true; button.textContent = "Running the attack again…"; stage.replaceChildren();
+    try { play(stage, await call("/api/replay", { site, bug: f.id })); button.textContent = "Watch it again"; }
+    catch (error) { stage.replaceChildren(el("p", { className: "error", textContent: error.message })); button.textContent = "Watch the hack"; }
+    button.disabled = false;
+  };
+  return watched[f.id] = [button, stage];
+}
+function play(stage, story) {
+  const answer = (title, side, a) => el("div", { className: "answer " + side }, el("b", { textContent: title }), el("span", { textContent: a?.words || "The test did not get this far." }));
+  const step = s => {
+    const same = s.old && s.new && s.old.words === s.new.words;
+    return el("li", { className: s.attack ? "bad" : "" }, el("p", {}, el("b", { textContent: s.who }), " " + s.does),
+      s.with.length ? el("dl", {}, ...s.with.map(([name, value]) => el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: value })))) : null,
+      s.attack && !same ? el("div", { className: "answers" }, answer("Before the fix", "r", s.old), answer("After the fix", "b", s.new)) : null,
+      s.attack && same ? el("p", { className: "soft", textContent: s.changed.length ? "Both sites answer, but not the same:" : `Both answer: ${s.old.words}` }) : null,
+      s.changed.length ? el("table", { className: "tables" }, el("thead", {}, el("tr", {}, ...["What the site says", "Before", "After"].map(t => el("th", { textContent: t })))),
+        el("tbody", {}, ...s.changed.map(row => el("tr", {}, ...row.map(t => el("td", { textContent: t })))))) : null);
+  };
+  const usual = story.steps.filter(s => !s.attack), attack = story.steps.filter(s => s.attack), last = attack.filter(s => s.new).at(-1);
+  const refused = last && last.new.status >= 400 && last.new.status < 500;
+  const parts = [];
+  if (usual.length) parts.push(el("h3", { textContent: "1. The normal way" }), el("p", { className: "soft", textContent: "Nothing special yet. Both versions of the site do the same." }), el("ol", { className: "story" }, ...usual.map(step)));
+  parts.push(el("h3", { textContent: `${usual.length ? 2 : 1}. The hack` }), story.explained ? el("p", { className: "soft", textContent: story.explained }) : null, el("ol", { className: "story", start: usual.length + 1 }, ...attack.map(step)));
+  parts.push(el("div", { className: "answers end" }, el("div", { className: "answer r" }, el("b", { textContent: "Before the fix, it worked" }), el("span", { textContent: story.worked || "The site gave the wrong answer." })),
+    el("div", { className: "answer b" }, el("b", { textContent: refused ? "After the fix, it is refused" : "After the fix, the site gets it right" }), el("span", { textContent: "The same test, with the same requests, now passes." }))));
+  if (story.today !== "pass") parts.push(el("p", { className: "error", textContent: "Careful: on the site as it is today, this test does not pass any more. Attack the site again." }));
+  parts.push(el("p", { className: "soft", textContent: "These are the real requests of the test that proved the bug, sent again to a copy of the site from before the fix and from after it, in a sealed container." }));
+  stage.replaceChildren(...parts.filter(Boolean));
+  const rows = [...stage.querySelectorAll("ol.story > li, .end")];
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  rows.forEach(row => row.classList.add("wait"));
+  const all = el("button", { type: "button", className: "text", textContent: "Show everything now", onclick: () => { rows.forEach(r => r.classList.remove("wait")); all.remove(); } });
+  stage.prepend(all);
+  const next = () => {
+    const row = rows.shift();
+    if (!row || !all.isConnected) return all.remove();
+    row.classList.remove("wait");
+    setTimeout(next, rows[0]?.matches(".bad, .end") ? 1300 : 450);
+  };
+  setTimeout(next, 300);
+}
+
 async function act(path, body) {
   $("r-error").textContent = "";
   try { await call(path, body); } catch (error) { $("r-error").textContent = error.message; }
@@ -525,7 +587,7 @@ async function refresh() {
   }
   timer = setTimeout(refresh, all?.job?.alive ? 1500 : 6000);
 }
-addEventListener("hashchange", () => { drawn = {}; run = null; openedBugs.clear(); $("r-error").textContent = $("start-error").textContent = ""; scrollTo(0, 0); refresh(); });
+addEventListener("hashchange", () => { drawn = {}; run = null; watched = {}; openedBugs.clear(); $("r-error").textContent = $("start-error").textContent = ""; scrollTo(0, 0); refresh(); });
 refresh();
 }
 </script>

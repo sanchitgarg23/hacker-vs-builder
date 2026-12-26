@@ -30,6 +30,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+import referee
+import replay
 from report import counts
 from run import SITES, read_lessons, write_lessons, write_project
 
@@ -158,6 +160,10 @@ class Chosen(BaseModel):
 
 class Settings(Chosen):
     values: dict[str, str]
+
+
+class Bug(Chosen):
+    bug: str
 
 
 class Lesson(BaseModel):
@@ -325,7 +331,8 @@ def make_app():
         for finding in saved["findings"]:
             test = folder / "bugs" / Path(finding["file"]).name
             code = test.read_text(errors="replace") if test.is_file() else ""
-            findings.append({**finding, "code": code})
+            has_both = bool(finding.get("versions")) and (folder / "replay" / Path(finding["versions"]).name / "new/app").is_dir()
+            findings.append({**finding, "code": code, "replay": has_both and finding["status"] == "fixed"})
         log = folder / "log.txt"
         env = saved_settings(folder)
         return {
@@ -436,6 +443,21 @@ def make_app():
         if subprocess.run(["open", str(folder)], capture_output=True).returncode:
             raise HTTPException(502, f"The folder could not be opened. It is here: {folder}")
         return {"ok": True}
+
+    @app.post("/api/replay")
+    def watch(chosen: Bug):
+        """Run the test of a repaired bug again, on the site from before and after the fix."""
+        folder = folder_of(chosen.site)
+        finding = next((f for f in load(folder)["findings"] if f["id"] == chosen.bug), None)
+        if not finding:
+            raise HTTPException(404, "There is no such bug.")
+        job = running()
+        if job and job.site == chosen.site:
+            raise HTTPException(409, "The agents are still working on this site.")
+        try:
+            return replay.replay(folder, finding)
+        except (replay.NoReplay, referee.DockerProblem) as problem:
+            raise HTTPException(409, str(problem))
 
     @app.post("/api/forget")
     def forget(lesson: Lesson):

@@ -142,3 +142,14 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **"Behind this site"** shows the server's addresses and the number of rows in each table, never their contents.
 - **A closed site frees its address** before the next one opens, so sites normally open on port 8000, the one that Google is told about.
 - **Each site's folder is a complete project** with a README, requirements, `start.py` and its own test fixtures, so it can be moved, shared or run without this program. "Show the files" on the page opens it in the Finder and adds these files to older sites. Its README says that `start.py` runs the AI's code outside the container.
+
+## Watch the hack, 2026-12-27
+
+- **Step 1 of four ideas** that the owner liked in a side chat: attack replay, design judge, stronger hunter, attacking the owner's own projects. The other three are in `LATER.md` until their turn.
+- **Nothing is staged and no AI tells the story.** `replay.py` runs the test that proved the bug again and records its requests. The words come from the requests themselves and from the Hunter's own explanation in the test.
+- **The site from just before and just after each repair** is kept in `replay/` in the site's folder. Comparing these two, and not today's site, keeps later changes out of the picture. If the site changed since, the test also runs on today's site, and the page warns if it fails there.
+- **Where the hack begins** is found by comparing answers. Everything with the same answer on both sites is "the normal way". If the first different answer is only a look at something, the hack begins at the last thing that was sent before it. This is a rule of thumb: it can call a harmless step the hack, but it never changes what is shown.
+- **Values that change in every run,** such as tokens and codes, are left out: the old site runs twice, and what differs there is not a difference.
+- **"Refused" is said only if the fixed site really refuses.** Many repairs make the site do the right thing instead, and then the page says that.
+- **Not possible:** bugs from before today, and bugs of the Browser Tester, because their tests click in a page instead of sending requests. The page says so.
+- **The marketplace's three bugs of today** got their old version from a copy made while the Hunter was attacking, before the repair. The replay proves it is the right one: each test fails on it and passes on the repaired site.

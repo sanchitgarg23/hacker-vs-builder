@@ -141,3 +141,13 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All tests pass: 156 of 156; all 3 fingerprints match
 
 **DONE. Nothing is pushed.**
+
+# Watch the hack (step 1 of 4), 2026-12-27
+
+- [x] `replay.py`: runs the test that proved a bug again, on the site from before and after the fix, in the sealed container, and records its real requests
+- [x] `run.py` keeps both versions of a site at every repair, in the site's `replay/` folder
+- [x] "Watch the hack" on every fixed bug that can be replayed; the others say why not
+- [x] Tried on the marketplace's 3 real bugs: each attack works on the old version and not on the fixed one. Looked at on desktop and phone.
+- [x] All tests pass: 162 of 162; all 3 fingerprints match
+
+**Next:** step 2, the design judge. It is a new agent, so the owner must agree first. Then step 3 (stronger hunter) and step 4 (the owner's own project, which also needs a yes). They are in `LATER.md`. Nothing is pushed.

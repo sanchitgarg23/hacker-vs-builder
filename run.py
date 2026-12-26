@@ -26,6 +26,7 @@ from pathlib import Path
 
 import browser
 import referee
+import replay
 from report import counts, write_report
 
 HERE = Path(__file__).resolve().parent
@@ -635,9 +636,12 @@ class Run:
         if not now_fixed:
             repair["reason"] = "it fixed nothing"
             return "\n\nAn earlier try was thrown away because every test still failed:\n\n" + describe(still_failing)
+        versions = f"r{self.state['round']}_{len(self.state['repairs']) + 1}"
+        replay.keep_versions(self.site, versions, self.site / "app", folder / "app")
         self.adopt(folder / "app")
         for finding in now_fixed:
             finding["status"] = "fixed"
+            finding["versions"] = versions
             finding["fixed_in_round"] = self.state["round"]
         repair.update(kept=True, fixed=[f["id"] for f in now_fixed])
         repair["reason"] = f"{len(now_fixed)} of {len(open_bugs)} bugs fixed, nothing broken"
@@ -754,7 +758,7 @@ def write_project(site, idea):
     fixtures = (referee.FILES / "conftest.py").read_text().split("import pytest\n", 1)[1].split("def _record(")[0]
     fixtures = "\n".join(line for line in fixtures.splitlines() if not line.startswith(("RESULT_FILE", "_outcomes"))).strip()
     (site / "conftest.py").write_text(f'"""What the tests share."""\nimport pytest\n\n\n{fixtures}\n')
-    (site / ".gitignore").write_text(".venv/\n__pycache__/\n.pytest_cache/\ndata/\nsite.env\n*.jsonl\n")
+    (site / ".gitignore").write_text(".venv/\n__pycache__/\n.pytest_cache/\ndata/\nreplay/\nsite.env\n*.jsonl\n")
     (site / "README.md").write_text(
         f"# Your site\n\n{idea}\n\n"
         "## Files\n\n"
@@ -762,7 +766,7 @@ def write_project(site, idea):
         "- `app/static/index.html`: the page, with its styles and script.\n"
         "- `data/site.db`: the SQLite database. It appears when the site is opened for the first time.\n"
         "- `tests/`: the feature tests. `bugs/`: a test for each reported bug, if there are any.\n"
-        "- `report.html`: what the attack found.\n"
+        "- `report.html`: what the attack found. `replay/`: the site before and after each fix, so the old bugs are still in it.\n"
         "- `site.env`: your settings, such as the owner's login. Do not share this file or `data/`.\n\n"
         "## Run it without Hacker vs Builder\n\n"
         "AI wrote this code. Hacker vs Builder opens it in a sealed container. These commands run it directly on your "

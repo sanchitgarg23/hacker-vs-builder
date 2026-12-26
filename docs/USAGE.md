@@ -38,6 +38,8 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **Improve a site.** On its page, write what is wrong or missing and press "Improve the site". The Builder changes it, your saved data in it stays, and it is attacked again. With "Remember this for every new site", later sites are built with it too. The start page lists what was remembered.
 
+**Watch the hack.** Open a fixed bug and press "Watch the hack". The test that proved it runs again on the site from before and after the fix, and the page shows each step and both answers. It works for bugs fixed from 27 December 2026 on. In the terminal: `.venv/bin/python replay.py sites/SITE_FOLDER BUG_ID`.
+
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 
 **Google login.** Every new site has the button. It works after you did this once:
