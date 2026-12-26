@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 134 pass |
+| Automated tests of the project itself | 137 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -110,6 +110,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 ## Limits
 
 - It builds small FastAPI and SQLite sites for learning, not for real customers. Payments are always simulated.
+- The bank's confirmation code is shown on the page and email addresses are not checked, because the sites have no phone or email service. Both show the steps; they do not prove who somebody is.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.
 - Finding no bugs does not prove that a site is safe.
 - Passing tests do not prove that a repair is good, so a person must read it. In the print shop run the Fixer stopped storing the full card number, but it still stored a slow, salted hash made from the card number and the security code. All tests passed. Keeping only the last four digits, as the clean shop does, is better. See [V5_REPORT.md](V5_REPORT.md), section 5.

@@ -120,3 +120,13 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 **DONE. Nothing is pushed.**
 
 - [x] The page shows skipped steps and what the Hunter checked, after a finished run looked stuck. The page's 15 tests pass; nothing else changed.
+
+# Payments and logins that behave like real ones, 2026-12-27
+
+- [x] Cause found: a site built from the page accepted any 16 digits as a card, because neither the Builder nor the Hunter was told what a real payment needs
+- [x] `RULES` in `run.py`: test cards only, expiry date and security code, a 6-digit code from the simulated bank, and a wait after 5 wrong passwords. Every agent gets them for new sites.
+- [x] The same marketplace idea built again (2 rounds asked, ended after 1; 0 bugs reported). Tried on a copy: a random card, an unknown card, a declined card, an expired card and a missing code were all refused, without an order or a change of stock. A test card worked only after the bank's code.
+- [x] Stop button repaired: a run ignored it if the page had been started in the background
+- [x] All tests pass: 137 of 137, 3 of them new; fingerprints match
+
+**DONE. Nothing is pushed.**

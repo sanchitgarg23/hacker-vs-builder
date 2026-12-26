@@ -47,6 +47,29 @@ DESIGN = (
     "- It must work on a phone 375 pixels wide without scrolling sideways, and with the keyboard. Label every field.\n"
     "Working features and correct rules are more important than looks."
 )
+RULES = (
+    "These rules hold for every site that has the thing they are about. If the idea clearly says otherwise, the idea wins.\n\n"
+    "Paying by card. No real bank and no real money are involved, but it works like a real payment:\n"
+    "- The form asks for the name on the card, the card number, the expiry date and the security code. "
+    "The server checks all four and says which one is wrong.\n"
+    "- The simulated bank knows only its test cards. 4242 4242 4242 4242 and 5555 5555 5555 4444 work with any 3-digit "
+    "security code and any expiry month that has not passed. 4000 0000 0000 0002 is always declined. "
+    "Every other number is refused. The form shows the two working cards and asks people not to type a real one.\n"
+    "- After the card is accepted, the buyer must confirm the payment with a new random 6-digit code from the bank. "
+    "Until then nothing is paid: there is no order, gift card or booking. A code belongs to one payment of one user, "
+    "works once, ends after 5 minutes, and is cancelled after 5 wrong tries.\n"
+    "- Nobody has a phone number here, so the server returns the bank's message with the code to the buyer who is paying, "
+    "and the page shows it as a simulated bank message. This is intended and is not a leak.\n"
+    "- The buyer pays exactly the amount shown when the payment started. Stock, codes and balances are checked again when it "
+    "is confirmed. A payment that is refused, cancelled or never confirmed charges nothing and uses up nothing.\n"
+    "- The full card number and the security code are never stored and never sent back. Only the last 4 digits may be.\n\n"
+    "Accounts:\n"
+    "- Buying, selling, booking, managing and seeing private data need a login, and the server checks it each time.\n"
+    "- The page asks for a new password twice.\n"
+    "- After 5 wrong passwords in a row for one email address, logging in with that address is refused with 429 for "
+    "15 minutes, even with the right password. It works the same for an address without an account.\n"
+    "- There is no email service, so the site says nothing that suggests that it has checked an email address."
+)
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -231,6 +254,11 @@ class Run:
         self.claude = claude
         self.hackers = hackers
 
+    @property
+    def task(self):
+        """The idea, with the rules that this site was built by. Demo and older sites have only their idea."""
+        return "\n\n".join(filter(None, [self.state["idea"], self.state.get("rules")]))
+
     # Saving and talking
 
     def save(self):
@@ -288,7 +316,7 @@ class Run:
 
     def build(self):
         prompt = (
-            f"Build this site: {self.state['idea']}\n\n"
+            f"Build this site: {self.task}\n\n"
             "Read CONTRACT.md first. Write app/main.py, app/static/index.html and the feature tests in tests/.\n\n"
             + DESIGN
         )
@@ -307,7 +335,7 @@ class Run:
                     return
                 self.say("The site is not ready: " + problems.splitlines()[0])
                 prompt = (
-                    f"You are building this site: {self.state['idea']}\n\n"
+                    f"You are building this site: {self.task}\n\n"
                     "Your work so far is in this folder. The referee ran the tests and found the problems below. "
                     "Find the cause of each one and repair it. Change a test only if the test itself is wrong. "
                     "test_contract.py is the referee's own test of CONTRACT.md.\n\n" + problems
@@ -348,7 +376,7 @@ class Run:
         limits = {agent: MAX_FINDINGS.get(agent, 4) for agent in self.hackers}
         prompts = {}
         for agent, limit in limits.items():
-            prompts[agent] = (browser_prompt if agent == BROWSER_TESTER else attack_prompt)(self.state["idea"], limit)
+            prompts[agent] = (browser_prompt if agent == BROWSER_TESTER else attack_prompt)(self.task, limit)
             if known:
                 prompts[agent] += "\n\nThese were already reviewed. Do not report them again:\n" + known
         with ThreadPoolExecutor(len(self.hackers)) as pool:
@@ -434,7 +462,7 @@ class Run:
         self.say(f"Judge is deciding on {len(waiting)} proven problems")
         accepted = self.with_status("open", "fixed")
         prompt = (
-            f"The site in app/ was built from this idea: {self.state['idea']}\n\n"
+            f"The site in app/ was built from this idea: {self.task}\n\n"
             "Each finding below has a test in new_tests/ that fails on this site. Decide on each one.\n\n"
             + "\n\n".join(
                 f"## {f['id']}\nTest: new_tests/{f['file']}\nClaim: {f['title']}\nOutput:\n{f['detail'][-1500:]}"
@@ -482,7 +510,7 @@ class Run:
             fixed_before = self.with_status("fixed")
             with self.workspace("fixer", bugs=open_bugs + fixed_before) as folder:
                 prompt = (
-                    f"The site in app/ was built from this idea: {self.state['idea']}\n\n"
+                    f"The site in app/ was built from this idea: {self.task}\n\n"
                     "Repair these proven bugs. Each test fails now and must pass after your repair.\n\n"
                     + "\n\n".join(
                         f"## {f['title']}\nTest: bugs/{f['file']}\nJudge: {f['reason']}\nOutput:\n{f['detail'][-1500:]}"
@@ -615,6 +643,7 @@ def new_site(idea, demo, store=HERE / "demo_store"):
         shutil.copytree(store / "tests", site / "tests", ignore=shutil.ignore_patterns("__pycache__"))
     return site, {
         "idea": idea,
+        "rules": "" if demo else RULES,
         "demo": demo,
         "status": "running",
         "message": "",
@@ -707,5 +736,6 @@ def main():
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # a program started in the background would ignore it
     signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
     sys.exit(main())

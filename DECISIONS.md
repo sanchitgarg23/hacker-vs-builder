@@ -115,3 +115,13 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **A site's own settings** can be saved from the page in `site.env`, which only this user can read. The page never shows saved values again.
 - **A saved run without its program** counts as cut off after 31 minutes, one more than an agent's longest time. Until then it may be running in a terminal, so the page does not touch it.
 - **A finished run shows which steps were skipped.** With no bugs reported there is nothing to prove, judge or fix, and the first version of the page made that look stuck. It also shows what the Hunter says it checked.
+
+## Rules for payments and logins, 2026-12-27
+
+- **Why:** a marketplace built from the page took any 16 digits as a card, without expiry date, security code or confirmation. Its idea only said "Payments are simulated". The Builder was never told what a real payment needs, so the Hunter had nothing to compare the site with and reported nothing.
+- **`RULES` in `run.py`** says how paying by card and logging in must work. It is saved with each new site and added to its idea for every agent, so the Hunter can report a site that breaks it. The agents' files and the words of `attack_prompt` did not change, so the benchmark's fingerprints stay the same.
+- **Demo and older sites do not get the rules.** They were not built by them. "Attack it again" on an older site works as before; to get the new payment, build the site again.
+- **The simulated bank knows only published test cards,** like the test mode of a real payment service. A random number never works, and nobody has a reason to type a real card.
+- **The bank's 6-digit code is shown on the page,** because there is no phone or email service. It shows how the confirmation works, but it does not prove who the buyer is.
+- **Email addresses are not checked,** for the same reason. The rules tell the Builder not to pretend that they are.
+- **Stop button repaired:** `run.py` ignored a stop if the page had been started in the background, because it inherits "ignore Ctrl-C" there. It now always listens.

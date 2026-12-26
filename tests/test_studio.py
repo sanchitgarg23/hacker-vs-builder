@@ -1,6 +1,7 @@
 """The page (studio.py): does it start, show, stop and open runs, and refuse everybody else? Stand-in agents, no Claude usage."""
 import json
 import os
+import signal
 import re
 import stat
 import time
@@ -86,12 +87,17 @@ def test_an_idea_is_built_attacked_and_fixed(page):
         urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2)
 
 
-def test_a_run_can_be_stopped(page, tmp_path, monkeypatch):
+@pytest.mark.parametrize("ctrl_c", [signal.default_int_handler, signal.SIG_IGN], ids=["terminal", "background"])
+def test_a_run_can_be_stopped(page, tmp_path, monkeypatch, ctrl_c):
     slow = tmp_path / "slow_claude"
     slow.write_text('#!/bin/sh\nif [ "$1" = auth ]; then echo \'{"loggedIn": true}\'; else echo $$ >> "$FAKE_DIR/pids"; exec sleep 100; fi\n')
     slow.chmod(0o755)
     monkeypatch.setenv("CLAUDE_BIN", str(slow))
-    page.post("/api/start", json={"idea": "A shop"})
+    before = signal.signal(signal.SIGINT, ctrl_c)  # the run inherits an ignored Ctrl-C
+    try:
+        page.post("/api/start", json={"idea": "A shop"})
+    finally:
+        signal.signal(signal.SIGINT, before)
     site = wait_for(page, lambda s: s["job"]["site"] and (page.fake / "pids").exists())["job"]["site"]
     page.post("/api/stop")
     wait_for(page, lambda s: not s["job"]["alive"], 30)

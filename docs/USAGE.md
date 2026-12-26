@@ -34,6 +34,8 @@ It opens http://localhost:7700, and only this computer can reach it. Type an ide
 
 The page starts the same commands as below, one run at a time.
 
+If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 5555 4444, with any 3 digits and any expiry month that has not passed. 4000 0000 0000 0002 is always declined. The page then shows a simulated bank message with a 6-digit code to type in. After 5 wrong passwords, a login waits 15 minutes. Sites built before 27 December 2026 do not have these rules; build them again to get them.
+
 ## Use the terminal
 
 Build a new site:

@@ -223,3 +223,24 @@ def test_stop_message_keeps_the_choice(loop):
 def test_hunter_has_the_general_hunters_instructions():
     general, hunter = ((ROOT / f".claude/agents/{name}.md").read_text() for name in ("general-hunter", "hunter"))
     assert hunter == general.replace("name: general-hunter", "name: hunter").replace("model: opus", "model: sonnet")
+
+
+def test_everybody_gets_the_rules_of_a_new_site_but_not_of_a_demo(loop):
+    files = {"app/main.py": DEMO_MAIN, "app/static/index.html": DEMO_PAGE,
+             "tests/test_shop.py": "def test_page(client):\n    assert client.get('/').status_code == 200\n"}  # fmt: skip
+    loop.prepare("builder", files)
+    loop.prepare("hunter", {"new_tests/test_1.py": REAL_BUG}, call=1)
+    loop.prepare("judge", {"verdicts.json": [verdict("r1_hunter_1", "real")]})
+    loop.prepare("fixer", {"app/main.py": FIXED_MAIN})
+    state = loop.run("A small shop", "--rounds", "1", team=False)
+    assert loop.status() == {"r1_hunter_1": "fixed"}
+    assert state["idea"] == "A small shop"
+    for agent in ("builder", "hunter", "judge", "fixer"):
+        prompt = (loop.folder / agent / "prompt_1.txt").read_text()
+        assert "A small shop\n\n" + state["rules"] in prompt and "6-digit code" in prompt, agent
+
+
+def test_a_demo_has_no_added_rules(loop):
+    state = loop.run("--demo", "--rounds", "1", team=False)
+    assert state["rules"] == ""
+    assert "6-digit code" not in (loop.folder / "hunter/prompt_1.txt").read_text()
