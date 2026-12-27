@@ -186,6 +186,6 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
   - A new take of the chords is still the same as the first take in 36 of 672 cases (before: 216).
   - A saved song with a new take of chords, bass or drums now gives other MIDI and parts than its saved audio. None of the owner's saved songs is affected.
 - [x] The first two weak spots repaired in the copy, by Claude in the owner's chat and not by the Fixer: only "80s" is a decade now, and a new take of the chords is never the same as the first (0 of 1,008). After that: 89 of 89 own tests and 11 of 11 bug tests pass, and 4,176 songs compared again without a crash.
-- [ ] The repairs are only in the copy. The owner decides.
+- [x] The owner said yes, and the button's own code put the 4 files into the real project. No other file changed, the old versions are kept, 89 of 89 own tests and 11 of 11 bug tests pass on a fresh copy of the real folder, and the MIDI of the 5 saved songs with notes is identical.
 
-**Next:** the owner's decision about the repairs. Then step 3, the stronger hunter. This entry is committed on this Mac and not pushed.
+**Next:** step 3, the stronger hunter. This entry is committed on this Mac and not pushed.
