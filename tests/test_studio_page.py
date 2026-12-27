@@ -1,0 +1,78 @@
+"""Does the page itself (studio.html) draw every kind of site? A real browser in the sealed container, with prepared answers."""
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+import browser
+import design
+from test_studio import page, saved  # noqa: F401
+
+ROOT = Path(__file__).resolve().parent.parent
+VISIT = '''
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+answers = json.loads(Path("/work/answers.json").read_text())
+seen = {}
+with sync_playwright() as playwright:
+    tab = playwright.chromium.launch(args=["--disable-dev-shm-usage"]).new_page()
+    errors = []
+    tab.on("pageerror", lambda error: errors.append(str(error)))
+    def answer(route):
+        path = route.request.url.split("localhost", 1)[1]
+        if path == "/":
+            route.fulfill(body=Path("/work/app/studio.html").read_text(), content_type="text/html")
+        elif path in answers:
+            route.fulfill(json=answers[path])
+        else:
+            route.fulfill(status=404, json={"detail": "nothing here"})
+    tab.route("**/*", answer)
+    for name in ("", *[p.rsplit("/", 1)[1] for p in answers if p.startswith("/api/run/")]):
+        for width in (1280, 375):
+            tab.set_viewport_size({"width": width, "height": 800})
+            tab.goto("http://localhost/#" + ("/site/" + name if name else "/"))
+            tab.reload()
+            tab.wait_for_timeout(600)
+            tab.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+            seen[f"{name} {width}"] = {"text": tab.evaluate("document.body.innerText"), "error": tab.evaluate("document.getElementById('r-error').textContent"),
+                                       "wide": tab.evaluate("document.documentElement.scrollWidth - innerWidth")}
+Path("/out/seen.json").write_text(json.dumps({"seen": seen, "errors": errors}))
+'''
+
+
+@pytest.fixture
+def drawn(page, tmp_path):  # noqa: F811
+    finding = {"id": "r1_hunter_1", "file": "test_a.py", "agent": "hunter", "round": 1, "title": "A bug", "status": "fixed", "reason": "because"}
+    look = {"look": 1, "score": 60, "passed": False, "fix": ["Larger text"], "views": [{"picture": "phone_1.jpg", "address": "start page", "too_wide": 0}],
+            "checks": [{"check": name, "points": 1, "why": "seen"} for name in design.CHECKS]}  # fmt: skip
+    saved(page.sites, "plain")
+    saved(page.sites, "found", findings=[finding, {**finding, "id": "b", "status": "open"}], needs="- One thing", changes=["More colour"])
+    saved(page.sites, "judged", design=[look, {**look, "look": 2, "thrown_away": True}])
+    saved(page.sites, "stopped", status="stopped", message="Docker is not running.", built=False, round=0)
+    own = {"name": "x", "source": "/a/x", "about": "", "start": "", "left_out": [[".env", "may hold secrets"]], "own_results": {"pass": 2, "fail": 0, "invalid": 1},
+           "plan": {"root": ".", "start": "main:app", "env": {}, "routes": []}}  # fmt: skip
+    folder = saved(page.sites, "own", project=own)
+    (folder / "app/main.py").write_text("new = 1\n")
+    (folder / "original").mkdir()
+    (folder / "original/main.py").write_text("old = 1\n")
+    saved(page.sites, "own-stopped", status="stopped", message="It does not start.", built=False, round=0, project={**own, "plan": None})
+    answers = {path: page.get(path).json() for path in ["/api/state", *[f"/api/run/{f.name}" for f in page.sites.iterdir()]]}
+    (tmp_path / "page/app").mkdir(parents=True)
+    shutil.copy(ROOT / "studio.html", tmp_path / "page/app")
+    code, output, made = browser.run_sealed(tmp_path / "page", {"visit.py": VISIT.encode(), "answers.json": json.dumps(answers).encode()}, ["visit.py"], 90)
+    assert "seen.json" in made, output
+    return json.loads(made["seen.json"])
+
+
+def test_every_kind_of_site_is_drawn_completely(drawn):
+    assert drawn["errors"] == [] and len(drawn["seen"]) == 14
+    for name, view in drawn["seen"].items():
+        assert view["error"] == "", name
+        assert view["wide"] <= 0, name
+        assert name.startswith(" ") or "What happened" in view["text"] and "False alarms" in view["text"], name
+    text = {name.split()[0]: view["text"] for name, view in drawn["seen"].items() if not name.startswith(" ")}
+    assert "How it looks" not in text["plain"] and "60" in text["judged"] and "Larger text" in text["judged"]
+    assert "+new = 1" in text["own"] and "may hold secrets" in text["own"] and "Put the repairs into my project" in text["own"]
+    assert "Open the site" not in text["own"] and "What is wrong or missing?" not in text["own"] and "What is wrong or missing?" in text["plain"]

@@ -123,6 +123,8 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .learned { list-style: none; margin: 16px 0 0; padding: 0; border-top: 3px solid var(--ink); }
 .learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
 .learned button { flex: none; }
+.own { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; } .own form label { display: block; font-weight: 700; margin: 14px 0 6px; } .own form > label:first-child { margin-top: 0; } .own .option label { margin: 0; } .own form input:not([type=checkbox]) { width: 100%; } .own textarea { min-height: 90px; } .own form input:not([type=checkbox]) { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--soft); border-radius: 4px; box-sizing: border-box; } .own summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; } .own summary::-webkit-details-marker { display: none; } .own h2 + p { margin-top: 12px; } .own .go { margin-top: 14px; }
+.pick { display: flex; gap: 8px; } .pick button { flex: none; } .diff .plus { color: var(--blue-text); } .diff .minus { color: var(--red-text); } .diff pre { white-space: pre; overflow-x: auto; font-size: 12.5px; }
 .marks b { font-size: 34px; line-height: 1; } .marks b.b { color: var(--blue-text, var(--blue)); } .marks b.r { color: var(--red-text); } .looks { padding-left: 1.4em; margin: 10px 0; }
 .shots { display: flex; gap: 10px; overflow-x: auto; margin: 14px 0; padding-bottom: 6px; } .shot { flex: none; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .shot.desktop { width: 260px; height: 190px; } .shot.phone { width: 110px; height: 220px; } .shot:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
@@ -160,7 +162,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   .track li::before { top: 0; bottom: 0; left: 10px; right: auto; width: 6px; height: auto; }
   .track li:last-child::before { display: none; }
   .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .answers { grid-template-columns: minmax(0, 1fr); }
+  .answers, .own { grid-template-columns: minmax(0, 1fr); }
   .bug summary { flex-wrap: wrap; } .bug summary b { flex: 1 1 80%; } .tag { margin-left: 1.4em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -217,6 +219,21 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
       <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
     </svg>
   </div></section>
+  <section class="band block"><div class="in own">
+    <div><h2>Attack your own project</h2>
+      <p>Give it a folder with your own Python code that uses FastAPI. The agents look for bugs, prove each one with a test, and repair a copy. Your folder stays as it is until you say otherwise.</p>
+      <p class="soft">Files with secrets, such as .env and keys, and saved data stay out. Claude reads the rest of the code. Your project runs in a sealed container without internet, so parts that need other services cannot be fully tested.</p></div>
+    <form id="own">
+      <label for="own-folder">Folder of your project</label>
+      <div class="pick"><input id="own-folder" autocomplete="off" spellcheck="false" placeholder="/Users/you/my-api"><button type="button" id="own-choose">Choose…</button></div>
+      <label for="own-about">What should it do? <span class="soft">Optional, but it finds more</span></label>
+      <textarea id="own-about" maxlength="3000" placeholder="Members borrow books. A loan can be extended twice. Loans are private."></textarea>
+      <details><summary>It does not find the start?</summary><label for="own-begins">Where the app starts</label><input id="own-begins" autocomplete="off" spellcheck="false" placeholder="main:app"></details>
+      <div class="option"><input type="checkbox" id="own-mine"><label for="own-mine">This is my own code, or I am allowed to test it</label></div>
+      <div class="go"><button class="main" id="own-go">Attack my project</button></div>
+      <p class="error" id="own-error" role="alert"></p>
+    </form>
+  </div></section>
   <section class="band block" id="learned" hidden><div class="in">
     <h2>What it learned from you</h2>
     <p class="soft">You found this wrong with earlier sites. Every new site is built with it in mind.</p>
@@ -254,6 +271,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
       <section id="promises" class="later" hidden></section>
     </div>
     <div>
+      <section class="settings" id="project" hidden></section>
       <section class="settings" id="settings" hidden></section>
       <section class="settings" id="behind" hidden></section>
       <section><h2>What happened</h2><div id="log"></div></section>
@@ -319,7 +337,7 @@ for (const [name, idea] of Object.entries(EXAMPLES))
 
 async function begin(wish, errorAt) {
   $(errorAt).textContent = "";
-  $("build").disabled = $("demo").disabled = true;
+  $("build").disabled = $("demo").disabled = $("own-go").disabled = true;
   try {
     await call("/api/start", wish);
     waitingForSite = !wish.site;
@@ -332,11 +350,24 @@ $("start").onsubmit = e => {
   if (!idea) { $("start-error").textContent = "Write your idea first, or pick an example."; $("idea").focus(); return; }
   begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked }, "start-error");
 };
+$("own").onsubmit = e => {
+  e.preventDefault();
+  const project = $("own-folder").value.trim(), error = text => { $("own-error").textContent = text; };
+  if (!project) { error("Choose the folder of your project first."); $("own-folder").focus(); return; }
+  if (!$("own-mine").checked) { error("Confirm first that this is your own code, or that you may test it."); $("own-mine").focus(); return; }
+  begin({ project, mine: true, about: $("own-about").value.trim(), begins: $("own-begins").value.trim(), rounds: 1 }, "own-error");
+};
+$("own-choose").onclick = async () => {
+  $("own-choose").disabled = true; $("own-error").textContent = "";
+  try { const { folder } = await call("/api/choose", {}); if (folder) $("own-folder").value = folder; } catch (error) { $("own-error").textContent = error.message; }
+  $("own-choose").disabled = false;
+};
 $("demo").onclick = () => begin({ demo: true, rounds: 1 }, "start-error");
 
 function drawHome() {
   const busy = !!all.job?.alive;
-  $("build").disabled = $("demo").disabled = busy;
+  $("build").disabled = $("demo").disabled = $("own-go").disabled = busy;
+  $("own-go").textContent = busy ? "A run is still going" : "Attack my project";
   $("build").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Build and attack it";
   $("disk").hidden = !all.low_disk;
   $("disk").textContent = all.low_disk ? `Only ${all.low_disk} GB is free on this Mac. Docker can crash when the disk is full, so free some space before a long run.` : "";
@@ -357,7 +388,7 @@ function drawHome() {
 
 /* ---------- One run ---------- */
 const stepOf = text =>
-  /Builder is|site is not ready|site is built|Referee is testing the site|site is changed|[Dd]esign|pictures could not/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
+  /Builder is|Copying your project|Starting your project|Your project starts|your project's own tests|site is not ready|site is built|Referee is testing the site|site is changed|[Dd]esign|pictures could not/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
   : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs/.test(text) ? 4 : null;
 
 function drawRun() {
@@ -373,9 +404,9 @@ function drawRun() {
     else {
       if (shown) parts.push(el("a", { className: "button", href: `http://localhost:${shown.port}/`, target: "_blank", rel: "noopener", textContent: "Go to the open site" }),
         el("button", { className: "text", textContent: "Close it", onclick: () => act("/api/close", {}) }));
-      else if (run.built) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
+      else if (run.built && !run.own) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
       if (run.built) parts.push(el("button", { textContent: "Show the files", onclick: () => act("/api/files", { site: run.site }) }));
-      if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
+      if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : run.own ? "Try again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
         onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2 }, "r-error") }));
     }
     $("r-actions").replaceChildren(...parts);
@@ -388,10 +419,11 @@ function drawRun() {
   /* In a run that is over, a step counts as done only if it really happened. */
   const reported = run.findings.length, failed = run.findings.filter(f => f.referee === "fail").length;
   const happened = [run.built, run.agents.some(a => a.ok && HUNTERS.includes(a.agent)), run.findings.some(f => f.referee), run.counts.proven + run.counts.duplicates > 0 || run.agents.some(a => a.agent === "judge" && a.ok), run.repairs.length > 0];
-  const results = [run.demo ? "A ready-made practice site" : "The site is built", reported ? `${many(reported, "problem")} reported` : "Finished, nothing reported", `${failed} of ${reported} proven by a test`, `${many(run.counts.proven, "real bug")}`, `${many(run.counts.fixed, "bug")} fixed`];
+  const results = [run.own ? "Your project is copied and starts" : run.demo ? "A ready-made practice site" : "The site is built", reported ? `${many(reported, "problem")} reported` : "Finished, nothing reported", `${failed} of ${reported} proven by a test`, `${many(run.counts.proven, "real bug")}`, `${many(run.counts.fixed, "bug")} fixed`];
   const skipped = run.status === "finished" ? [,, "Skipped: nothing to prove", "Skipped: nothing to judge", "Skipped: nothing to fix"] : [];
   draw("track", [live, at, run.status, happened, results], () => {
-    $("track").replaceChildren(...STEPS.map(([name, text, side], i) => {
+    const steps = run.own ? [["Copy", "Your project is copied and started", "builder"], ...STEPS.slice(1)] : STEPS;
+    $("track").replaceChildren(...steps.map(([name, text, side], i) => {
       const on = live && i === (at ?? 0), done = live ? i < (at ?? 0) : happened[i];
       const words = live ? text : done ? results[i] : skipped[i] || "Not reached";
       return el("li", { className: `${side} ${on ? "on" : done ? "done" : live ? "" : "skipped"}`, ariaCurrent: on ? "step" : null }, el("b", { textContent: name }), el("span", { textContent: words }));
@@ -405,7 +437,7 @@ function drawRun() {
       : run.counts.open ? `${many(run.counts.open, "bug")} could not be fixed. Attack it again to give the Fixer another try.`
       : run.counts.proven ? `Finished. ${run.counts.proven === 1 ? "The bug" : `All ${run.counts.proven} bugs`} found ${run.counts.proven === 1 ? "is" : "are"} fixed, and all feature tests pass.` : run.findings.length ? "Finished. Problems were reported, but none of them was a real bug." : "Finished. The attack found no bugs, so there was nothing to prove or fix.")]));
 
-  $("wish").hidden = live || run.status === "elsewhere" || !run.built;
+  $("wish").hidden = run.own || live || run.status === "elsewhere" || !run.built;
   $("improve").disabled = busy; $("improve").textContent = busy ? "Another run is still going" : "Improve the site";
 
   $("promises").hidden = !run.needs && !run.changes.length;
@@ -418,9 +450,11 @@ function drawRun() {
   });
 
   $("design").hidden = !run.design.length;
-  draw("design", [run.site, run.design], () => $("design").replaceChildren(...designOf()));
+  draw("design", [run.site, run.design], () => $("design").replaceChildren(...(run.design.length ? designOf() : [])));
 
-  $("behind").hidden = !run.built;
+  $("behind").hidden = !run.built || run.own;
+  $("project").hidden = !run.own;
+  if (run.own) draw("project", [run.site, run.project, live], () => $("project").replaceChildren(...projectOf(live)));
   draw("behind", [run.site, run.behind], () => {
     const { files, addresses, tables } = run.behind, rows = tables.some(t => t.rows != null);
     const more = (title, items) => el("details", {}, el("summary", { textContent: title }), el("ul", {}, ...items.map(t => el("li", { textContent: t }))));
@@ -465,7 +499,7 @@ function drawRun() {
   });
 
   $("settings").hidden = live || !run.settings.length;
-  $("hint").hidden = $("settings").hidden || run.settings.some(s => s.saved);
+  $("hint").hidden = run.own || $("settings").hidden || run.settings.some(s => s.saved);
   draw("settings", [run.site, run.settings], () => {
     const note = el("p", { className: "soft", role: "status" });
     const fields = run.settings.map(s => {
@@ -479,10 +513,10 @@ function drawRun() {
       try {
         await call("/api/settings", { site: run.site, values: Object.fromEntries(new FormData(form)) });
         form.reset(); await refresh(); $("r-error").textContent = "";
-        $("settings").querySelector("[role=status]").textContent = "Saved. Open the site to use them.";
+        $("settings").querySelector("[role=status]").textContent = run.own ? "Saved. The next attack uses them." : "Saved. Open the site to use them.";
       } catch (error) { note.textContent = error.message; }
     };
-    const google = run.settings.some(s => s.name.startsWith("GOOGLE_"));
+    const google = !run.own && run.settings.some(s => s.name.startsWith("GOOGLE_"));
     const step = (...parts) => el("li", {}, ...parts), code = text => el("code", { textContent: text });
     const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener", textContent: text });
     const help = google ? el("details", {}, el("summary", { textContent: "How to switch on Google login" }), el("ol", { className: "steps" },
@@ -490,11 +524,33 @@ function drawRun() {
       step("Create a client of the type ", el("b", { textContent: "Web application" }), "."),
       step("Under authorized redirect URIs, add ", code("http://localhost:8000/auth/google/callback"), "."),
       step("Copy the client ID and the client secret into the two Google fields here. You do this once: all your sites use them."))) : "";
-    $("settings").replaceChildren(el("h2", { textContent: "Site settings" }), el("p", { className: "soft", textContent: "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), help, form);
+    $("settings").replaceChildren(el("h2", { textContent: run.own ? "Test values" : "Site settings" }), el("p", { className: "soft", textContent: run.own ? "Your project reads these from outside. In the test they have made-up or example values. If it needs a certain value to work, type a test value here, never a real one." : "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), help, form);
   });
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
 $("to-settings").onclick = () => $("settings").querySelector("input").focus();
+/* ---------- The owner's own project ---------- */
+function projectOf(live) {
+  const { source, start, left_out, own_results: own, not_run, changes, applied } = run.project, usable = changes.filter(c => c.kind !== "gone");
+  const more = (title, items) => items.length ? el("details", {}, el("summary", { textContent: title }), el("ul", {}, ...items.map(t => el("li", { textContent: t })))) : null;
+  const parts = [el("h2", { textContent: "Your project" }), el("p", { className: "path", textContent: source }),
+    start ? el("p", { className: "soft", textContent: `It starts with ${start}.` + (own && own.pass + own.fail + own.invalid ? ` ${own.pass} of its own tests pass in the sealed container${own.fail + own.invalid ? `, ${own.fail + own.invalid} do not or were skipped` : ""}. A repair that breaks one of the passing tests is thrown away.` : " It has no tests of its own that run here, so check the changes with extra care.") }) : null,
+    more(`${many(left_out.length, "file")} stayed out of the copy`, left_out.map(([file, why]) => `${file}: ${why}`)), more("Test files that could not run", not_run)];
+  if (!live && start) {
+    parts.push(el("h3", { textContent: "The repairs" }));
+    if (!changes.length) parts.push(el("p", { className: "soft", textContent: "Nothing was changed." }));
+    for (const c of changes) parts.push(el("details", { className: "diff" }, el("summary", { textContent: c.file + (c.kind === "new" ? " (new)" : c.kind === "gone" ? " (removed in the copy, stays in your folder)" : "") }),
+      el("pre", { tabIndex: 0 }, ...c.diff.split("\n").slice(2).map(l => el("span", { className: l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", textContent: l + "\n" })))));
+    const note = el("p", { className: "soft", role: "status", textContent: applied ? `Put into your folder on ${when(applied.when)}. Your old files are kept in ${applied.backup}` : usable.length ? "They are only in the copy. Read them before you use them: AI wrote them." : "" });
+    const put = el("button", { textContent: "Put the repairs into my project", onclick: async () => {
+      if (!confirm(`Change ${many(usable.length, "file")} in ${source}?\n\n${usable.map(c => c.file).join("\n")}\n\nYour old files are kept as a copy.`)) return;
+      try { await call("/api/apply", { site: run.site }); await refresh(); } catch (error) { note.className = "error"; note.textContent = error.message; }
+    } });
+    if (usable.length && !applied) parts.push(put);
+    parts.push(note);
+  }
+  return parts.filter(Boolean);
+}
 /* ---------- How it looks ---------- */
 const CHECK_NAMES = { first_look: "First look", character: "Character", layout: "Layout", phone: "Phone", type: "Text", colour: "Colour", pictures: "Pictures", consistency: "Consistency", content: "Content", tasks: "Forms and tasks" };
 function designOf() {

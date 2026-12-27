@@ -18,10 +18,12 @@ from ast import get_docstring, parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import project
 import referee
 
 HERE = Path(__file__).resolve().parent
 RECORDER = HERE / "replay_files/recorder.py"
+ENTRY = re.compile(r"/(sign-?up|register|log-?in|sign-?in)/?$")
 WRITES = ("POST", "PUT", "PATCH", "DELETE")
 TOO_OLD = "This bug was fixed before the program started to keep the site from before each fix, so it cannot be replayed."
 
@@ -39,8 +41,15 @@ def keep_versions(site, name, old_app, new_app):
         referee.copy_app(app, folder / "app")
 
 
-def record(site, test):
+def record(site, test, plan=None):
     """Run a test like the referee does. Returns the result, its reason and the steps."""
+    if plan:
+        code, output, made = project.run_sealed(site / "app", plan, project.bug_files(test, "\n\n" + RECORDER.read_text()), project.BUG_COMMAND)
+        try:
+            return *referee.combine(json.loads(made["result.json"])), json.loads(made["steps.json"])
+        except (KeyError, ValueError):
+            referee.check_docker()
+            return "invalid", "The test did not finish.", []
     name = referee.CONTAINER_PREFIX + uuid.uuid4().hex[:12]
     with tempfile.TemporaryDirectory(prefix="hvb-replay-") as folder:
         work, out = Path(folder).resolve() / "work", Path(folder).resolve() / "out"
@@ -161,8 +170,8 @@ def tell(steps):
         if token and email:
             people["Bearer " + str(token)] = person(str(email))
         who = people.get(step["login"]) or ("Somebody with an invalid login" if step["login"] else "A visitor without login")
-        if path in ("/api/signup", "/api/login") and email:
-            who, does = person(str(email)), "signs up" if path == "/api/signup" else "logs in"
+        if ENTRY.search(path) and email:
+            who, does = person(str(email)), "logs in" if re.search("log-?in|sign-?in", path) else "signs up"
         elif path == "/api/logout":
             does = "logs out"
         else:
@@ -205,10 +214,11 @@ def compare(old, new, again):
     if parts_at is None and len(old) != len(new):
         parts_at = min(len(old), len(new))
     begins = parts_at
-    if begins is not None and begins < len(old) and old[begins].get("method") not in WRITES:
+    refused = begins is not None and begins < min(len(old), len(new)) and old[begins].get("status") != new[begins].get("status")
+    if begins is not None and begins < len(old) and old[begins].get("method") not in WRITES and not refused:
         # Looking only shows the damage. The attack is the last thing that was sent before.
         begins = next((n for n in range(begins - 1, -1, -1) if old[n].get("method") in WRITES
-                       and old[n]["path"] not in ("/api/signup", "/api/login")), begins)  # fmt: skip
+                       and not ENTRY.search(old[n]["path"])), begins)  # fmt: skip
     steps, told_old, told_new = [], tell(old), tell(new)
     for number in range(max(len(old), len(new))):
         a, b = old[number] if number < len(old) else None, new[number] if number < len(new) else None
@@ -257,10 +267,11 @@ def replay(site, finding):
             return known
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    plan = (json.loads((site / "results.json").read_text()).get("project") or {}).get("plan") if (site / "results.json").is_file() else None
     changed_later = stamp(site / "app") != stamp(versions / "new/app")
     places = [versions / "old", versions / "old", versions / "new"] + ([site] if changed_later else [])
     with ThreadPoolExecutor(referee.WORKERS) as pool:
-        runs = list(pool.map(lambda place: record(place, test), places))
+        runs = list(pool.map(lambda place: record(place, test, plan), places))
     (old_result, old_detail, old), (_, _, again), (new_result, _, new) = runs[:3]
     if old_result != "fail" or new_result != "pass":
         raise NoReplay(f"The replay did not repeat the proof: before the fix the test gives {old_result}, after it {new_result}.")

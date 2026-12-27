@@ -42,6 +42,8 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **Watch the hack.** Open a fixed bug and press "Watch the hack". The test that proved it runs again on the site from before and after the fix, and the page shows each step and both answers. It works for bugs fixed from 27 December 2026 on. In the terminal: `.venv/bin/python replay.py sites/SITE_FOLDER BUG_ID`.
 
+**Attack your own project.** Choose the folder of your own Python project that uses FastAPI, confirm that it is yours, and press "Attack my project". The agents work on a copy. Files with secrets and saved data stay out of it, and the page lists them; Claude reads the rest, so do not use it on code that you may not share with Claude. When it is finished, read "The repairs" and then, if you want them, press "Put the repairs into my project". It asks first and keeps your old files. If the project does not start, its packages or settings are the usual reason; the page shows the error, and you can type test values under "Test values". Postgres and other databases are replaced by SQLite, and there is no internet inside.
+
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 
 **Google login.** Every new site has the button. It works after you did this once:
@@ -74,6 +76,18 @@ Change a finished site, and remember it for new ones:
 
 ```bash
 .venv/bin/python run.py --continue sites/SITE_FOLDER --change "The look is boring" --remember
+```
+
+Attack your own FastAPI project. `--about` says what it should do, and `--start` is needed only if the start is not found:
+
+```bash
+.venv/bin/python run.py --project /path/to/your/project --mine --rounds 1 --about "Loans are private" --start main:app
+```
+
+See first which files would be copied, without running anything:
+
+```bash
+.venv/bin/python project.py /path/to/your/project
 ```
 
 Open a finished site at http://localhost:8000 (Ctrl-C stops it):

@@ -12,4 +12,4 @@
 ## Next ideas, liked by the owner on 2026-12-27
 
 - **Stronger hunter:** cheating sellers, double refunds, two buyers racing for the last item, and every bug that the owner finds as a permanent check. A new version next to `hunter.md`. Ask before a comparison run, and make it the default only if it really finds more.
-- **Attack the owner's own project:** Python and FastAPI only at first, on a copy. It widens rule 5 in `CLAUDE.md`, so ask first.
+- **Attack your own project, more kinds:** real Postgres and migrations instead of SQLite, app factories that need arguments, Flask and Django, and the Browser Tester on the project's own pages.

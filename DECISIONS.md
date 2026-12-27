@@ -165,3 +165,17 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Which views are pictured:** the start page, the login, then the page of one item of each kind, then other views, 6 at most. Views with the same text count once. Sites without addresses after `#` get only their start page, and the judge clicks through the rest.
 - **It is an opinion.** The page says so.
 - **Sites from before today** are judged when the owner next improves them, not before, because it changes the site.
+
+## Attack your own project, 2026-12-27
+
+- **The owner approved widening rule 5** in `CLAUDE.md`: from sites made here to code that its owner chose and confirmed as their own. `--mine`, or the tick on the page, is that confirmation. It cannot be checked, only asked.
+- **Python with FastAPI only.** The Referee's tests talk to a FastAPI app directly, so this kind needed no change to the Referee or to any agent. The Hunter, Judge and Fixer are the same files as before.
+- **Always a copy.** `original/` is what was copied and `app/` is what the agents repair. The owner's folder changes only through "Put the repairs into my project", which asks first.
+- **What stays out of the copy:** files with secrets by name or by content, databases and other saved data, files over 2 MB, links, `.git`, installed packages and instructions for AI tools. The page lists what was left out. This is a filter, not a promise: a secret with an unusual name and form can get through, and Claude would read it.
+- **No AI starts the project.** Plain code finds the FastAPI app, installs the packages it lists, and gives it made-up or example settings. If it does not start, the run stops and shows the project's own error.
+- **SQLite stands in for other databases,** because the container has no internet and no other servers. A bug that exists only on Postgres is not found.
+- **The project's own tests are the feature tests.** Only the ones that pass before the attack count. Agents cannot change tests or requirements; such changes are put back.
+- **Putting repairs in** refuses if one of those files changed since the copy, keeps the old files, and never deletes a file.
+- **The start page's folder window** is the Mac's own, opened by the page's server, because a web page may not read folder paths.
+- **A browser test of the page itself** (`tests/test_studio_page.py`) is new, because a mistake from the design judge step was found today: the page of every site without a design score stopped half drawn. That test fails on the old page and passes now.
+- **In a replay, a refused look is the hack itself.** Before, the hack always began at the last thing that was sent.

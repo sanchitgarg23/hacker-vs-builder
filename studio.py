@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import design
+import project
 import referee
 import replay
 from report import counts
@@ -154,6 +155,10 @@ class Start(BaseModel):
     rounds: int = Field(2, ge=1, le=5)
     browser: bool = False
     team: bool = False
+    project: str = Field("", max_length=1000)
+    mine: bool = False
+    about: str = Field("", max_length=3000)
+    begins: str = Field("", max_length=200)
 
 
 class Chosen(BaseModel):
@@ -245,6 +250,19 @@ def behind(folder):
     }
 
 
+def own_project(folder, state):
+    """What the page shows about the owner's own project. Settings are shown only by name."""
+    about = state.get("project")
+    if not about:
+        return None
+    plan, ready = about.get("plan") or {}, (folder / "original").is_dir() and (folder / "app").is_dir()
+    return {
+        "source": about["source"], "start": plan.get("start", ""), "left_out": about["left_out"], "own_results": about.get("own_results"),
+        "not_run": about.get("own_files_not_run", []), "applied": about.get("applied"),
+        "changes": project.changes(folder / "original", folder / "app") if ready and state["built"] else [],
+    }  # fmt: skip
+
+
 def make_app():
     lock = threading.Lock()
     now = {"job": None, "shown": None}
@@ -294,7 +312,7 @@ def make_app():
 
     def summary(name, state):
         return {
-            "site": name, "idea": state["idea"], "demo": state["demo"], "status": status_of(name, state),
+            "site": name, "idea": state["idea"], "demo": state["demo"], "own": bool(state.get("project")), "status": status_of(name, state),
             "started": state["started"], "built": state["built"], "counts": counts(state),
         }  # fmt: skip
 
@@ -345,7 +363,7 @@ def make_app():
             "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
             "needs": saved.get("needs", ""), "changes": saved.get("changes", []), "change": saved.get("change", ""),
             "design": saved.get("design", []), "design_checks": design.CHECKS, "design_pass": design.PASS,
-            "behind": behind(folder),
+            "behind": behind(folder), "project": own_project(folder, saved),
             "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
         }  # fmt: skip
 
@@ -367,10 +385,20 @@ def make_app():
             if status_of(wish.site, state) == "elsewhere":
                 raise HTTPException(409, "This run may still be going in a terminal.")
             arguments = ["--continue", str(SITES / wish.site)]
+            if change and state.get("project"):
+                raise HTTPException(409, "The Builder changes only sites that were made here, not your own project.")
             if change:
                 if not state["built"]:
                     raise HTTPException(409, "This site is not built yet.")
                 arguments += [f"--change={change}"] + (["--remember"] if wish.remember else [])
+        elif wish.project:
+            if not wish.mine:
+                raise HTTPException(422, "Confirm first that this is your own code, or that you may test it.")
+            try:
+                source = project.check_source(wish.project)
+            except project.NotPossible as problem:
+                raise HTTPException(422, str(problem))
+            arguments = [f"--project={source}", "--mine", f"--about={wish.about.strip()}", f"--start={wish.begins.strip()}"]
         elif wish.demo:
             arguments = ["--demo"]
         elif idea:
@@ -379,9 +407,9 @@ def make_app():
         else:
             raise HTTPException(422, "Write your idea first.")
         arguments += ["--rounds", str(wish.rounds)]
-        arguments += ["--browser"] if wish.browser else []
+        arguments += ["--browser"] if wish.browser and not wish.project else []
         arguments += ["--team"] if wish.team else []
-        arguments += ["--", idea] if not wish.site and not wish.demo else []
+        arguments += ["--", idea] if not wish.site and not wish.demo and not wish.project else []
         with lock:
             if running():
                 raise HTTPException(409, "A run is still going. Wait for it, or stop it first.")
@@ -401,6 +429,8 @@ def make_app():
     @app.post("/api/open")
     def open_site(chosen: Chosen):
         folder = folder_of(chosen.site)
+        if (load(folder) or {}).get("project"):
+            raise HTTPException(409, "Start your own project yourself, the way you always do.")
         if not (folder / "app/main.py").is_file():
             raise HTTPException(409, "This site is not built yet.")
         with lock:
@@ -448,12 +478,43 @@ def make_app():
     def show_files(chosen: Chosen):
         """Show the site's folder in the Finder, as a complete project."""
         folder = folder_of(chosen.site)
-        if not (folder / "app/main.py").is_file():
+        own = (load(folder) or {}).get("project")
+        if not own and not (folder / "app/main.py").is_file():
             raise HTTPException(409, "This site is not built yet.")
-        write_project(folder, load(folder)["idea"])
+        if not own:
+            write_project(folder, load(folder)["idea"])
         if subprocess.run(["open", str(folder)], capture_output=True).returncode:
             raise HTTPException(502, f"The folder could not be opened. It is here: {folder}")
         return {"ok": True}
+
+    @app.post("/api/choose")
+    def choose():
+        """Let the owner pick a folder in the Mac's own window."""
+        script = 'POSIX path of (choose folder with prompt "Choose the folder of your own FastAPI project")'
+        try:
+            done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            raise HTTPException(502, "The window for choosing a folder did not work. Type the folder's path instead.")
+        return {"folder": done.stdout.strip()}  # empty if the owner cancelled
+
+    @app.post("/api/apply")
+    def apply(chosen: Chosen):
+        """Put the repairs into the owner's own folder. Only the button for it calls this, after a question."""
+        folder = folder_of(chosen.site)
+        with lock:
+            state, job = load(folder), running()
+            if not state or not state.get("project"):
+                raise HTTPException(409, "This is not a project of your own.")
+            if job and job.site == chosen.site:
+                raise HTTPException(409, "The agents are still working on this project.")
+            backup = folder / f"before_fixes_{datetime.now():%Y%m%d-%H%M%S}"
+            try:
+                files = project.apply_changes(state["project"]["source"], folder / "original", folder / "app", backup)
+            except (project.NotPossible, OSError) as problem:
+                raise HTTPException(409, str(problem))
+            state["project"]["applied"] = {"files": files, "backup": str(backup), "when": datetime.now().isoformat(timespec="seconds")}
+            (folder / "results.json").write_text(json.dumps(state, indent=2))
+        return {"files": files}
 
     @app.post("/api/replay")
     def watch(chosen: Bug):

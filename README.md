@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 174 pass |
+| Automated tests of the project itself | 192 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -53,6 +53,12 @@ It found all 3 planted page bugs in one run. On the clean copy of the store no f
 
 I wrote extra instructions about file uploads and payments for the hunter, and a rule for when they become the default, before the first run. On a small print shop, the old and the new hunter both found all 6 hidden bugs, and the new one gave 1 false alarm on the clean copy. So the old instructions stay. Each result is one run, and the bugs were too easy to show a difference. Details: [V5_REPORT.md](V5_REPORT.md).
 
+### New: attack your own project
+
+Give it a folder with your own Python code that uses FastAPI. It copies the folder without secrets and saved data, starts the copy in a sealed container, and then finds, proves and repairs bugs in the copy. Your folder changes only if you press the button for it.
+
+In the first real run, on a small library API, it reported 4 problems. The Judge accepted 3, and all 3 were fixed: a member could read other members' loans, returning a book twice created a copy that did not exist, and a loan could be extended by a negative number of days. This is one run, and Claude wrote that API with the bugs in it, so it shows that the loop works, not how much it finds in your code.
+
 ## How a bug is proven
 
 1. The Hunter reads the code and writes a test that describes the **correct** behaviour.
@@ -65,7 +71,7 @@ I wrote extra instructions about file uploads and payments for the hunter, and a
 
 - Agents get file tools only: no shell and no web access. Each one works in a temporary copy. The Browser Tester also gets a browser, which runs in a sealed Docker container and can open only the site.
 - Tests run in Docker without internet, with a read-only disk and with memory, CPU and time limits.
-- Agents attack only sites that this project made, on your own computer.
+- Agents attack only sites that this project made, or a copy of code that you confirmed as your own, on your own computer.
 
 ## Try it
 
@@ -80,6 +86,9 @@ python3 -m venv .venv
 
 # Or work in the terminal. Watch it find and fix a planted bug (about a minute)
 .venv/bin/python run.py --demo --rounds 1
+
+# Attack a copy of your own FastAPI project
+.venv/bin/python run.py --project /path/to/your/project --mine
 
 # Watch the Browser Tester find 3 page bugs (the first time, it builds a browser image)
 .venv/bin/python run.py --demo-pages --rounds 1
@@ -99,6 +108,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 |---|---|
 | `studio.py`, `studio.html` | The page where you type an idea, follow the run and open the finished site |
 | `run.py` | The loop: build, hunt, judge, fix |
+| `project.py`, `project_files/` | Copies and starts your own project, and puts the repairs back if you want them |
 | `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
 | `browser.py`, `browser_tool.py` | The same for browser tests, and the Browser Tester's browser |
 | `demo_store/`, `page_store/`, `print_shop/` | The practice stores |
@@ -111,6 +121,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 
 - It builds small FastAPI and SQLite sites for learning, not for real customers. Payments are always simulated.
 - The bank's confirmation code is shown on the page and email addresses are not checked, because the sites have no phone or email service. Both show the steps; they do not prove who somebody is.
+- Your own project must use Python and FastAPI. Other databases are replaced by SQLite, and nothing that needs the internet can be fully tested.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.
 - Finding no bugs does not prove that a site is safe.
 - Passing tests do not prove that a repair is good, so a person must read it. In the print shop run the Fixer stopped storing the full card number, but it still stored a slow, salted hash made from the card number and the security code. All tests passed. Keeping only the last four digits, as the clean shop does, is better. See [V5_REPORT.md](V5_REPORT.md), section 5.

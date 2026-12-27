@@ -163,3 +163,17 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [ ] **Not proven yet: that a real Builder makes a real site better after a return.** The one live trial ended after about 9 minutes, because the disk was full and Docker stopped. With stand-in agents the loop works. It was not repeated, because 91% of the 5-hour Claude limit was used.
 
 **Next:** when the limit has reset and at least 10 GB of disk are free, improve a site through "What is wrong or missing?" and compare its points before and after. Then step 3 (stronger hunter) and step 4 (the owner's own project; not started, and it needs a yes because it widens rule 5 in `CLAUDE.md`). The owner asked for a public GitHub repository, `hacker-vs-builder`, and the code is pushed there.
+
+# Attack your own project (step 4 of 4, done before step 3), 2026-12-27
+
+- [x] The owner agreed to it, and rule 5 in `CLAUDE.md` now also allows code that its owner chose and confirmed as their own
+- [x] `project.py` and `run.py --project FOLDER --mine`: copies without secrets and saved data, starts the copy in the sealed container without AI, then the same Hunter, Judge and Fixer
+- [x] "Attack your own project" on the start page; the repairs to read, and a button that puts them into the owner's folder after a question. Looked at on desktop and phone, and the button tried on the example.
+- [x] Real run on the example in `tests/own_project` (one round, about 90 seconds of agent work): 4 problems reported, all 4 proven by tests, 3 accepted by the Judge and fixed, 1 false alarm. The original folder was the same file by file. Claude wrote this example with bugs in it, so this shows that the loop works, not how much it finds.
+- [x] A second, real project of the owner starts in the container, and its three test files run. No agent has read or attacked it.
+- [x] Found and repaired on the way: the page of a site without a design score stopped half drawn. This mistake is in the version on GitHub. `tests/test_studio_page.py` now opens every kind of page in a real browser.
+- [x] All tests pass: 192 of 192 (one failed at first because of a mistake in the new test itself, and passed after that was corrected); all 3 fingerprints match
+- [ ] **Not proven yet:** the agents on a real project that people wrote.
+- [ ] Not tried by hand: the Mac's window for choosing a folder. Its script compiles; typing the path works.
+
+**Next:** step 3, the stronger hunter (ask before a comparison run), and the open point of the design judge above. This step is committed on this Mac and not pushed.
