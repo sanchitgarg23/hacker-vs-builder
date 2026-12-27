@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tool Shed</title>
+<h1>Tool Shed</h1><p>Rent a tool from a neighbour.</p><ul id="tools"></ul>
+<script>
+fetch("/api/tools").then(answer => answer.json()).then(tools => {
+  for (const tool of tools) {
+    const line = document.createElement("li");
+    line.textContent = `${tool.title}: $${(tool.day_cents / 100).toFixed(2)} a day, deposit $${(tool.deposit_cents / 100).toFixed(2)}`;
+    document.getElementById("tools").append(line);
+  }
+});
+</script>
+</html>

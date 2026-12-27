@@ -1,0 +1,1 @@
+A small market for second-hand things. Everybody can offer things and buy things from others with a wallet. The wallet is filled with a simulated card payment. A buyer can return an order and gets back what they paid.

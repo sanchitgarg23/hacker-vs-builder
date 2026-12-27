@@ -193,3 +193,12 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **A check whose test passes is kept as a test.** A later repair or change that breaks it is thrown away.
 - **A check is only as good as its test,** and the Hunter writes it. So the page shows the test.
 - **The Judge still decides** about a check that fails. The owner's word starts the search, but does not replace the proof.
+
+## Comparing the two hunters, 2026-12-27 (written before the first run)
+
+- **The owner said yes** to using the Claude plan for this.
+- **Two shops:** the small second-hand market with 4 mistakes, and a new tool rental, `tool_shed/`, with 10 mistakes: 7 about rushed or cheating people, 3 ordinary ones. None of the benchmark's apps is used.
+- **8 runs:** each hunter searches the rental twice, its clean version once and the market once. Only the search, without repairs. Neither hunter gets the owner's permanent checks.
+- **The rule:** the stronger hunter becomes the default only if it finds at least 2 more hidden mistakes in total (of 24), not fewer in either shop, and gives no more false alarms. Otherwise the normal hunter stays the default.
+- **Counting is the referee's work:** a report counts for a mistake if its test passes on the clean shop and fails with only that mistake. Reports that fail on the clean shop too go to the judge, mixed and without the hunter's name.
+- **Known limits, before any result:** Claude wrote both hunters, the shops and the mistakes. Most mistakes are of the kind that the stronger hunter is told to look for, so this test favours it. It has seen the market once before, in its first try, but keeps no memory. Its instructions did not change after that try.

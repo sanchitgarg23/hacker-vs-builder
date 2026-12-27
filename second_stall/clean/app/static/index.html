@@ -1,0 +1,3 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Second Stall</title>
+<h1>Second Stall</h1><ul id="items"></ul>
+<script>fetch("/api/items").then(a => a.json()).then(all => { for (const i of all) { const li = document.createElement("li"); li.textContent = `${i.title}: $${(i.price_cents / 100).toFixed(2)}, ${i.stock} left`; document.getElementById("items").append(li); } });</script></html>
