@@ -189,3 +189,12 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] The owner said yes, and the button's own code put the 4 files into the real project. No other file changed, the old versions are kept, 89 of 89 own tests and 11 of 11 bug tests pass on a fresh copy of the real folder, and the MIDI of the 5 saved songs with notes is identical.
 
 **Next:** step 3, the stronger hunter. This entry is committed on this Mac and not pushed.
+
+# "Find bugs in my project" at the top of the page, 2026-12-27
+
+- [x] The owner could not find where to add a project. It is now the first form on the start page, next to "Build a new website", and in the header.
+- [x] A folder picker in the page: lists folders in the owner's home folder by name and marks the ones that use FastAPI. Clicked through on desktop and phone, up to a project that cannot start and says why.
+- [x] A project directly in the home folder was refused by mistake; repaired
+- [x] All tests pass: 196 of 196; all 3 fingerprints match
+
+**Next:** step 3, the stronger hunter, when the owner says so. Committed on this Mac, not pushed.

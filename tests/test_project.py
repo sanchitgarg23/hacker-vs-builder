@@ -202,3 +202,33 @@ def test_the_page_asks_first_and_changes_nothing_by_itself(page, mine, tmp_path)
     assert (mine / "backend/library/routers/loans.py").read_text() == REPAIRED
     kept = Path(page.get("/api/run/own").json()["project"]["applied"]["backup"])
     assert (kept / "backend/library/routers/loans.py").read_text() == LOANS
+
+
+def test_the_folder_picker_shows_only_names_in_the_home_folder(page, tmp_path, monkeypatch):  # noqa: F811
+    home = tmp_path / "home"
+    for name, text in (("work/api/main.py", "from fastapi import FastAPI"), ("work/group/api/requirements.txt", "fastapi"), ("work/photos/a.txt", "x"),
+                       ("work/.hidden/main.py", "fastapi"), ("work/venv/x.py", "fastapi")):  # fmt: skip
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_text(text)
+    (home / "work/link").symlink_to("/etc")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    seen = page.post("/api/folders", json={"path": str(home / "work")}).json()
+    assert [(f["name"], f["project"]) for f in seen["folders"]] == [("api", 2), ("group", 1), ("photos", 0)] and seen["up"] == str(home.resolve())
+    for outside in ("/etc", "/", str(tmp_path), str(home / "missing"), str(home / "work/link")):
+        assert page.post("/api/folders", json={"path": outside}).json()["path"] == str(home.resolve())
+    assert page.post("/api/folders", json={}, headers={"x-studio": ""}).status_code == 403
+
+
+def test_the_folder_picker_does_not_offer_a_folder_that_would_be_refused():
+    first = project.look_around()
+    assert first["project"] == 0 and str(ROOT) not in [f["path"] for f in first["folders"]]
+
+
+def test_a_project_directly_in_the_home_folder_is_fine(tmp_path, monkeypatch):
+    for name in ("my-api", "Documents"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.py").write_text("from fastapi import FastAPI")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path.resolve())
+    assert project.check_source(str(tmp_path / "my-api")).name == "my-api"
+    with pytest.raises(project.NotPossible):
+        project.check_source(str(tmp_path / "Documents"))

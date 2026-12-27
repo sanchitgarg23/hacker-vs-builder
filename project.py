@@ -35,6 +35,7 @@ SKIP_FOLDERS = {
     ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache",
     ".ruff_cache", ".tox", ".nox", ".idea", ".vscode", ".claude", ".cursor", ".ssh", ".aws", "site-packages", ".eggs",
 }  # fmt: skip
+MAC_FOLDERS = {"Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public", "Applications"}
 SKIP_FILES = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".mcp.json", ".DS_Store"}  # instructions for other agents
 EXAMPLES = (".env.example", ".env.sample", ".env.template", "env.example", ".env.dist")
 SECRET_NAMES = re.compile(
@@ -88,13 +89,45 @@ def check_source(text):
     if not text.strip() or not source.is_absolute() or not source.is_dir():
         raise NotPossible("There is no such folder. Give its full path.")
     source = source.resolve()
-    if source in (Path("/"), Path.home(), *Path.home().parents) or source.parent == Path.home():
+    if source in (Path("/"), Path.home(), *Path.home().parents) or source.parent == Path.home() and source.name in MAC_FOLDERS:
         raise NotPossible("This folder holds much more than one project. Choose the project's own folder.")
     if source == HERE or HERE in source.parents or source in HERE.parents:
         raise NotPossible("This folder belongs to Hacker vs Builder itself, or contains it.")
     if not any("fastapi" in f.read_text(errors="replace").lower() for f in python_files(source)):
         raise NotPossible("No FastAPI code was found in this folder. Other kinds of projects are not possible yet.")
     return source
+
+
+def uses_fastapi(folder):
+    """2 if this folder looks like a FastAPI project, 1 if a folder in it does, else 0. A quick look, not a check."""
+
+    def named(place):
+        try:
+            files = [f for f in place.iterdir() if f.suffix == ".py" or f.name in ("pyproject.toml", "Pipfile") or f.name.startswith("requirements")]
+            return any("fastapi" in f.read_text(errors="replace").lower() for f in files[:30] if f.is_file() and f.stat().st_size < 200_000)
+        except OSError:
+            return False
+
+    return 2 if named(folder) else 1 if any(named(sub) for sub in subfolders(folder)[:40]) else 0
+
+
+def subfolders(folder):
+    try:
+        found = [f for f in folder.iterdir() if not f.name.startswith(".") and f.name not in SKIP_FOLDERS and f.is_dir() and not f.is_symlink()]
+    except OSError:
+        return []
+    return sorted((f for f in found if not (f / "pyvenv.cfg").exists()), key=lambda f: f.name.lower())
+
+
+def look_around(text=""):
+    """What the page's folder picker shows: the folders in one folder of the owner's home, by name only."""
+    home, folder = Path.home().resolve(), Path(text or HERE.parent).expanduser().resolve()
+    if not folder.is_dir() or home != folder and home not in folder.parents:
+        folder = home
+    inside = [f for f in subfolders(folder) if f != HERE and not (folder == home and f.name == "Library")][:200]
+    look = folder != home  # the home folder itself is only listed, because looking into each part of it is slow and asks for permissions
+    return {"path": str(folder), "up": None if folder == home else str(folder.parent), "project": uses_fastapi(folder) if look and folder not in HERE.parents else 0,
+            "folders": [{"name": f.name, "path": str(f), "project": uses_fastapi(f) if look else 0} for f in inside]}  # fmt: skip
 
 
 def python_files(folder):

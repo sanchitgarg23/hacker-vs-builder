@@ -45,7 +45,10 @@ header .in { display: flex; justify-content: space-between; align-items: center;
 .hero h1 { font-size: clamp(32px, 4.6vw, 52px); line-height: 1.05; letter-spacing: -.025em; margin-bottom: 12px; }
 .hero p { max-width: 34em; }
 .hero svg { width: 100%; height: auto; display: block; overflow: visible; }
-form.idea { background: var(--bg); color: var(--ink); border-radius: 6px; padding: 18px; margin-top: 24px; }
+.card { background: var(--bg); color: var(--ink); border-radius: 6px; margin-top: 24px; overflow: hidden; } .card form { padding: 18px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; } .tabs a { min-height: 52px; padding: 8px 18px; display: flex; align-items: center; font-weight: 600; text-decoration: none; background: var(--panel); color: var(--soft); border-bottom: 3px solid var(--line); }
+.tabs a[aria-current] { background: var(--bg); color: var(--ink); border-bottom-color: var(--blue); } .tabs a:hover { color: var(--ink); } .tabs a:focus-visible { outline-offset: -4px; }
+nav { display: flex; gap: 20px; margin-right: auto; margin-left: 12px; } nav a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 500; text-decoration: none; } nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .idea label.top { font-weight: 700; display: block; margin-bottom: 8px; }
 textarea, input[type=text], input[type=password], select { font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 4px; padding: 10px 12px; width: 100%; }
 textarea { min-height: 112px; resize: vertical; display: block; }
@@ -123,7 +126,8 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .learned { list-style: none; margin: 16px 0 0; padding: 0; border-top: 3px solid var(--ink); }
 .learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
 .learned button { flex: none; }
-.own { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; } .own form label { display: block; font-weight: 700; margin: 14px 0 6px; } .own form > label:first-child { margin-top: 0; } .own .option label { margin: 0; } .own form input:not([type=checkbox]) { width: 100%; } .own textarea { min-height: 90px; } .own form input:not([type=checkbox]) { min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--soft); border-radius: 4px; box-sizing: border-box; } .own summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; } .own summary::-webkit-details-marker { display: none; } .own h2 + p { margin-top: 12px; } .own .go { margin-top: 14px; }
+.own label { display: block; font-weight: 700; margin: 14px 0 6px; } .own > label:first-child { margin-top: 0; } .own label small { font-weight: 400; color: var(--soft); font-size: 14px; } .own .option { margin-top: 8px; } .own .option label { margin: 0; } .own textarea { min-height: 84px; } .own .go { margin: 10px 0 14px; } .own details.more { margin-bottom: 0; } .own details p { max-width: none; font-size: 15px; padding-bottom: 12px; }
+#picker { border: 1px solid var(--line); border-radius: 4px; padding: 12px; margin-top: 8px; } #picker ul { list-style: none; padding: 0; margin: 10px 0 0; max-height: 264px; overflow-y: auto; border-top: 1px solid var(--line); } #picker li button { width: 100%; min-height: 44px; justify-content: space-between; gap: 12px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 4px; font-weight: 600; } #picker li span { overflow-wrap: anywhere; } #picker li small { color: var(--soft); font-weight: 400; flex: none; } #picker .path { overflow-wrap: anywhere; } #picker .go { margin: 10px 0 0; }
 .pick { display: flex; gap: 8px; } .pick button { flex: none; } .diff .plus { color: var(--blue-text); } .diff .minus { color: var(--red-text); } .diff pre { white-space: pre; overflow-x: auto; font-size: 12.5px; }
 .marks b { font-size: 34px; line-height: 1; } .marks b.b { color: var(--blue-text, var(--blue)); } .marks b.r { color: var(--red-text); } .looks { padding-left: 1.4em; margin: 10px 0; }
 .shots { display: flex; gap: 10px; overflow-x: auto; margin: 14px 0; padding-bottom: 6px; } .shot { flex: none; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -162,7 +166,8 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   .track li::before { top: 0; bottom: 0; left: 10px; right: auto; width: 6px; height: auto; }
   .track li:last-child::before { display: none; }
   .score { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .answers, .own { grid-template-columns: minmax(0, 1fr); }
+  .answers { grid-template-columns: minmax(0, 1fr); }
+  nav { display: none; } .tabs a { padding: 8px 12px; font-size: 15px; }
   .bug summary { flex-wrap: wrap; } .bug summary b { flex: 1 1 80%; } .tag { margin-left: 1.4em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -171,15 +176,31 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
 <body>
 <header class="band"><div class="in">
   <a class="name" href="#/">Hacker vs Builder</a>
+  <nav aria-label="Main"><a href="#/check">Find bugs in my project</a><a href="#/build">Build a website</a></nav>
   <a id="busy" href="#/" hidden></a>
 </div></header>
 
 <main id="home" hidden>
   <section class="hero band"><div class="in">
     <div>
-      <h1>Describe a website. We build it, then try to break it.</h1>
-      <p>One agent builds your site. Another attacks it. Every bug must be proven by a failing test before it is fixed.</p>
-      <form class="idea" id="start">
+      <h1>Find the bugs before somebody else does.</h1>
+      <p>Bring your own project, or let an agent build a website. Another agent attacks it, and every bug must be proven by a failing test before it is fixed.</p>
+      <div class="card">
+      <div class="tabs"><a href="#/check" id="tab-check">Find bugs in my project</a><a href="#/build" id="tab-build">Build a new website</a></div>
+      <form class="own" id="own">
+        <label for="own-folder">Folder of your project <small>Python with FastAPI, on this Mac</small></label>
+        <div class="pick"><input type="text" id="own-folder" autocomplete="off" spellcheck="false" placeholder="/Users/you/my-api"><button type="button" id="own-choose" aria-expanded="false" aria-controls="picker">Choose…</button></div>
+        <div id="picker" hidden></div>
+        <label for="own-about">What should it do? <small>Optional, but it helps to find more</small></label>
+        <textarea id="own-about" maxlength="3000" placeholder="Members borrow books. A loan can be extended twice. Loans are private."></textarea>
+        <div class="option"><input type="checkbox" id="own-mine"><label for="own-mine">This is my own code, or I am allowed to test it</label></div>
+        <div class="go"><button class="main" id="own-go">Find the bugs</button></div>
+        <p class="error" id="own-error" role="alert"></p>
+        <details class="more"><summary>What happens to my code?</summary>
+          <p>The agents work on a copy. Your folder stays as it is until you press "Put the repairs into my project". Files with secrets, such as .env and keys, and saved data stay out of the copy. Claude reads the rest of the code. The copy runs in a sealed container without internet, so parts that need other services cannot be fully tested.</p></details>
+        <details class="more"><summary>If the start is not found</summary><label for="own-begins">Where the app starts</label><input type="text" id="own-begins" autocomplete="off" spellcheck="false" placeholder="main:app"></details>
+      </form>
+      <form class="idea" id="start" hidden>
         <label class="top" for="idea">What website do you want?</label>
         <textarea id="idea" maxlength="6000" placeholder="A booking site for a small yoga studio. Members book classes, and each class has 12 places."></textarea>
         <div class="chips" id="chips" role="group" aria-label="Example ideas"></div>
@@ -193,6 +214,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
           <button type="button" class="text" id="demo">Or watch a 1-minute demo</button></div>
         <p class="error" id="start-error" role="alert"></p>
       </form>
+      </div>
     </div>
     <svg viewBox="0 0 440 400" role="img" aria-label="A shop website with three bugs crawling over it">
       <defs>
@@ -219,35 +241,20 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
       <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
     </svg>
   </div></section>
-  <section class="band block"><div class="in own">
-    <div><h2>Attack your own project</h2>
-      <p>Give it a folder with your own Python code that uses FastAPI. The agents look for bugs, prove each one with a test, and repair a copy. Your folder stays as it is until you say otherwise.</p>
-      <p class="soft">Files with secrets, such as .env and keys, and saved data stay out. Claude reads the rest of the code. Your project runs in a sealed container without internet, so parts that need other services cannot be fully tested.</p></div>
-    <form id="own">
-      <label for="own-folder">Folder of your project</label>
-      <div class="pick"><input id="own-folder" autocomplete="off" spellcheck="false" placeholder="/Users/you/my-api"><button type="button" id="own-choose">Choose…</button></div>
-      <label for="own-about">What should it do? <span class="soft">Optional, but it finds more</span></label>
-      <textarea id="own-about" maxlength="3000" placeholder="Members borrow books. A loan can be extended twice. Loans are private."></textarea>
-      <details><summary>It does not find the start?</summary><label for="own-begins">Where the app starts</label><input id="own-begins" autocomplete="off" spellcheck="false" placeholder="main:app"></details>
-      <div class="option"><input type="checkbox" id="own-mine"><label for="own-mine">This is my own code, or I am allowed to test it</label></div>
-      <div class="go"><button class="main" id="own-go">Attack my project</button></div>
-      <p class="error" id="own-error" role="alert"></p>
-    </form>
-  </div></section>
   <section class="band block" id="learned" hidden><div class="in">
     <h2>What it learned from you</h2>
     <p class="soft">You found this wrong with earlier sites. Every new site is built with it in mind.</p>
     <ul class="learned" id="lessons"></ul>
   </div></section>
   <section class="band block"><div class="in">
-    <h2>Your sites</h2>
+    <h2>Your projects and sites</h2>
     <p class="warn" id="disk" hidden></p>
     <div id="sites"></div>
   </div></section>
 </main>
 
 <main id="run" class="band" hidden><div class="in">
-  <a class="back" href="#/">Back to all sites</a>
+  <a class="back" href="#/">Back to all projects and sites</a>
   <div class="title">
     <div><h1 id="r-title"></h1><p class="soft" id="r-sub"></p>
       <details class="full-idea" id="r-idea"><summary>Read the whole idea</summary><p class="full" id="r-full"></p></details></div>
@@ -325,6 +332,15 @@ const short = idea => { const first = idea.split(/\n|(?<=[.!?])\s/)[0].replace(/
 const clock = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const when = iso => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/* The start page shows one of two forms, and comes back to the one used last. */
+const building = () => location.hash === "#/build" || location.hash !== "#/check" && localStorage.getItem("form") === "build";
+function showForm() {
+  const build = building();
+  if (!here()) localStorage.setItem("form", build ? "build" : "check");
+  $("start").hidden = !build; $("own").hidden = build;
+  for (const [tab, on] of [["tab-build", build], ["tab-check", !build]]) on ? $(tab).setAttribute("aria-current", "true") : $(tab).removeAttribute("aria-current");
+}
+const problem = text => { $(building() ? "start-error" : "own-error").textContent = text; };
 const here = () => { const m = location.hash.match(/^#\/site\/(.+)$/); return m ? decodeURIComponent(m[1]) : null; };
 const result = s => !s.built ? "Not built" : s.counts.proven ? `${many(s.counts.proven, "bug")}, ${s.counts.fixed} fixed` : "No bugs found";
 
@@ -357,17 +373,28 @@ $("own").onsubmit = e => {
   if (!$("own-mine").checked) { error("Confirm first that this is your own code, or that you may test it."); $("own-mine").focus(); return; }
   begin({ project, mine: true, about: $("own-about").value.trim(), begins: $("own-begins").value.trim(), rounds: 1 }, "own-error");
 };
-$("own-choose").onclick = async () => {
-  $("own-choose").disabled = true; $("own-error").textContent = "";
-  try { const { folder } = await call("/api/choose", {}); if (folder) $("own-folder").value = folder; } catch (error) { $("own-error").textContent = error.message; }
-  $("own-choose").disabled = false;
+async function pick(path) {
+  const box = $("picker"); $("own-error").textContent = "";
+  let place;
+  try { place = await call("/api/folders", { path }); } catch (error) { $("own-error").textContent = error.message; return; }
+  const take = folder => { $("own-folder").value = folder; box.hidden = true; $("own-choose").setAttribute("aria-expanded", "false"); $("own-folder").focus(); };
+  const rows = [...place.folders].sort((a, b) => b.project - a.project).map(f => el("li", {}, el("button", { type: "button", onclick: () => f.project === 2 ? take(f.path) : pick(f.path) },
+    el("span", { textContent: f.name }), el("small", { textContent: f.project === 2 ? "Uses FastAPI. Choose" : f.project ? "FastAPI inside. Open" : "Open" }))));
+  box.replaceChildren(el("p", { className: "path", textContent: place.path }),
+    el("div", { className: "go" }, ...[place.up && el("button", { type: "button", textContent: "Up one folder", onclick: () => pick(place.up) }),
+      place.project && el("button", { type: "button", textContent: "Choose this folder", onclick: () => take(place.path) })].filter(Boolean)),
+    rows.length ? el("ul", {}, ...rows) : el("p", { className: "soft", textContent: "There are no folders in here." }));
+  box.hidden = false; $("own-choose").setAttribute("aria-expanded", "true");
+}
+$("own-choose").onclick = () => {
+  if ($("picker").hidden) pick(""); else { $("picker").hidden = true; $("own-choose").setAttribute("aria-expanded", "false"); }
 };
 $("demo").onclick = () => begin({ demo: true, rounds: 1 }, "start-error");
 
 function drawHome() {
   const busy = !!all.job?.alive;
   $("build").disabled = $("demo").disabled = $("own-go").disabled = busy;
-  $("own-go").textContent = busy ? "A run is still going" : "Attack my project";
+  $("own-go").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Find the bugs";
   $("build").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Build and attack it";
   $("disk").hidden = !all.low_disk;
   $("disk").textContent = all.low_disk ? `Only ${all.low_disk} GB is free on this Mac. Docker can crash when the disk is full, so free some space before a long run.` : "";
@@ -471,7 +498,7 @@ function drawRun() {
     .map(([label, key, colour]) => el("div", {}, el("dt", { textContent: label }), el("dd", { className: run.counts[key] ? colour : "", textContent: run.counts[key] })))));
 
   draw("bugs", [run.site, run.findings, live], () => {
-    if (!run.findings.length) { $("bugs").replaceChildren(el("p", { className: "empty soft", textContent: live ? "Nothing reported yet. Bugs appear here as soon as the attacker reports them." : run.round ? "No bugs reported. This is a good sign, but it does not prove that the site is safe." : "The site has not been attacked yet." })); return; }
+    if (!run.findings.length) { $("bugs").replaceChildren(el("p", { className: "empty soft", textContent: live ? "Nothing reported yet. Bugs appear here as soon as the attacker reports them." : run.round ? "No bugs reported. This is a good sign, but it does not prove that the site is safe." : "Nothing has been attacked yet." })); return; }
     const order = ["open", "proven", "new", "fixed", "duplicate", "false_alarm"];
     $("bugs").replaceChildren(el("div", { className: "bugs" }, ...[...run.findings].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(f => {
       const part = (title, text, code) => text ? [el("h3", { textContent: title }), el(code ? "pre" : "p", { textContent: text, tabIndex: code ? 0 : -1 })] : [];
@@ -533,7 +560,7 @@ $("to-settings").onclick = () => $("settings").querySelector("input").focus();
 function projectOf(live) {
   const { source, start, left_out, own_results: own, not_run, changes, applied } = run.project, usable = changes.filter(c => c.kind !== "gone");
   const more = (title, items) => items.length ? el("details", {}, el("summary", { textContent: title }), el("ul", {}, ...items.map(t => el("li", { textContent: t })))) : null;
-  const parts = [el("h2", { textContent: "Your project" }), el("p", { className: "path", textContent: source }),
+  const parts = [el("h2", { textContent: "Your project" }), el("p", { textContent: "The agents work on a copy of this folder:" }), el("p", { className: "path", textContent: source }),
     start ? el("p", { className: "soft", textContent: `It starts with ${start}.` + (own && own.pass + own.fail + own.invalid ? ` ${own.pass} of its own tests pass in the sealed container${own.fail + own.invalid ? `, ${own.fail + own.invalid} do not or were skipped` : ""}. A repair that breaks one of the passing tests is thrown away.` : " It has no tests of its own that run here, so check the changes with extra care.") }) : null,
     more(`${many(left_out.length, "file")} stayed out of the copy`, left_out.map(([file, why]) => `${file}: ${why}`)), more("Test files that could not run", not_run)];
   if (!live && start) {
@@ -653,7 +680,7 @@ async function refresh() {
     all = news; run = next;
     if (waitingForSite && all.job) {
       if (all.job.site) { waitingForSite = false; localStorage.removeItem("idea"); $("idea").value = ""; location.hash = "#/site/" + encodeURIComponent(all.job.site); }
-      else if (!all.job.alive) { waitingForSite = false; $("start-error").textContent = all.job.lines.join("\n") || "The run did not start."; }
+      else if (!all.job.alive) { waitingForSite = false; problem(all.job.lines.join("\n") || "The run did not start."); }
     }
     const working = all.job?.alive && all.job.site;
     $("busy").hidden = !working || working === site;
@@ -663,12 +690,13 @@ async function refresh() {
   } catch (error) {
     if (mine !== turn) return;
     if (!all) $("home").hidden = false;
-    $(site && run ? "r-error" : "start-error").textContent = error.message;
+    if (site && run) $("r-error").textContent = error.message; else problem(error.message);
     if (site && !run) { $("home").hidden = false; $("run").hidden = true; }
   }
   timer = setTimeout(refresh, all?.job?.alive ? 1500 : 6000);
 }
-addEventListener("hashchange", () => { drawn = {}; run = null; watched = {}; openedBugs.clear(); $("r-error").textContent = $("start-error").textContent = ""; scrollTo(0, 0); refresh(); });
+addEventListener("hashchange", () => { drawn = {}; run = null; watched = {}; openedBugs.clear(); $("r-error").textContent = $("start-error").textContent = $("own-error").textContent = ""; showForm(); scrollTo(0, 0); refresh(); });
+showForm();
 refresh();
 }
 </script>

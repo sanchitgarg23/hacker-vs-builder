@@ -176,6 +176,7 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **SQLite stands in for other databases,** because the container has no internet and no other servers. A bug that exists only on Postgres is not found.
 - **The project's own tests are the feature tests.** Only the ones that pass before the attack count. Agents cannot change tests or requirements; such changes are put back.
 - **Putting repairs in** refuses if one of those files changed since the copy, keeps the old files, and never deletes a file.
-- **The start page's folder window** is the Mac's own, opened by the page's server, because a web page may not read folder paths.
+- **The folder picker is part of the page.** The page's server lists folder names, only in the owner's home folder, and marks the ones that use FastAPI. A first version opened the Mac's own window, but in three tries it could not be shown to appear in front, so it was removed.
+- **"Find bugs in my project" is the first thing on the start page,** next to "Build a new website". The owner could not find it lower down.
 - **A browser test of the page itself** (`tests/test_studio_page.py`) is new, because a mistake from the design judge step was found today: the page of every site without a design score stopped half drawn. That test fails on the old page and passes now.
 - **In a replay, a refused look is the hack itself.** Before, the hack always began at the last thing that was sent.

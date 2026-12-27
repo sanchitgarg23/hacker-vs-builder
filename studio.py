@@ -161,6 +161,10 @@ class Start(BaseModel):
     begins: str = Field("", max_length=200)
 
 
+class Place(BaseModel):
+    path: str = Field("", max_length=1000)
+
+
 class Chosen(BaseModel):
     site: str
 
@@ -487,15 +491,10 @@ def make_app():
             raise HTTPException(502, f"The folder could not be opened. It is here: {folder}")
         return {"ok": True}
 
-    @app.post("/api/choose")
-    def choose():
-        """Let the owner pick a folder in the Mac's own window."""
-        script = 'POSIX path of (choose folder with prompt "Choose the folder of your own FastAPI project")'
-        try:
-            done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=300)
-        except (OSError, subprocess.TimeoutExpired):
-            raise HTTPException(502, "The window for choosing a folder did not work. Type the folder's path instead.")
-        return {"folder": done.stdout.strip()}  # empty if the owner cancelled
+    @app.post("/api/folders")
+    def folders(place: Place):
+        """The folders to choose from on the start page. Only names, and only in the owner's home folder."""
+        return project.look_around(place.path)
 
     @app.post("/api/apply")
     def apply(chosen: Chosen):

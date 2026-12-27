@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 answers = json.loads(Path("/work/answers.json").read_text())
-seen = {}
+seen, forms = {}, []
 with sync_playwright() as playwright:
     tab = playwright.chromium.launch(args=["--disable-dev-shm-usage"]).new_page()
     errors = []
@@ -38,7 +38,12 @@ with sync_playwright() as playwright:
             tab.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
             seen[f"{name} {width}"] = {"text": tab.evaluate("document.body.innerText"), "error": tab.evaluate("document.getElementById('r-error').textContent"),
                                        "wide": tab.evaluate("document.documentElement.scrollWidth - innerWidth")}
-Path("/out/seen.json").write_text(json.dumps({"seen": seen, "errors": errors}))
+    for address in ("check", "build", ""):
+        tab.goto("http://localhost/#/" + address)
+        tab.wait_for_timeout(400)
+        folder, idea = tab.locator("#own-folder"), tab.locator("#idea")
+        forms.append([folder.is_visible() and folder.bounding_box()["y"] < 800, idea.is_visible() and idea.bounding_box()["y"] < 800])
+Path("/out/seen.json").write_text(json.dumps({"seen": seen, "errors": errors, "forms": forms}))
 '''
 
 
@@ -76,3 +81,8 @@ def test_every_kind_of_site_is_drawn_completely(drawn):
     assert "How it looks" not in text["plain"] and "60" in text["judged"] and "Larger text" in text["judged"]
     assert "+new = 1" in text["own"] and "may hold secrets" in text["own"] and "Put the repairs into my project" in text["own"]
     assert "Open the site" not in text["own"] and "What is wrong or missing?" not in text["own"] and "What is wrong or missing?" in text["plain"]
+
+
+def test_the_first_screen_of_a_phone_offers_both_ways_to_start(drawn):
+    assert "Find bugs in my project" in drawn["seen"][" 375"]["text"] and "Build a new website" in drawn["seen"][" 375"]["text"]
+    assert drawn["forms"] == [[True, False], [False, True], [False, True]], "one form at a time, and the last one is remembered"
