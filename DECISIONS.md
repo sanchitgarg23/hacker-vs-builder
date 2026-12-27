@@ -180,3 +180,16 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **"Find bugs in my project" is the first thing on the start page,** next to "Build a new website". The owner could not find it lower down.
 - **A browser test of the page itself** (`tests/test_studio_page.py`) is new, because a mistake from the design judge step was found today: the page of every site without a design score stopped half drawn. That test fails on the old page and passes now.
 - **In a replay, a refused look is the hack itself.** Before, the hack always began at the last thing that was sent.
+
+## The stronger Hunter, 2026-12-27
+
+- **A new agent file, `hunter-v6.md`,** next to `hunter.md`, which did not change. It has everything the old one has, and also plays people: two who want the last item at the same moment, a cheating seller, a customer who wants the money back twice, somebody who does the steps in another order.
+- **It is an option, not the default.** The page and the docs say that it has not been compared with the normal one. A comparison uses the owner's Claude plan, so the owner is asked first.
+- **"At the same moment" is not left to luck.** Tests get a fixture, `at_the_same_moment`. It holds each request just before it changes data until the others have come as far, so a wrong order that is possible really happens. Sites that let in only one at a time, or check and change in one step, pass. The test carries the fixture in itself, so `referee.py`, its files and `CONTRACT.md` did not change.
+- **Such tests run 3 times,** also after a repair, and all 3 results must agree.
+- **Its limits:** SQLite only, and no races inside `async` code that waits for something other than the database.
+- **Permanent checks are the owner's list,** in `sites/checks.json`, on the start page. It begins with the two bugs that the owner found by hand: an invented card number, and buying without a login. At most 40, oldest out first.
+- **Every hunter must answer every check** on new sites, finished sites and own projects: with a test, or with one sentence why it does not apply. No answer, or a broken test, shows as "Not proven" and is asked again in the next round. Practice stores and the benchmark have no such list, so old results stay comparable.
+- **A check whose test passes is kept as a test.** A later repair or change that breaks it is thrown away.
+- **A check is only as good as its test,** and the Hunter writes it. So the page shows the test.
+- **The Judge still decides** about a check that fails. The owner's word starts the search, but does not replace the proof.

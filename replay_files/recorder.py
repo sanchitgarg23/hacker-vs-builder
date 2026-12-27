@@ -25,15 +25,19 @@ def _send(self, request, **more):
         got = _readable(answer.read())
     except Exception:
         sent, got = "", ""
+    together = _threading.current_thread().name.partition("same-moment-")[2]
     with _step_lock:
-        _steps.append({"kind": "request", "method": request.method, "path": request.url.raw_path.decode("ascii", "replace"),
+        _steps.append({"kind": "request", "together": int(together) if together.isdigit() else None, "method": request.method, "path": request.url.raw_path.decode("ascii", "replace"),
                        "login": request.headers.get("authorization", ""), "sent": sent, "status": answer.status_code, "got": got})
     return answer
 
 
 def _connect(*args, **more):
     con = _real_connect(*args, **more)
-    if _sys._getframe(1).f_code.co_filename.endswith("test_file.py"):  # the test itself, not the site
+    caller = _sys._getframe(1)
+    if caller.f_code.co_name == "_hvb_connect":  # part of the fixture at_the_same_moment, which every connection goes through
+        caller = caller.f_back
+    if caller.f_code.co_filename.endswith("test_file.py"):  # the test itself, not the site
 
         def note(statement):
             if statement.split(None, 1)[0].upper() in ("INSERT", "UPDATE", "DELETE", "REPLACE"):
@@ -48,6 +52,18 @@ _TestClient.send = _send
 _sqlite3.connect = _connect
 
 
+def _in_order(steps):
+    """Answers to requests of the same moment arrive in any order. Put them in the order of the test."""
+    ordered, group = [], []
+    for step in [*steps, {}]:
+        if step.get("together") is not None:
+            group.append(step)
+            continue
+        ordered += sorted(group, key=lambda one: one["together"]) + [step]
+        group = []
+    return ordered[:-1]
+
+
 def pytest_unconfigure(config):
     with open("/out/steps.json", "w") as file:
-        _json.dump(_steps[:300], file)
+        _json.dump(_in_order(_steps)[:300], file)

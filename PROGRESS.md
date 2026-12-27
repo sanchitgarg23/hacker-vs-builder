@@ -198,3 +198,16 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] All tests pass: 196 of 196; all 3 fingerprints match
 
 **Next:** step 3, the stronger hunter, when the owner says so. Committed on this Mac, not pushed.
+
+# The stronger Hunter (step 3 of 4, done last), 2026-12-27
+
+- [x] `hunter-v6.md` next to `hunter.md`; no existing agent was changed. `--strong` in the terminal, and a tick on both forms of the page. Not the default.
+- [x] `attack_files/same_moment.py`: a test can send 2 to 5 requests at the same moment. Tried 3 times each on two wrong and four correct ways to sell the last item, with 2 and with 5 buyers: 36 of 36 right. Two earlier versions missed one of the wrong ways; the reason was found and repaired.
+- [x] "Bugs you found yourself" on the start page: a permanent list. Every attack must test each one, and a later repair or change that breaks such a test is thrown away. It begins with the invented card number and buying without a login.
+- [x] Real run, one round, about 3 minutes of agent work, on a small second-hand market with 4 mistakes that Claude knew about: 8 problems reported, 8 proven by tests, 7 accepted by the Judge and fixed, 1 false alarm (a crash with an absurdly large number). All 4 known mistakes were found; the invented card came from the permanent list. Four separate tests that the agents never saw failed before and pass after the repairs.
+- [x] "Watch the hack" works for the race that this run found
+- [x] All tests pass: 206 of 206; all 3 fingerprints match
+- [ ] **Not known: whether it finds more than the normal Hunter.** The normal one was not sent to the same market. A comparison uses the owner's Claude plan, so it needs a yes.
+- [ ] Noticed in the repaired market: a refund is now refused while the seller has already spent the money. The Judge and the tests allow that; a real market would hold the money for some days.
+
+**Next:** the comparison, if the owner says yes; then the open point of the design judge. Committed on this Mac, not pushed.

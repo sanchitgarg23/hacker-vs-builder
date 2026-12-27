@@ -10,6 +10,7 @@ One hunter looks for every kind of bug. Add --team to send four specialists inst
 Add --browser to send the Browser Tester as well. It uses the page like a customer.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -36,13 +37,14 @@ HERE = Path(__file__).resolve().parent
 SITES = Path(os.environ.get("HVB_SITES", HERE / "sites"))
 DEMO_IDEA = "A small online store with signup, login, logout, products and orders."
 HUNTER = ["hunter"]
+STRONG = ["hunter-v6"]
 TEAM = ["access-hacker", "input-hacker", "logic-hacker", "bug-finder"]
 BROWSER_TESTER = "browser-tester"
 BUILDER = "builder-v6"
 TOOLS = "Read,Write,Edit,Glob,Grep"
 BROWSER_TOOLS = "mcp__browser__use_site,mcp__browser__try_test"
-MINUTES = {"builder": 30, "builder-v6": 60, "hunter": 30, "hunter-v5": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
-MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "browser-tester": 8}  # everyone else: 4
+MINUTES = {"builder": 30, "builder-v6": 60, "hunter": 30, "hunter-v5": 30, "hunter-v6": 30, "browser-tester": 30, "fixer": 15, "judge": 15}  # everyone else: 15
+MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "hunter-v6": 15, "browser-tester": 8}  # everyone else: 4
 RULES = (
     "These rules hold for every site that has the thing they are about. If the idea clearly says otherwise, the idea wins.\n\n"
     "Paying by card. No real bank and no real money are involved, but it works like a real payment:\n"
@@ -73,6 +75,12 @@ RULES = (
 )
 GOOGLE_LOGIN = HERE / "site_parts/google_login.py"
 MOST_LESSONS = 30
+MOST_CHECKS = 40
+SAME_MOMENT, SAME_MOMENT_RULES = HERE / "attack_files/same_moment.py", HERE / "attack_files/SAME_MOMENT.md"
+FIRST_CHECKS = [  # what the owner found before there was a place to write it down
+    "An invented card number was accepted as a payment.",
+    "Buying worked without an account or a login.",
+]
 BUILD_TRIES = 3
 FIX_TRIES = 2
 
@@ -99,6 +107,21 @@ def read_lessons(sites=SITES):
 def write_lessons(lessons, sites=SITES):
     sites.mkdir(parents=True, exist_ok=True)
     (sites / "lessons.json").write_text(json.dumps(lessons[-MOST_LESSONS:], indent=2))
+
+
+def read_checks(sites=SITES):
+    """The bugs that the owner found. Every attack on a new or finished site must check each one with a test."""
+    try:
+        return [str(check) for check in json.loads((sites / "checks.json").read_text())]
+    except FileNotFoundError:
+        return list(FIRST_CHECKS)
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def write_checks(checks, sites=SITES):
+    sites.mkdir(parents=True, exist_ok=True)
+    (sites / "checks.json").write_text(json.dumps(checks[-MOST_CHECKS:], indent=2))
 
 
 def bullets(texts):
@@ -262,6 +285,29 @@ def is_browser_test(file):
     return file == browser.PAGE_TEST or "_browser_tester_" in file.name
 
 
+def is_race(file):
+    """A test about two people at the same moment. It carries the fixture for that in itself."""
+    return "at_the_same_moment" in file.read_text(errors="replace")
+
+
+def with_fixture(code):
+    """Add the fixture at_the_same_moment to a test that uses it, so that the test works everywhere."""
+    if "at_the_same_moment" not in code or "def at_the_same_moment" in code:
+        return code
+    return code.rstrip() + "\n\n\n" + SAME_MOMENT.read_text()
+
+
+def steady(judge, files):
+    """Run tests about the same moment 3 times. Results that do not agree prove nothing."""
+    results = judge(files)
+    races = [number for number, file in enumerate(files) if not is_browser_test(file) and is_race(file)]
+    for _ in range(2 if races else 0):
+        for number, again in zip(races, judge([files[n] for n in races])):
+            if again.result != results[number].result:
+                results[number] = referee.Result(again.file, "unreliable", f"Its 3 runs gave different results.\n\n{again.detail or results[number].detail}")
+    return results
+
+
 def judge_tests(site, files):
     """Each test goes to the referee that can run it. Results come back in the same order."""
     in_browser = [file for file in files if is_browser_test(file)]
@@ -280,6 +326,8 @@ class Run:
         self.state = state
         self.claude = claude
         self.hackers = hackers
+        self.checker = next((h for h in hackers if h != BROWSER_TESTER), None)  # who writes tests for the owner's checks
+        self.handed_in = []
 
     @property
     def task(self):
@@ -290,6 +338,9 @@ class Run:
         if state.get("lessons"):
             parts.append("The owner found this wrong with earlier sites. Get it right here from the start, "
                          "where it fits this site:\n" + bullets(state["lessons"]))  # fmt: skip
+        if state.get("checks"):
+            parts.append("The owner found these bugs before, here or in other sites. No site may have them, where they fit:\n"
+                         + bullets(check["text"] for check in state["checks"]))  # fmt: skip
         if state.get("needs"):
             parts.append("The site promises to do all of this:\n" + state["needs"])
         if state.get("changes"):
@@ -336,6 +387,8 @@ class Run:
             self.fill(folder, agent)
             if any(is_browser_test(self.bug_file(finding)) for finding in [*bugs, *new_tests]):
                 shutil.copy(browser.RULES, folder)
+            if agent in STRONG or any(is_race(self.bug_file(finding)) for finding in [*bugs, *new_tests]):
+                shutil.copy(SAME_MOMENT_RULES, folder)
             for part, findings in (("bugs", bugs), ("new_tests", new_tests)):
                 for finding in findings:
                     shutil.copy(self.bug_file(finding), folder / part)
@@ -345,10 +398,96 @@ class Run:
         prepare_folder(folder, self.site, agent)
 
     def judge_all(self, site, files):
-        return judge_tests(site, files)
+        return steady(lambda some: judge_tests(site, some), files)
 
     def bug_file(self, finding):
         return self.site / "bugs" / finding["file"]
+
+    # The owner's permanent checks
+
+    def check_file(self, check):
+        return self.site / "checks" / f"test_{check['id']}.py"
+
+    def holding_checks(self):
+        """Tests that showed that this site does not have a bug that the owner once found. They must keep passing."""
+        return [self.check_file(c) for c in self.state.get("checks", []) if c["status"] in ("holds", "fixed") and self.check_file(c).is_file()]
+
+    def take_checks(self):
+        """Bring in what the owner added since the last attack. Practice stores have no checks."""
+        if self.state["demo"]:
+            return
+        known, wanted = {c["text"]: c for c in self.state.get("checks", [])}, read_checks()
+        for text in wanted:
+            if text not in known:
+                known[text] = {"id": "check_" + hashlib.sha256(text.encode()).hexdigest()[:8], "text": text, "status": "waiting", "note": ""}
+        self.state["checks"] = [known[text] for text in wanted]
+        self.save()
+
+    def open_checks(self):
+        return [c for c in self.state.get("checks", []) if c["status"] in ("waiting", "unclear")]
+
+    def check_prompt(self, checks):
+        return (
+            "\n\nThe owner found these bugs before. Check each one on this site, as well as your own search. They do not count "
+            "against your limit, and they need a test even if the site is right:\n\n"
+            + "\n".join(f"{number}. {' '.join(c['text'].split())}" for number, c in enumerate(checks, 1))
+            + "\n\nFor number N write new_checks/check_N.py, in the same form as the tests above: one test function that passes if "
+            "the site does not have this bug and fails with an `assert` if it has it. It must really try the thing that went "
+            "wrong, and also show that the honest way still works. Its docstring says what it tries. If a number cannot exist on this "
+            "site, because the site has nothing of the kind, write new_checks/check_N.txt instead, with one sentence that says why. "
+            "Do not report the same bug again in new_tests/."
+        )
+
+    def read_new_checks(self, folder, checks):
+        """What the hunter handed in for each check: a test, a reason why it does not fit, or nothing."""
+        answers = []
+        for number, check in enumerate(checks, 1):
+            test, note = (folder / f"new_checks/check_{number}{end}" for end in (".py", ".txt"))
+            if test.is_file() and not test.is_symlink():
+                answers.append((check, "test", with_fixture(test.read_text(errors="replace"))))
+            elif note.is_file() and not note.is_symlink():
+                answers.append((check, "note", " ".join(note.read_text(errors="replace").split())[:300]))
+            else:
+                answers.append((check, "nothing", ""))
+        return answers
+
+    def prove_checks(self):
+        """The Referee runs the test of each check. One that fails becomes a reported problem and goes to the Judge."""
+        answers, self.handed_in = self.handed_in, []
+        for check, kind, content in answers:
+            check["round"] = self.state["round"]
+            if kind == "test":
+                self.check_file(check).parent.mkdir(exist_ok=True)
+                self.check_file(check).write_text(content)
+            else:
+                check.update(status="not here" if kind == "note" else "unclear", note=content or "The hunter handed in no test.")
+        tested = [(check, content) for check, kind, content in answers if kind == "test"]
+        if tested:
+            self.say(f"Referee is testing {len(tested)} of your own checks")
+        for (check, content), result in zip(tested, self.judge_all(self.site, [self.check_file(c) for c, _ in tested])):
+            if result.result == "pass":
+                check.update(status="holds", note=title_of(content))
+            elif result.result == "fail":
+                finding = self.add_finding(self.checker, check["id"], content)
+                finding["title"] = check["text"]
+                check.update(status="broken", note="", finding=finding["id"])
+            else:
+                check.update(status="unclear", note="Its test is broken or gave different results, so it proves nothing.")
+        self.save()
+
+    def settle_checks(self):
+        """After the Judge and the Fixer: a repaired bug keeps its own test, and a rejected test must be written again."""
+        findings = {f["id"]: f for f in self.state["findings"]}
+        for check in self.state.get("checks", []):
+            finding = findings.get(check.get("finding"))
+            if check["status"] != "broken" or not finding:
+                continue
+            twin = findings.get(finding.get("duplicate_of"), {})
+            if finding["status"] == "fixed" or finding["status"] == "duplicate" and twin.get("status") == "fixed":
+                check.update(status="fixed", note="This site had the bug. It is repaired, and its test runs at every later change.")
+            elif finding["status"] == "false_alarm":
+                check.update(status="unclear", note="Its test failed, but the Judge did not accept it: " + finding["reason"])
+        self.save()
 
     def ask(self, agent, prompt, folder, more=()):
         entry = call_agent(self.claude, agent, prompt, folder, more=more)
@@ -397,6 +536,9 @@ class Run:
             ), task + "You are making that change.", fixed)  # fmt: skip
         self.state.setdefault("changes", []).append(wish)
         self.state["change"] = ""
+        for check in self.state.get("checks", []):
+            if check["status"] == "not here":  # the change may have brought something of the kind
+                check["status"] = "waiting"
         self.state["design_left"] = design.RETURNS
         self.say("The site is changed, and its feature tests pass")
 
@@ -543,7 +685,8 @@ class Run:
         results = judge_tests(folder, [*referee.feature_tests(folder), browser.PAGE_TEST])
         self.state["features"] = {r.file: r.result for r in results}
         # The tests of repaired bugs come from the real site, never from the Builder's folder.
-        results += judge_tests(folder, [self.bug_file(f) for f in fixed]) if fixed else []
+        kept = [self.bug_file(f) for f in fixed] + self.holding_checks()
+        results += self.judge_all(folder, kept) if kept else []
         bad = [r for r in results if r.result != "pass"]
         if bad:
             return f"{len(bad)} test files do not pass\n\n" + describe(bad)
@@ -571,7 +714,8 @@ class Run:
     # Attacking
 
     def attack(self):
-        names = {"hunter": "Hunter", "hunter-v5": "Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
+        self.take_checks()
+        names = {"hunter": "Hunter", "hunter-v5": "Hunter", "hunter-v6": "Stronger Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
         who = " and ".join(names[agent] for agent in self.hackers if agent in names)
         self.say(f"Looking for problems: {who}")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
@@ -582,6 +726,10 @@ class Run:
             prompts[agent] = (browser_prompt if agent == BROWSER_TESTER else attack_prompt)(self.task, limit)
             if known:
                 prompts[agent] += "\n\nThese were already reviewed. Do not report them again:\n" + known
+            if agent in STRONG:
+                prompts[agent] += "\n\nSAME_MOMENT.md describes one more fixture that you may use, `at_the_same_moment`."
+            if agent == self.checker and self.open_checks():
+                prompts[agent] += self.check_prompt(self.open_checks())
         with ThreadPoolExecutor(len(self.hackers)) as pool:
             try:
                 entries = list(pool.map(lambda agent: self.hack(agent, prompts[agent]), self.hackers))
@@ -607,13 +755,18 @@ class Run:
             raise Stop("Nobody could finish looking for problems, so this round proves nothing. See report.html.")
 
     def hack(self, agent, prompt):
+        checks = self.open_checks() if agent == self.checker else []
         with self.workspace(agent, bugs=self.with_status("fixed", "open")) as folder:
+            if checks:
+                (folder / "new_checks").mkdir()
             log = self.site / f"browser_round_{self.state['round']}.jsonl"
             more = browser_options(self.site, folder, log) if agent == BROWSER_TESTER else ()
             entry = call_agent(self.claude, agent, prompt, folder, more=more)
             files = sorted(folder.glob("new_tests/test_*.py"), key=lambda p: (len(p.name), p.name))
             files = [p for p in files if p.is_file() and not p.is_symlink()] if entry["ok"] else []
-            return entry, [p.read_text(errors="replace") for p in files]
+            if checks and entry["ok"]:
+                self.handed_in = self.read_new_checks(folder, checks)
+            return entry, [with_fixture(p.read_text(errors="replace")) for p in files]
 
     def add_finding(self, agent, number, code):
         round_number = self.state["round"]
@@ -630,10 +783,12 @@ class Run:
         self.bug_file(finding).parent.mkdir(exist_ok=True)
         self.bug_file(finding).write_text(code)
         self.state["findings"].append(finding)
+        return finding
 
     # Proving
 
     def prove(self):
+        self.prove_checks()
         new = self.with_status("new")
         if not new:
             return
@@ -651,10 +806,14 @@ class Run:
                 }[result.result]
         self.save()
 
-    def browser_note(self, findings):
-        if not any(is_browser_test(self.bug_file(f)) for f in findings):
-            return ""
-        return "Tests with browser_tester in their name run in a real browser. BROWSER.md explains them.\n\n"
+    def notes(self, findings):
+        """What the Judge and the Fixer must know about unusual tests."""
+        files, text = [self.bug_file(f) for f in findings], ""
+        if any(is_browser_test(file) for file in files):
+            text += "Tests with browser_tester in their name run in a real browser. BROWSER.md explains them.\n\n"
+        if any(is_race(file) for file in files):
+            text += "Tests with at_the_same_moment are about requests that arrive together. SAME_MOMENT.md explains them.\n\n"
+        return text
 
     # Judging
 
@@ -672,7 +831,7 @@ class Run:
                 for f in waiting
             )
             + "\n\n"
-            + self.browser_note(waiting)
+            + self.notes(waiting)
         )
         if accepted:
             prompt += "Accepted earlier, with tests in bugs/ (a new finding can be a duplicate of an open one):\n"
@@ -720,7 +879,7 @@ class Run:
                         for f in open_bugs
                     )
                     + "\n\n"
-                    + self.browser_note(open_bugs)
+                    + self.notes(open_bugs)
                     + feedback
                 )
                 entry = self.ask("fixer", prompt, folder)
@@ -738,7 +897,7 @@ class Run:
             return f"\n\nAn earlier try was thrown away because it removed {self.main_file}."
         if (self.site / "app" / GOOGLE_LOGIN.name).is_file():
             shutil.copy(GOOGLE_LOGIN, folder / "app")  # always the supplied one
-        worked = self.working_tests()
+        worked = self.working_tests() + self.holding_checks()
         worked += [self.bug_file(f) for f in fixed_before]
         # The tests come from the real site, never from the fixer's folder.
         results = self.judge_all(folder, worked + [self.bug_file(f) for f in open_bugs])
@@ -780,6 +939,7 @@ class Run:
     # The whole loop
 
     def play(self, rounds):
+        self.take_checks()
         if not self.state["built"]:
             self.build()
         if self.state.get("change"):
@@ -798,6 +958,7 @@ class Run:
             self.decide()
             self.fix()
             self.check_duplicates()
+            self.settle_checks()
             fresh = self.state["findings"][before:]
             if not self.with_status("open") and all(f["status"] == "false_alarm" for f in fresh):
                 self.say("No new real bugs in this round, so the run ends here")
@@ -895,7 +1056,7 @@ class ProjectRun(Run):
                 detail = problem or "\n\n".join(f"{t}\n{done.get(t, {}).get('detail', 'It did not run.')}" for t in lost)[-6000:]
                 return referee.Result(relative, "fail" if lost else "pass", detail if lost else f"{len(own[relative])} passed")
 
-            return project.many(judge, files)
+            return steady(lambda some: project.many(judge, some), files)
 
     def clean_repair(self, app):
         """The Fixer may not change tests or what is installed."""
@@ -996,7 +1157,8 @@ def write_project(site, idea):
         "- `app/`: the server, in Python with FastAPI. It starts in `app/main.py`.\n"
         "- `app/static/index.html`: the page, with its styles and script.\n"
         "- `data/site.db`: the SQLite database. It appears when the site is opened for the first time.\n"
-        "- `tests/`: the feature tests. `bugs/`: a test for each reported bug, if there are any.\n"
+        "- `tests/`: the feature tests. `bugs/`: a test for each reported bug, if there are any. "
+        "`checks/`: tests for the bugs that you found yourself, here or in other sites.\n"
         "- `report.html`: what the attack found. `replay/`: the site before and after each fix, so the old bugs are still in it.\n"
         "- `design/`: the pictures that the design judge looked at.\n"
         "- `site.env`: your settings, such as the owner's login. Do not share this file or `data/`.\n\n"
@@ -1091,6 +1253,7 @@ def main():
     parser.add_argument("--change", metavar="TEXT", help="with --continue: what is wrong or missing. The Builder changes it first")
     parser.add_argument("--remember", action="store_true", help="with --change: also build every new site with this in mind")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
+    parser.add_argument("--strong", action="store_true", help="send the stronger hunter, which also plays cheating and hurried people (new, not compared yet)")
     parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
     parser.add_argument("--browser", action="store_true", help="also send the Browser Tester")
     options = parser.parse_args()
@@ -1109,7 +1272,9 @@ def main():
         parser.error("--mine, --about and --start need --project")
     if options.project is not None and options.browser:
         parser.error("--browser does not work with --project yet")
-    hackers = [] if options.demo_pages else list(TEAM if options.team else HUNTER)
+    if options.strong and (options.team or options.demo_pages):
+        parser.error("--strong is one hunter, so it does not work with --team or --demo-pages")
+    hackers = [] if options.demo_pages else list(TEAM if options.team else STRONG if options.strong else HUNTER)
     if options.browser or options.demo_pages:
         hackers.append(BROWSER_TESTER)
 

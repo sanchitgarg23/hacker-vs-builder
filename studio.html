@@ -127,6 +127,7 @@ pre { background: var(--panel); border-radius: 4px; padding: 14px; margin: 6px 0
 .learned li { display: flex; gap: 16px; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; overflow-wrap: anywhere; }
 .learned button { flex: none; }
 .own label { display: block; font-weight: 700; margin: 14px 0 6px; } .own > label:first-child { margin-top: 0; } .own label small { font-weight: 400; color: var(--soft); font-size: 14px; } .own .option { margin-top: 8px; } .own .option label { margin: 0; } .own textarea { min-height: 84px; } .own .go { margin: 10px 0 14px; } .own details.more { margin-bottom: 0; } .own details p { max-width: none; font-size: 15px; padding-bottom: 12px; }
+.found { margin-top: 18px; max-width: 640px; } .found label { display: block; font-weight: 700; margin-bottom: 6px; }
 #picker { border: 1px solid var(--line); border-radius: 4px; padding: 12px; margin-top: 8px; } #picker ul { list-style: none; padding: 0; margin: 10px 0 0; max-height: 264px; overflow-y: auto; border-top: 1px solid var(--line); } #picker li button { width: 100%; min-height: 44px; justify-content: space-between; gap: 12px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 6px 4px; font-weight: 600; } #picker li span { overflow-wrap: anywhere; } #picker li small { color: var(--soft); font-weight: 400; flex: none; } #picker .path { overflow-wrap: anywhere; } #picker .go { margin: 10px 0 0; }
 .pick { display: flex; gap: 8px; } .pick button { flex: none; } .diff .plus { color: var(--blue-text); } .diff .minus { color: var(--red-text); } .diff pre { white-space: pre; overflow-x: auto; font-size: 12.5px; }
 .marks b { font-size: 34px; line-height: 1; } .marks b.b { color: var(--blue-text, var(--blue)); } .marks b.r { color: var(--red-text); } .looks { padding-left: 1.4em; margin: 10px 0; }
@@ -194,6 +195,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
         <label for="own-about">What should it do? <small>Optional, but it helps to find more</small></label>
         <textarea id="own-about" maxlength="3000" placeholder="Members borrow books. A loan can be extended twice. Loans are private."></textarea>
         <div class="option"><input type="checkbox" id="own-mine"><label for="own-mine">This is my own code, or I am allowed to test it</label></div>
+        <div class="option"><input type="checkbox" id="own-strong"><label for="own-strong">Send the stronger Hunter<small>New. It also plays rushed and cheating people. Not yet compared with the normal one.</small></label></div>
         <div class="go"><button class="main" id="own-go">Find the bugs</button></div>
         <p class="error" id="own-error" role="alert"></p>
         <details class="more"><summary>What happens to my code?</summary>
@@ -208,6 +210,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
           <div class="option"><label for="rounds">Rounds of attack<small>More rounds find more, and use more of your Claude plan.</small></label>
             <select id="rounds"><option>1</option><option selected>2</option><option>3</option></select></div>
           <div class="option"><input type="checkbox" id="browser"><label for="browser">Also test it like a customer<small>A second agent uses the page in a real browser, on desktop and phone.</small></label></div>
+          <div class="option"><input type="checkbox" id="strong"><label for="strong">Send the stronger Hunter<small>New. It also plays rushed and cheating people. Not yet compared with the normal one.</small></label></div>
           <div class="option"><input type="checkbox" id="team"><label for="team">Send four specialists<small>Uses much more of your plan. In our benchmark they found no more bugs than one hunter.</small></label></div>
         </details>
         <div class="go"><button class="main" id="build">Build and attack it</button>
@@ -241,6 +244,14 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
       <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
     </svg>
   </div></section>
+  <section class="band block"><div class="in">
+    <h2>Bugs you found yourself</h2>
+    <p class="soft">Each one is a permanent check. Every attack must test it, on new sites and on your own projects.</p>
+    <ul class="learned" id="checks"></ul>
+    <form class="found" id="found"><label for="found-text">Found another one?</label>
+      <div class="pick"><input type="text" id="found-text" maxlength="500" autocomplete="off" placeholder="I could use the same discount code twice."><button>Add it</button></div>
+      <p class="error" id="found-error" role="alert"></p></form>
+  </div></section>
   <section class="band block" id="learned" hidden><div class="in">
     <h2>What it learned from you</h2>
     <p class="soft">You found this wrong with earlier sites. Every new site is built with it in mind.</p>
@@ -268,12 +279,14 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
     <label for="change"><b>What is wrong or missing?</b> Say it in your own words. The Builder changes the site, and then it is attacked again.</label>
     <textarea id="change" maxlength="3000" placeholder="The look is boring, and I miss product pages with reviews."></textarea>
     <div class="option"><input type="checkbox" id="remember" checked><label for="remember">Remember this for every new site<small>You can remove it again on the start page.</small></label></div>
+    <div class="option"><input type="checkbox" id="is-bug"><label for="is-bug">This is a bug: test for it in every attack<small>It joins the bugs you found yourself on the start page.</small></label></div>
     <div class="go"><button class="main" id="improve">Improve the site</button><span class="soft">Your saved data in the site stays.</span></div>
   </form>
   <dl class="score" id="score"></dl>
   <div class="two">
     <div>
       <section><h2>What the attack found</h2><div id="bugs"></div><div id="checked"></div></section>
+      <section id="own-checks" class="later" hidden></section>
       <section id="design" class="later" hidden></section>
       <section id="promises" class="later" hidden></section>
     </div>
@@ -309,7 +322,7 @@ const STEPS = [
 ];
 const TAGS = { fixed: "Fixed", open: "Still open", duplicate: "Same as another", false_alarm: "False alarm", new: "Being checked", proven: "Being judged" };
 const STATUS = { running: "Working now", finished: "Finished", stopped: "Stopped", elsewhere: "May be running in a terminal" };
-const AGENTS = { hunter: "Hunter", "hunter-v5": "Hunter", "browser-tester": "Browser Tester", "access-hacker": "Access hacker", "input-hacker": "Input hacker", "logic-hacker": "Logic hacker", "bug-finder": "Bug finder" };
+const AGENTS = { hunter: "Hunter", "hunter-v5": "Hunter", "hunter-v6": "Stronger Hunter", "browser-tester": "Browser Tester", "access-hacker": "Access hacker", "input-hacker": "Input hacker", "logic-hacker": "Logic hacker", "bug-finder": "Bug finder" };
 const HUNTERS = Object.keys(AGENTS);
 let all = null, run = null, drawn = {}, showAll = false, timer, waitingForSite = false, openedBugs = new Set();
 
@@ -364,14 +377,14 @@ $("start").onsubmit = e => {
   e.preventDefault();
   const idea = $("idea").value.trim();
   if (!idea) { $("start-error").textContent = "Write your idea first, or pick an example."; $("idea").focus(); return; }
-  begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked }, "start-error");
+  begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked, strong: $("strong").checked }, "start-error");
 };
 $("own").onsubmit = e => {
   e.preventDefault();
   const project = $("own-folder").value.trim(), error = text => { $("own-error").textContent = text; };
   if (!project) { error("Choose the folder of your project first."); $("own-folder").focus(); return; }
   if (!$("own-mine").checked) { error("Confirm first that this is your own code, or that you may test it."); $("own-mine").focus(); return; }
-  begin({ project, mine: true, about: $("own-about").value.trim(), begins: $("own-begins").value.trim(), rounds: 1 }, "own-error");
+  begin({ project, mine: true, about: $("own-about").value.trim(), begins: $("own-begins").value.trim(), strong: $("own-strong").checked, rounds: 1 }, "own-error");
 };
 async function pick(path) {
   const box = $("picker"); $("own-error").textContent = "";
@@ -389,6 +402,15 @@ async function pick(path) {
 $("own-choose").onclick = () => {
   if ($("picker").hidden) pick(""); else { $("picker").hidden = true; $("own-choose").setAttribute("aria-expanded", "false"); }
 };
+$("team").onchange = () => { if ($("team").checked) $("strong").checked = false; };
+$("strong").onchange = () => { if ($("strong").checked) $("team").checked = false; };
+$("found").onsubmit = async e => {
+  e.preventDefault(); $("found-error").textContent = "";
+  const text = $("found-text").value.trim();
+  if (!text) { $("found-error").textContent = "Describe the bug first."; return; }
+  try { await call("/api/check", { text }); $("found-text").value = ""; } catch (error) { $("found-error").textContent = error.message; }
+  refresh();
+};
 $("demo").onclick = () => begin({ demo: true, rounds: 1 }, "start-error");
 
 function drawHome() {
@@ -398,6 +420,8 @@ function drawHome() {
   $("build").textContent = waitingForSite && busy ? "Getting ready…" : busy ? "A run is still going" : "Build and attack it";
   $("disk").hidden = !all.low_disk;
   $("disk").textContent = all.low_disk ? `Only ${all.low_disk} GB is free on this Mac. Docker can crash when the disk is full, so free some space before a long run.` : "";
+  draw("checks", all.checks, () => $("checks").replaceChildren(...all.checks.map(text => el("li", {}, el("span", { textContent: text }),
+    el("button", { className: "text", textContent: "Remove", ariaLabel: "Remove: " + text, onclick: async () => { try { await call("/api/uncheck", { text }); } catch (error) { $("found-error").textContent = error.message; } refresh(); } })))));
   $("learned").hidden = !all.lessons.length;
   draw("lessons", all.lessons, () => $("lessons").replaceChildren(...all.lessons.map(text => el("li", {}, el("span", { textContent: text }),
     el("button", { className: "text", textContent: "Forget", ariaLabel: "Forget: " + text, onclick: async () => { try { await call("/api/forget", { text }); } catch (error) { $("start-error").textContent = error.message; } refresh(); } })))));
@@ -434,7 +458,7 @@ function drawRun() {
       else if (run.built && !run.own) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
       if (run.built) parts.push(el("button", { textContent: "Show the files", onclick: () => act("/api/files", { site: run.site }) }));
       if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : run.own ? "Try again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
-        onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2 }, "r-error") }));
+        onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2, strong: sentStrong() }, "r-error") }));
     }
     $("r-actions").replaceChildren(...parts);
   });
@@ -479,6 +503,8 @@ function drawRun() {
   $("design").hidden = !run.design.length;
   draw("design", [run.site, run.design], () => $("design").replaceChildren(...(run.design.length ? designOf() : [])));
 
+  $("own-checks").hidden = !run.checks.length;
+  draw("own-checks", [run.site, run.checks], () => $("own-checks").replaceChildren(...(run.checks.length ? checksOf() : [])));
   $("behind").hidden = !run.built || run.own;
   $("project").hidden = !run.own;
   if (run.own) draw("project", [run.site, run.project, live], () => $("project").replaceChildren(...projectOf(live)));
@@ -556,6 +582,15 @@ function drawRun() {
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
 $("to-settings").onclick = () => $("settings").querySelector("input").focus();
+/* ---------- The bugs that the owner found ---------- */
+const sentStrong = () => run.agents.filter(a => HUNTERS.includes(a.agent)).at(-1)?.agent === "hunter-v6";
+const CHECKED = { holds: ["Not here", "Its test passes on this site."], fixed: ["Repaired here", ""], broken: ["Found here", "See it in the list above."], "not here": ["Does not apply", ""], waiting: ["Not checked yet", "The next attack checks it."], unclear: ["Not proven", "The next attack tries again."] };
+function checksOf() {
+  return [el("h2", { textContent: "Bugs you found before" }), el("p", { className: "soft", textContent: "Every attack must test these. A passing test is as good as what it tries, so you can read it." }),
+    ...run.checks.map(c => { const [tag, more] = CHECKED[c.status] || [c.status, ""]; return el("details", { className: "bug" },
+      el("summary", {}, el("b", { textContent: c.text }), el("span", { className: "tag " + ({ holds: "fixed", fixed: "fixed", broken: "open" }[c.status] || ""), textContent: tag })),
+      el("p", { textContent: [more, c.note].filter(Boolean).join(" ") }), c.code ? el("pre", { tabIndex: 0, textContent: c.code }) : null); })];
+}
 /* ---------- The owner's own project ---------- */
 function projectOf(live) {
   const { source, start, left_out, own_results: own, not_run, changes, applied } = run.project, usable = changes.filter(c => c.kind !== "gone");
@@ -656,8 +691,12 @@ $("wish").onsubmit = async e => {
   e.preventDefault();
   const change = $("change").value.trim();
   if (!change) { $("r-error").textContent = "Write what is wrong or missing first."; $("change").focus(); return; }
-  await begin({ site: run.site, change, remember: $("remember").checked, rounds: 1 }, "r-error");
-  if (!$("r-error").textContent) $("change").value = "";
+  if ($("is-bug").checked) {
+    if (change.length > 500) { $("r-error").textContent = "A bug that every attack tests needs a short text, at most 500 characters."; $("change").focus(); return; }
+    try { await call("/api/check", { text: change }); } catch (error) { $("r-error").textContent = error.message; return; }
+  }
+  await begin({ site: run.site, change, remember: $("remember").checked, strong: sentStrong(), rounds: 1 }, "r-error");
+  if (!$("r-error").textContent) { $("change").value = ""; $("is-bug").checked = false; }
 };
 async function openSite(e) {
   const button = e.currentTarget, tab = window.open("", "_blank");  // now, because browsers block it after waiting

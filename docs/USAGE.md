@@ -44,6 +44,10 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **Attack your own project.** Under "Find bugs in my project", choose the folder of your own Python project that uses FastAPI, confirm that it is yours, and press "Find the bugs". The agents work on a copy. Files with secrets and saved data stay out of it, and the page lists them; Claude reads the rest, so do not use it on code that you may not share with Claude. When it is finished, read "The repairs" and then, if you want them, press "Put the repairs into my project". It asks first and keeps your old files. If the project does not start, its packages or settings are the usual reason; the page shows the error, and you can type test values under "Test values". Postgres and other databases are replaced by SQLite, and there is no internet inside.
 
+**Bugs you found yourself.** The start page has a list of them, and you can add and remove lines. Every attack must test each one, on new sites, finished sites and your own projects. On a site's page, "Bugs you found before" shows the result and the test for each. When you improve a site, tick "This is a bug: test for it in every attack" to add what you wrote.
+
+**The stronger Hunter.** Tick "Send the stronger Hunter" to send a hunter that also plays rushed and cheating people: two buyers of the last item at the same moment, a seller who changes the price after the sale, a customer who wants the money back twice. It is new and not yet compared with the normal one.
+
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 
 **Google login.** Every new site has the button. It works after you did this once:
@@ -106,6 +110,12 @@ One hunter on Sonnet looks for every kind of bug. To send the four specialists i
 .venv/bin/python run.py --demo --rounds 1 --team
 ```
 
+To send the stronger hunter instead, add `--strong`. It does not work together with `--team`:
+
+```bash
+.venv/bin/python run.py --continue sites/SITE_FOLDER --rounds 1 --strong
+```
+
 To test the page in a real browser too, on desktop and phone sizes, add `--browser`:
 
 ```bash
@@ -139,6 +149,7 @@ Each run has its own folder in `sites/`:
 | `app/` | The site |
 | `tests/` | Its feature tests |
 | `bugs/` | One test for each reported problem |
+| `checks/` | One test for each bug that you once found yourself |
 | `log.txt` | What happened when, for runs started from the page |
 
 ## Check the project itself

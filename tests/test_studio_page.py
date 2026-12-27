@@ -47,6 +47,9 @@ Path("/out/seen.json").write_text(json.dumps({"seen": seen, "errors": errors, "f
 '''
 
 
+CHECKS = {"holds": "Not here", "fixed": "Repaired here", "broken": "Found here", "not here": "Does not apply", "waiting": "Not checked yet", "unclear": "Not proven"}
+
+
 @pytest.fixture
 def drawn(page, tmp_path):  # noqa: F811
     finding = {"id": "r1_hunter_1", "file": "test_a.py", "agent": "hunter", "round": 1, "title": "A bug", "status": "fixed", "reason": "because"}
@@ -55,6 +58,7 @@ def drawn(page, tmp_path):  # noqa: F811
     saved(page.sites, "plain")
     saved(page.sites, "found", findings=[finding, {**finding, "id": "b", "status": "open"}], needs="- One thing", changes=["More colour"])
     saved(page.sites, "judged", design=[look, {**look, "look": 2, "thrown_away": True}])
+    saved(page.sites, "checked", checks=[{"id": f"check_{n}", "text": f"Mistake {status}", "status": status, "note": "why"} for n, status in enumerate(CHECKS)])
     saved(page.sites, "stopped", status="stopped", message="Docker is not running.", built=False, round=0)
     own = {"name": "x", "source": "/a/x", "about": "", "start": "", "left_out": [[".env", "may hold secrets"]], "own_results": {"pass": 2, "fail": 0, "invalid": 1},
            "plan": {"root": ".", "start": "main:app", "env": {}, "routes": []}}  # fmt: skip
@@ -72,7 +76,7 @@ def drawn(page, tmp_path):  # noqa: F811
 
 
 def test_every_kind_of_site_is_drawn_completely(drawn):
-    assert drawn["errors"] == [] and len(drawn["seen"]) == 14
+    assert drawn["errors"] == [] and len(drawn["seen"]) == 16
     for name, view in drawn["seen"].items():
         assert view["error"] == "", name
         assert view["wide"] <= 0, name
@@ -80,6 +84,8 @@ def test_every_kind_of_site_is_drawn_completely(drawn):
     text = {name.split()[0]: view["text"] for name, view in drawn["seen"].items() if not name.startswith(" ")}
     assert "How it looks" not in text["plain"] and "60" in text["judged"] and "Larger text" in text["judged"]
     assert "+new = 1" in text["own"] and "may hold secrets" in text["own"] and "Put the repairs into my project" in text["own"]
+    assert all(tag in text["checked"] for tag in CHECKS.values()) and "Bugs you found before" not in text["plain"]
+    assert "An invented card number" in drawn["seen"][" 375"]["text"]
     assert "Open the site" not in text["own"] and "What is wrong or missing?" not in text["own"] and "What is wrong or missing?" in text["plain"]
 
 

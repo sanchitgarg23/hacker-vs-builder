@@ -177,6 +177,8 @@ def tell(steps):
         else:
             verb = {"GET": "looks at", "POST": "sends", "PUT": "saves", "PATCH": "changes", "DELETE": "deletes"}.get(step["method"], step["method"])
             does = f"{verb} “{' › '.join(words(part)[:40] for part in parts) or 'the page'}”"
+        if step.get("together") is not None:
+            does += ", at the same moment" + (" as the one before" if step["together"] else "")
         told.append({"who": who, "does": does, "with": details(sent), "technical": f"{step['method']} {step['path'][:300]}"})
     return told
 

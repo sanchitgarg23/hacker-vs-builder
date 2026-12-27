@@ -36,7 +36,7 @@ import project
 import referee
 import replay
 from report import counts
-from run import SITES, read_lessons, write_lessons, write_project
+from run import SITES, read_checks, read_lessons, write_checks, write_lessons, write_project
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "studio.html"
@@ -159,6 +159,11 @@ class Start(BaseModel):
     mine: bool = False
     about: str = Field("", max_length=3000)
     begins: str = Field("", max_length=200)
+    strong: bool = False
+
+
+class Check(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
 
 
 class Place(BaseModel):
@@ -254,6 +259,21 @@ def behind(folder):
     }
 
 
+def readable(test):
+    """A test for the page, without the fixture that the program added to it."""
+    return test.read_text(errors="replace").split("# ---- Added by Hacker vs Builder")[0].strip() if test.is_file() else ""
+
+
+def own_checks(folder, state):
+    """The owner's permanent checks on this site, with the test that was used for each."""
+    shown = []
+    for check in state.get("checks", []):
+        test = folder / "checks" / f"test_{Path(check['id']).name}.py"
+        code = readable(test) if check["status"] in ("holds", "fixed", "broken") else ""
+        shown.append({**{k: check.get(k) for k in ("text", "status", "note")}, "code": code})
+    return shown
+
+
 def own_project(folder, state):
     """What the page shows about the owner's own project. Settings are shown only by name."""
     about = state.get("project")
@@ -341,7 +361,7 @@ def make_app():
                 "seconds": round(time.time() - job.started), "lines": job.lines[-5:],
             },
             "shown": shown and shown.process.poll() is None and {"site": shown.site, "port": shown.port} or None,
-            "lessons": read_lessons(SITES),
+            "lessons": read_lessons(SITES), "checks": read_checks(SITES),
             "low_disk": round(free, 1) if free < LOW_DISK_GB else None,
         }  # fmt: skip
 
@@ -354,7 +374,7 @@ def make_app():
         findings = []
         for finding in saved["findings"]:
             test = folder / "bugs" / Path(finding["file"]).name
-            code = test.read_text(errors="replace") if test.is_file() else ""
+            code = readable(test)
             has_both = bool(finding.get("versions")) and (folder / "replay" / Path(finding["versions"]).name / "new/app").is_dir()
             findings.append({**finding, "code": code, "replay": has_both and finding["status"] == "fixed"})
         log = folder / "log.txt"
@@ -367,7 +387,7 @@ def make_app():
             "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
             "needs": saved.get("needs", ""), "changes": saved.get("changes", []), "change": saved.get("change", ""),
             "design": saved.get("design", []), "design_checks": design.CHECKS, "design_pass": design.PASS,
-            "behind": behind(folder), "project": own_project(folder, saved),
+            "checks": own_checks(folder, saved), "behind": behind(folder), "project": own_project(folder, saved),
             "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
         }  # fmt: skip
 
@@ -412,7 +432,9 @@ def make_app():
             raise HTTPException(422, "Write your idea first.")
         arguments += ["--rounds", str(wish.rounds)]
         arguments += ["--browser"] if wish.browser and not wish.project else []
-        arguments += ["--team"] if wish.team else []
+        if wish.team and wish.strong:
+            raise HTTPException(422, "Choose the stronger Hunter or the four specialists, not both.")
+        arguments += ["--team"] if wish.team else ["--strong"] if wish.strong else []
         arguments += ["--", idea] if not wish.site and not wish.demo and not wish.project else []
         with lock:
             if running():
@@ -529,6 +551,24 @@ def make_app():
             return replay.replay(folder, finding)
         except (replay.NoReplay, referee.DockerProblem) as problem:
             raise HTTPException(409, str(problem))
+
+    @app.post("/api/check")
+    def add_check(check: Check):
+        """A bug that the owner found. Every later attack checks it with a test."""
+        text = " ".join(check.text.split())
+        if not text:
+            raise HTTPException(422, "Describe the bug first.")
+        with lock:
+            checks = read_checks(SITES)
+            if text not in checks:
+                write_checks([*checks, text], SITES)
+        return {"ok": True}
+
+    @app.post("/api/uncheck")
+    def remove_check(check: Check):
+        with lock:
+            write_checks([text for text in read_checks(SITES) if text != check.text], SITES)
+        return {"ok": True}
 
     @app.post("/api/forget")
     def forget(lesson: Lesson):
