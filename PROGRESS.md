@@ -173,7 +173,18 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] A second, real project of the owner starts in the container, and its three test files run. No agent has read or attacked it.
 - [x] Found and repaired on the way: the page of a site without a design score stopped half drawn. This mistake is in the version on GitHub. `tests/test_studio_page.py` now opens every kind of page in a real browser.
 - [x] All tests pass: 192 of 192 (one failed at first because of a mistake in the new test itself, and passed after that was corrected); all 3 fingerprints match
-- [ ] **Not proven yet:** the agents on a real project that people wrote.
 - [ ] Not tried by hand: the Mac's window for choosing a folder. Its script compiles; typing the path works.
 
-**Next:** step 3, the stronger hunter (ask before a comparison run), and the open point of the design judge above. This step is committed on this Mac and not pushed.
+**Next:** step 3, the stronger hunter (ask before a comparison run), and the open point of the design judge above. This step was pushed to GitHub when the owner asked.
+
+# First attack on a real project of the owner, 2026-12-27
+
+- [x] A copy of a music app of the owner (about 1,400 lines of Python, 89 tests of its own), one round, about 5 minutes of agent work: 11 problems reported, 11 proven by tests, 11 accepted by the Judge, 11 fixed. The app's own 89 tests still pass, and the original folder is the same file by file.
+- [x] Old and repaired code compared by hand-written code in the sealed container: 2,784 songs in every style, and about 50 texts. No crash, songs without a new take are the same as before, and a new take changes only its own part.
+- [x] **That comparison found weak spots that all tests missed:**
+  - One repair broke something that worked: "60s" and "90s" as a length are now ignored, because "80s" is a decade. The bug's own test and the app's tests do not cover it.
+  - A new take of the chords is still the same as the first take in 36 of 672 cases (before: 216).
+  - A saved song with a new take of chords, bass or drums now gives other MIDI and parts than its saved audio. None of the owner's saved songs is affected.
+- [ ] The repairs are only in the copy. The owner decides.
+
+**Next:** the owner's decision about the repairs. Then step 3, the stronger hunter. This entry is committed on this Mac and not pushed.

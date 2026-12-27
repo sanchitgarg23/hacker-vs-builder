@@ -59,6 +59,8 @@ Give it a folder with your own Python code that uses FastAPI. It copies the fold
 
 In the first real run, on a small library API, it reported 4 problems. The Judge accepted 3, and all 3 were fixed: a member could read other members' loans, returning a book twice created a copy that did not exist, and a loan could be extended by a negative number of days. This is one run, and Claude wrote that API with the bugs in it, so it shows that the loop works, not how much it finds in your code.
 
+The second run was on a real music app of mine, about 1,400 lines of Python with 89 tests of its own. It found 11 bugs that those tests had missed, proved all 11 and fixed them in the copy. Then the old and the repaired code were compared on thousands of inputs, and one repair turned out to break something that had worked: a song length written as "60s" was now ignored. No test covered that. So read the repairs before you use them.
+
 ## How a bug is proven
 
 1. The Hunter reads the code and writes a test that describes the **correct** behaviour.
