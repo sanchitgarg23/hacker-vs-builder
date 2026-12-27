@@ -211,3 +211,26 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [ ] Noticed in the repaired market: a refund is now refused while the seller has already spent the money. The Judge and the tests allow that; a real market would hold the money for some days.
 
 **Next:** the comparison, if the owner says yes; then the open point of the design judge. Committed on this Mac, not pushed.
+
+# The two hunters compared, 2026-12-27
+
+- [x] The owner said yes. Two small shops, 14 hidden mistakes, each shown by an answer test to be where it was put and nowhere else. The rule was committed before the first run.
+- [x] 8 runs, 0 failures, 54 to 95 seconds each (`evidence/strong/comparison.json`)
+
+| | Normal hunter | Stronger hunter |
+|---|---|---|
+| Tool rental, two runs | 20 of 20 | 19 of 20 |
+| Second-hand market, one run | 3 of 4 | 4 of 4 |
+| **Hidden mistakes together** | **23 of 24** | **23 of 24** |
+| False alarms | 3 | 1 |
+| Reports of other real problems (the same one can count more than once) | 6 | 11 |
+
+- **Decision by the rule: the normal hunter stays the default.**
+- The normal hunter missed the invented card number, the mistake that the owner once found by hand. The stronger one missed, in one of two runs, that cancelling pays out the voucher as money.
+- The normal hunter also proved the mistakes at the same moment, without the new fixture.
+- Both found 3 real mistakes of Claude's in the clean tool rental: an owner can accept a booking after its days are over, can report a return before the first day, and a helper can settle their own rental. They are not repaired, because the shop is frozen with the result.
+- The scoring step stopped once with an error and was repaired before any score was seen; `DECISIONS.md` says what changed.
+- Limits: few runs, small shops, and Claude wrote the hunters, the shops and the mistakes. Both are near the maximum, so this test cannot show a small difference.
+- The permanent checks are for every hunter, so the invented card number is now tested whichever one is sent.
+
+**Next:** nothing that must be done. Open: the live trial of the design judge's return. Committed on this Mac, not pushed.

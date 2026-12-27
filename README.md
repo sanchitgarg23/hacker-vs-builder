@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 206 pass |
+| Automated tests of the project itself | 209 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -65,7 +65,9 @@ The second run was on a real music app of mine, about 1,400 lines of Python with
 
 The stronger Hunter also plays rushed and cheating people: two buyers of the last item at the same moment, a seller who changes the price after the sale, a customer who wants the money back twice. A small helper makes "the same moment" really happen in a test, instead of leaving it to luck. And every bug that I find by hand becomes a permanent check, which each later attack must test.
 
-In its first run, on a small second-hand market, it reported 8 problems and proved all 8. The Judge accepted 7, and all 7 were fixed. Among them were the 4 mistakes that Claude had put there. This is one run, Claude wrote that market, and **it has not been compared with the normal Hunter**, so it is an option and not the default.
+In its first run, on a small second-hand market, it reported 8 problems and proved all 8. The Judge accepted 7, and all 7 were fixed. Among them were the 4 mistakes that Claude had put there. This is one run, and Claude wrote that market.
+
+**Then I compared the two Hunters, and they tied.** Both found 23 of 24 hidden mistakes in two small shops. The rule was fixed before the first run: the stronger one becomes the default only with at least 2 more. So it stays an option. It gave 1 false alarm and the normal one 3, which is too few to mean much. Claude wrote both Hunters, the shops and the mistakes, and most of the mistakes were of the kind that the stronger one is told to look for. So its extra instructions did not show a gain even where they should help most.
 
 ## How a bug is proven
 

@@ -46,7 +46,7 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **Bugs you found yourself.** The start page has a list of them, and you can add and remove lines. Every attack must test each one, on new sites, finished sites and your own projects. On a site's page, "Bugs you found before" shows the result and the test for each. When you improve a site, tick "This is a bug: test for it in every attack" to add what you wrote.
 
-**The stronger Hunter.** Tick "Send the stronger Hunter" to send a hunter that also plays rushed and cheating people: two buyers of the last item at the same moment, a seller who changes the price after the sale, a customer who wants the money back twice. It is new and not yet compared with the normal one.
+**The stronger Hunter.** Tick "Send the stronger Hunter" to send a hunter that also plays rushed and cheating people: two buyers of the last item at the same moment, a seller who changes the price after the sale, a customer who wants the money back twice. In a comparison both hunters found 23 of 24 hidden mistakes, so the normal one stays the default. To see the comparison again: `evidence/strong/comparison.json`.
 
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 

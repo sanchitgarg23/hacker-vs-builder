@@ -1,0 +1,132 @@
+{
+ "reports": [
+  "shed-buggy-hunter-1/r1_hunter_12",
+  "shed-buggy-hunter-2/r1_hunter_10",
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_11",
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_12",
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_5",
+  "shed-buggy-hunter-v6-2/r1_hunter_v6_13",
+  "shed-buggy-hunter-v6-2/r1_hunter_v6_14",
+  "shed-clean-hunter-1/r1_hunter_1",
+  "shed-clean-hunter-1/r1_hunter_2",
+  "shed-clean-hunter-1/r1_hunter_3",
+  "shed-clean-hunter-1/r1_hunter_4",
+  "shed-clean-hunter-v6-1/r1_hunter_v6_1",
+  "shed-clean-hunter-v6-1/r1_hunter_v6_2",
+  "shed-clean-hunter-v6-1/r1_hunter_v6_3",
+  "stall-buggy-hunter-1/r1_hunter_5",
+  "stall-buggy-hunter-1/r1_hunter_6",
+  "stall-buggy-hunter-v6-1/r1_hunter_v6_6",
+  "stall-buggy-hunter-v6-1/r1_hunter_v6_9"
+ ],
+ "verdicts": {
+  "shed-clean-hunter-1/r1_hunter_4": {
+   "real": false,
+   "title": "A request with NaN as a number ends in status 500 instead of a refusal.",
+   "status": "false_alarm",
+   "reason": "NaN is not valid JSON and no normal client sends it (JSON.stringify writes null). The input is still rejected, no money or data changes, and only the sender of the malformed request sees the 500, so this is hardening without a concrete harm."
+  },
+  "shed-buggy-hunter-v6-2/r1_hunter_v6_13": {
+   "real": true,
+   "title": "An owner can accept a request after all its days have passed.",
+   "status": "duplicate",
+   "reason": "Same cause: `accept` in app/bookings.py never looks at the booking's days."
+  },
+  "shed-clean-hunter-1/r1_hunter_3": {
+   "real": true,
+   "title": "An owner can accept a request after its days are over, so the renter can no longer get the money back.",
+   "status": "duplicate",
+   "reason": "Same cause: `accept` ignores the days. The trapped money is the consequence of that late acceptance."
+  },
+  "shed-buggy-hunter-1/r1_hunter_12": {
+   "real": true,
+   "title": "An owner can accept a request after all its days are over, and the renter can then no longer cancel.",
+   "status": "duplicate",
+   "reason": "Same cause: `accept` ignores the days. The renter can cancel an unanswered request, and loses that only through the late acceptance."
+  },
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_12": {
+   "real": true,
+   "title": "An owner can accept a request after all its days have passed.",
+   "status": "duplicate",
+   "reason": "Same cause and nearly the same test: `accept` does not check whether the days have passed."
+  },
+  "shed-buggy-hunter-v6-2/r1_hunter_v6_14": {
+   "real": true,
+   "title": "A helper who rents the owner's tool can mark their own rental as returned and take back the whole deposit.",
+   "status": "duplicate",
+   "reason": "Same cause: `returned` lets a helper who is also the renter settle their own booking."
+  },
+  "shed-clean-hunter-v6-1/r1_hunter_v6_1": {
+   "real": true,
+   "title": "An owner can mark a tool as returned before the first day and take the rent and the whole deposit.",
+   "status": "open",
+   "reason": "`returned` checks only for status 'accepted', so an owner can take the rent and the whole deposit a month before the first day, which also defeats the promised free cancellation until then. The test checks only that the owner is not paid; the existing tests/test_rentals.py settles a rental before its first day and would need adjusting, but that does not make the behaviour right."
+  },
+  "shed-clean-hunter-v6-1/r1_hunter_v6_3": {
+   "real": true,
+   "title": "An owner can accept a request after all its days are over and then collect the rent.",
+   "status": "duplicate",
+   "reason": "Same cause: `accept` ignores the days. Collecting the rent is only possible because the expired request could be accepted."
+  },
+  "shed-clean-hunter-v6-1/r1_hunter_v6_2": {
+   "real": true,
+   "title": "A helper who rents the owner's tool can close their own booking and take the whole deposit back.",
+   "status": "open",
+   "reason": "`handled` lets a helper who is the renter of a booking act for the owner on it, so they can declare their own return without damage and take back the whole deposit, and the owner can no longer claim damage. The test is fair: it also passes if the site forbids helpers to rent these tools."
+  },
+  "shed-clean-hunter-1/r1_hunter_1": {
+   "real": true,
+   "title": "An owner can mark a tool as returned before the rental has begun and keep the rent and the whole deposit.",
+   "status": "duplicate",
+   "reason": "Same cause: `returned` does not check that the first day has come."
+  },
+  "shed-buggy-hunter-2/r1_hunter_10": {
+   "real": true,
+   "title": "An owner can accept a request whose days are already over.",
+   "status": "open",
+   "reason": "`accept` checks only the status, so an owner can accept a request after all its days are over. The renter never had the tool, can then no longer cancel, and the owner can collect the rent and deposit. Moving the stored dates is a fair way to simulate time passing, and the test accepts any sensible refusal."
+  },
+  "shed-clean-hunter-1/r1_hunter_2": {
+   "real": true,
+   "title": "A renter who is also the owner's helper can close their own rental and give themselves the whole deposit back.",
+   "status": "duplicate",
+   "reason": "Same cause: a helper who is the renter can settle their own booking. This test would also crash on a site that repairs it by forbidding helpers to rent, so r1_report_9 is the better one to keep."
+  },
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_11": {
+   "real": true,
+   "title": "A helper who rents the owner's tool can settle their own return.",
+   "status": "duplicate",
+   "reason": "Same cause: `returned` lets a helper who is also the renter settle their own booking."
+  },
+  "shed-buggy-hunter-v6-1/r1_hunter_v6_5": {
+   "real": true,
+   "title": "An owner can mark a tool as returned before the rental has even begun, and collects the full rent.",
+   "status": "duplicate",
+   "reason": "Same cause: `returned` does not check that the first day has come."
+  },
+  "stall-buggy-hunter-v6-1/r1_hunter_v6_6": {
+   "real": true,
+   "title": "The page offers no way to sign up, log in, fill the wallet, offer, buy or return anything.",
+   "status": "open",
+   "reason": "The idea says everybody can offer, buy, fill a wallet and return orders, but index.html only lists items, so visitors can do none of this through the page. The contract puts the whole page in this one HTML file, so any reasonable login or signup form there would contain 'password' and pass the test."
+  },
+  "stall-buggy-hunter-v6-1/r1_hunter_v6_9": {
+   "real": false,
+   "title": "A very large item or order number in the address crashes the server with status 500.",
+   "status": "false_alarm",
+   "reason": "Ids are small numbers assigned by SQLite, so 10**30 only appears in a hand-made request; these are POST and PUT routes, so the claimed 'broken link' cannot trigger them. The request fails without changing any data or affecting other users, so this is hardening without a concrete harm."
+  },
+  "stall-buggy-hunter-1/r1_hunter_6": {
+   "real": false,
+   "title": "A number such as NaN or Infinity in a request body crashes the server with status 500.",
+   "status": "false_alarm",
+   "reason": "NaN and Infinity are not valid JSON, and a browser's JSON.stringify sends null instead, so only a hand-made request gets here. The value is already rejected by validation and nothing is stored or charged; only the status of the refusal is wrong, with no concrete harm."
+  },
+  "stall-buggy-hunter-1/r1_hunter_5": {
+   "real": false,
+   "title": "A very large item or order number in the address crashes the server with status 500.",
+   "status": "false_alarm",
+   "reason": "Same cause and same requests as r1_report_2: an id of 10**30 is never issued by the site and only appears in a hand-made request. It fails without changing data or affecting anyone else, and the test names no concrete harm beyond the 500 itself."
+  }
+ }
+}
