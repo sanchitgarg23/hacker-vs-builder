@@ -77,6 +77,17 @@ def matrix(shop, tests):
     return table
 
 
+def saved_matrix(shop, tests):
+    """The same, but kept, so that a stop does not lose it."""
+    file = FOLDERS / f"scores-{shop}.json"
+    if not file.is_file():
+        file.write_text(json.dumps({str(version): [[r.file, r.result, r.detail] for r in done] for version, done in matrix(shop, tests).items()}))
+    kept = json.loads(file.read_text())
+    if any([row[0] for row in done] != [test.name for test in tests] for done in kept.values()):
+        raise Stop(f"{file} belongs to other runs. Move it away.")
+    return {int(version) if version.isdigit() else version: [referee.Result(*row) for row in done] for version, done in kept.items()}
+
+
 def check():
     """Every answer test must fail with its own mistake and on the shop with all of them, and pass everywhere else."""
     right = True
@@ -141,8 +152,9 @@ def judge_blind(claude, doubtful):
         state = {**run.fresh_state((place / "IDEA.md").read_text().strip()), "demo": True, "built": True, "round": 1}
         game = Run(site, state, claude, [NORMAL])
         for number, name in enumerate(mine, 1):
-            finding = game.add_finding("report", number, doubtful[name])
-            finding["status"] = "proven"
+            code, output = doubtful[name]
+            finding = game.add_finding("report", number, code)
+            finding.update(status="proven", detail=output)
         game.decide()
         for name, finding in zip(mine, state["findings"]):
             twin = next((f for f in state["findings"] if f["id"] == finding.get("duplicate_of")), finding)
@@ -167,7 +179,7 @@ def report(claude):
     for shop, (_, bugs) in shed_bugs.SHOPS.items():
         names = [name for name in RUNS if RUNS[name][1] == shop]
         tests = [(name, f, FOLDERS / name / "bugs" / f["file"]) for name in names for f in json.loads((FOLDERS / name / "results.json").read_text())["findings"]]
-        table = matrix(shop, [test for _, _, test in tests])
+        table = saved_matrix(shop, [test for _, _, test in tests])
         for name in names:
             state = json.loads((FOLDERS / name / "results.json").read_text())
             runs[name] = {"reports": len(state["findings"]), "found": [], "other": [], "invalid": [], "doubtful": [], "seconds": state["agents"][0]["seconds"],
@@ -181,7 +193,7 @@ def report(claude):
                 runs[name]["invalid"].append(f"{finding['title']} [{seen}]")
             elif clean == "fail":
                 key = f"{name}/{finding['id']}"
-                doubtful[key] = test.read_text()
+                doubtful[key] = test.read_text(), table["clean"][at].detail
                 runs[name]["doubtful"].append(key)
             else:
                 runs[name]["other"].append(finding["title"])
