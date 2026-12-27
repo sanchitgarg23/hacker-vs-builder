@@ -185,6 +185,7 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
   - One repair broke something that worked: "60s" and "90s" as a length are now ignored, because "80s" is a decade. The bug's own test and the app's tests do not cover it.
   - A new take of the chords is still the same as the first take in 36 of 672 cases (before: 216).
   - A saved song with a new take of chords, bass or drums now gives other MIDI and parts than its saved audio. None of the owner's saved songs is affected.
+- [x] The first two weak spots repaired in the copy, by Claude in the owner's chat and not by the Fixer: only "80s" is a decade now, and a new take of the chords is never the same as the first (0 of 1,008). After that: 89 of 89 own tests and 11 of 11 bug tests pass, and 4,176 songs compared again without a crash.
 - [ ] The repairs are only in the copy. The owner decides.
 
 **Next:** the owner's decision about the repairs. Then step 3, the stronger hunter. This entry is committed on this Mac and not pushed.
