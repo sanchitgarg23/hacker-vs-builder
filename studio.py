@@ -33,6 +33,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import design
 import project
+import ready
 import referee
 import replay
 from report import counts
@@ -160,6 +161,7 @@ class Start(BaseModel):
     about: str = Field("", max_length=3000)
     begins: str = Field("", max_length=200)
     strong: bool = False
+    ready: bool = False
 
 
 class Check(BaseModel):
@@ -208,7 +210,8 @@ def setting_names(folder):
     names = []
     for file in sorted((folder / "app").rglob("*.py")):
         names += re.findall(r"""(?:environ(?:\.get\(|\[)|getenv\()\s*["']([A-Z][A-Z0-9_]*)["']""", file.read_text(errors="replace"))
-    return list(dict.fromkeys(names))
+    own = {"SAMPLE_DATA", "PUBLIC_ADDRESS"}  # start.py sets these, not the owner on this page
+    return [name for name in dict.fromkeys(names) if name not in own]
 
 
 def settings_file(folder, name):
@@ -272,6 +275,15 @@ def own_checks(folder, state):
         code = readable(test) if check["status"] in ("holds", "fixed", "broken") else ""
         shown.append({**{k: check.get(k) for k in ("text", "status", "note")}, "code": code})
     return shown
+
+
+def for_customers(folder, state):
+    """The last answer to "is it ready?", or that the site changed since."""
+    report = state.get("ready")
+    if not report or not state["built"]:
+        return None
+    now = ready.again(report, folder, state)
+    return {**(now or report), "old": now is None, "ready": bool(now and now["ready"])}
 
 
 def own_project(folder, state):
@@ -387,7 +399,7 @@ def make_app():
             "log": log.read_text(errors="replace").splitlines()[-300:] if log.is_file() else [],
             "needs": saved.get("needs", ""), "changes": saved.get("changes", []), "change": saved.get("change", ""),
             "design": saved.get("design", []), "design_checks": design.CHECKS, "design_pass": design.PASS,
-            "checks": own_checks(folder, saved), "behind": behind(folder), "project": own_project(folder, saved),
+            "checks": own_checks(folder, saved), "customers": for_customers(folder, saved), "wants_ready": bool(saved.get("wants_ready")), "behind": behind(folder), "project": own_project(folder, saved),
             "settings": [{"name": n, "saved": n in env} for n in setting_names(folder)],
         }  # fmt: skip
 
@@ -430,11 +442,13 @@ def make_app():
             arguments = []
         else:
             raise HTTPException(422, "Write your idea first.")
-        arguments += ["--rounds", str(wish.rounds)]
-        arguments += ["--browser"] if wish.browser and not wish.project else []
+        if wish.ready and (wish.project or wish.demo or wish.site and (state.get("project") or state["demo"])):
+            raise HTTPException(409, "Only a site that was built here from your idea can be made ready for customers.")
+        arguments += ["--ready"] if wish.ready else ["--rounds", str(wish.rounds)]
+        arguments += ["--browser"] if wish.browser and not wish.project and not wish.ready else []
         if wish.team and wish.strong:
             raise HTTPException(422, "Choose the stronger Hunter or the four specialists, not both.")
-        arguments += ["--team"] if wish.team else ["--strong"] if wish.strong else []
+        arguments += [] if wish.ready else ["--team"] if wish.team else ["--strong"] if wish.strong else []
         arguments += ["--", idea] if not wish.site and not wish.demo and not wish.project else []
         with lock:
             if running():

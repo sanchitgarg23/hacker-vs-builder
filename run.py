@@ -4,10 +4,13 @@
     python run.py --demo
     python run.py --continue sites/SITE_FOLDER
     python run.py --continue sites/SITE_FOLDER --change "What is wrong or missing"
+    python run.py --continue sites/SITE_FOLDER --ready
     python run.py --project /path/to/your/project --mine
 
 One hunter looks for every kind of bug. Add --team to send four specialists instead.
 Add --browser to send the Browser Tester as well. It uses the page like a customer.
+Add --ready to work until the site is ready for real customers: safety checks, and attacks until three attackers in a row
+find nothing in the same version.
 """
 import argparse
 import hashlib
@@ -29,6 +32,7 @@ from pathlib import Path
 import browser
 import design
 import project
+import ready
 import referee
 import replay
 from report import counts, write_report
@@ -70,6 +74,19 @@ RULES = (
     "that may talk to an outside service, and nobody changes it. Until the owner has added the Google keys, the button "
     "answers that it is not set up yet. That is not a bug.\n"
     "- There is no email service, so the site says nothing that suggests that it has checked an email address.\n\n"
+    "Opening it for real customers:\n"
+    "- If the environment variable SAMPLE_DATA is \"off\", an empty database starts without made-up people, products, reviews, "
+    "orders or messages. Only what the site cannot work without may be there, such as categories and the administrator from the "
+    "settings. The page then looks good and explains itself while it is still empty.\n"
+    "- GET /api/about-site needs no login and returns JSON with `name` and `contact`, the values of the environment variables "
+    "OWNER_NAME and OWNER_CONTACT, read at each request, or empty texts.\n"
+    "- Every view links at the bottom to #/privacy, #/terms and #/contact. They say in plain words what this site really stores, "
+    "why, who can see it, how to delete it, and what the rules for buying, returning or taking part are. They show the owner's name "
+    "and contact, or say that the owner has not filled them in yet. They invent no company, no law and no promise.\n"
+    "- Whatever is sent to the server, the answer is never a crash: also not for huge numbers, unreadable characters, NaN, or a "
+    "body of the wrong shape.\n"
+    "- The database keeps passwords only as slow, salted hashes, and login tokens only as hashes. A new site has no account with a "
+    "known password.\n\n"
     "What is missing also counts. If the site lacks a protection or a result that every real site of this kind has, and "
     "somebody is harmed or misled by that, it is a problem, even if nothing here names it."
 )
@@ -82,6 +99,7 @@ FIRST_CHECKS = [  # what the owner found before there was a place to write it do
     "Buying worked without an account or a login.",
 ]
 BUILD_TRIES = 3
+NAMES = {"hunter": "Hunter", "hunter-v5": "Hunter", "hunter-v6": "Stronger Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
 FIX_TRIES = 2
 
 
@@ -328,6 +346,7 @@ class Run:
         self.hackers = hackers
         self.checker = next((h for h in hackers if h != BROWSER_TESTER), None)  # who writes tests for the owner's checks
         self.handed_in = []
+        self.for_customers = False  # with --ready, a new version must also pass the safety checks
 
     @property
     def task(self):
@@ -691,7 +710,13 @@ class Run:
         if bad:
             return f"{len(bad)} test files do not pass\n\n" + describe(bad)
         problem = open_old_data(folder / "app", self.site / "data/site.db")
-        return "The site does not work with the owner's saved data\n\n" + problem if problem else ""
+        if problem:
+            return "The site does not work with the owner's saved data\n\n" + problem
+        if not self.for_customers:
+            return ""
+        self.say("Testing if customers could use it safely")
+        unsafe = ready.for_builder(ready.look(folder, self.state))
+        return "Safety checks fail\n\n" + unsafe if unsafe else ""
 
     def feature_tests(self):
         in_browser = self.state.get("rules") or BROWSER_TESTER in self.hackers or any(is_browser_test(self.bug_file(f)) for f in self.state["findings"])
@@ -709,14 +734,14 @@ class Run:
         self.say("Referee is running the feature tests")
         results = self.judge_all(self.site, self.feature_tests())
         self.state["features"] = {r.file: r.result for r in results}
+        self.state["tested"] = ready.code_of(self.site)
         self.save()
 
     # Attacking
 
     def attack(self):
         self.take_checks()
-        names = {"hunter": "Hunter", "hunter-v5": "Hunter", "hunter-v6": "Stronger Hunter", BROWSER_TESTER: "Browser Tester", "access-hacker": "Hackers and the bug finder"}
-        who = " and ".join(names[agent] for agent in self.hackers if agent in names)
+        who = " and ".join(NAMES[agent] for agent in self.hackers if agent in NAMES)
         self.say(f"Looking for problems: {who}")
         reviewed = self.with_status("fixed", "open", "duplicate", "false_alarm")
         known = "\n".join(f"- {f['title']} ({f['status'].replace('_', ' ')})" for f in reviewed)
@@ -938,28 +963,94 @@ class Run:
 
     # The whole loop
 
-    def play(self, rounds):
+    def prepare(self):
         self.take_checks()
         if not self.state["built"]:
             self.build()
         if self.state.get("change"):
             self.improve()
         self.polish()
+
+    def one_round(self):
+        """Attack, prove, judge and fix once. Returns what was reported."""
+        self.state["round"] += 1
+        self.say(f"Round {self.state['round']} starts")
+        before = len(self.state["findings"])
+        self.attack()
+        self.prove()
+        self.decide()
+        self.fix()
+        self.check_duplicates()
+        self.settle_checks()
+        return self.state["findings"][before:]
+
+    def make_ready(self):
+        """Work until the site is ready for real customers, or the limits are reached."""
+        self.for_customers = True
+        self.state["rules"] = RULES  # an older site gets today's rules too
+        self.state["ready"] = None  # every run measures afresh: new holes in packages become known every day
+        self.prepare()
+        self.check_features()
+        repairs, rounds, tried = ready.REPAIRS, ready.ROUNDS, None
+        while True:
+            report = ready.again(self.state.get("ready"), self.site, self.state) or self.measure()
+            todo, code = ready.for_builder(report), report["code"]
+            if todo and repairs and tried != code:
+                repairs, tried = repairs - 1, code
+                try:
+                    self.secure(todo)
+                except NotBuilt:
+                    self.say("The Builder could not repair the safety checks without breaking something, so the earlier version stays")
+                self.check_features()
+                continue
+            quiet = self.state.setdefault("quiet", {})
+            waiting = [a for a in ready.ATTACKERS if quiet.get(a) != code]
+            if not rounds or not waiting and not self.with_status("open"):
+                break
+            rounds -= 1
+            self.hackers = [waiting[0] if waiting else ready.ATTACKERS[0]]
+            self.checker = next((h for h in self.hackers if h != BROWSER_TESTER), None)
+            fresh = self.one_round()
+            self.check_features()
+            if ready.code_of(self.site) == code and all(f["status"] == "false_alarm" for f in fresh) and not self.with_status("open"):
+                quiet[self.hackers[0]] = code
+                self.say(f"No new real bugs from the {NAMES[self.hackers[0]]}: {len(ready.ATTACKERS) - len(waiting) + 1} of {len(ready.ATTACKERS)} attackers found nothing in this version")
+            else:
+                self.say("This version was not clean, so every attacker must search again")
+        self.state["ready"] = ready.again(self.state.get("ready"), self.site, self.state) or self.measure()
+        self.say(ready.words(self.state["ready"]))
+
+    def measure(self):
+        self.say("Testing if customers could use it safely")
+        self.state["ready"] = ready.look(self.site, self.state)
+        self.say(ready.words(self.state["ready"]))
+        return self.state["ready"]
+
+    def secure(self, todo):
+        """The Builder repairs what the safety checks found."""
+        fixed = self.with_status("fixed")
+        with self.workspace(BUILDER, bugs=fixed) as folder:
+            if self.state.get("needs"):
+                (folder / "NEEDS.md").write_text(self.state["needs"])
+            task = (
+                f"The site in app/ was built from this idea: {self.task}\n\n"
+                "It must now become ready for real customers. A program opened it the way a host would, with SAMPLE_DATA=off, and "
+                f"tried to break it. These safety checks fail:\n\n{todo}\n\n"
+            )
+            self.construct(folder, task + (
+                "Find what is behind each one and repair it everywhere, not only in the example that is named. Look at the empty site "
+                "and at the new views in the browser too. Keep everything else as it is, keep the owner's data, update NEEDS.md, and add "
+                "tests for what is new. The tests in bugs/ belong to repaired bugs and must still pass."
+            ), task + "You are repairing them.", fixed)  # fmt: skip
+
+    def play(self, rounds):
+        self.prepare()
         self.check_features()
         bad = [name for name, result in self.state["features"].items() if result != "pass"]
         if bad:
             self.say("Warning: these feature tests do not pass: " + ", ".join(bad))
         for _ in range(rounds):
-            self.state["round"] += 1
-            self.say(f"Round {self.state['round']} starts")
-            before = len(self.state["findings"])
-            self.attack()
-            self.prove()
-            self.decide()
-            self.fix()
-            self.check_duplicates()
-            self.settle_checks()
-            fresh = self.state["findings"][before:]
+            fresh = self.one_round()
             if not self.with_status("open") and all(f["status"] == "false_alarm" for f in fresh):
                 self.say("No new real bugs in this round, so the run ends here")
                 break
@@ -1121,31 +1212,10 @@ def describe(results):
     return "\n\n".join(f"### {r.file}: {r.result}\n{r.detail[-2500:]}" for r in results)
 
 
-START = '''"""Start this site on your computer: python start.py [PORT]"""
-import os
-import sys
-from pathlib import Path
-
-import uvicorn
-
-HERE = Path(__file__).resolve().parent
-os.chdir(HERE)
-for file in (HERE.parent / "google.env", HERE / "site.env"):  # the owner's settings, if there are any
-    for line in file.read_text().splitlines() if file.is_file() else []:
-        name, equals, value = line.partition("=")
-        if equals:
-            os.environ[name] = value
-
-from app.main import create_app  # noqa: E402
-
-(HERE / "data").mkdir(exist_ok=True)
-uvicorn.run(create_app(str(HERE / "data/site.db")), host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 8000)
-'''
-
-
 def write_project(site, idea):
     """Make the site's folder a complete project that also works without this program."""
-    (site / "start.py").write_text(START)
+    for part in ready.PARTS:  # start.py and the protection around the site
+        shutil.copy(part, site)
     shutil.copy(HERE / "requirements.txt", site)
     fixtures = (referee.FILES / "conftest.py").read_text().split("import pytest\n", 1)[1].split("def _record(")[0]
     fixtures = "\n".join(line for line in fixtures.splitlines() if not line.startswith(("RESULT_FILE", "_outcomes"))).strip()
@@ -1167,7 +1237,15 @@ def write_project(site, idea):
         "computer instead, so read the code first.\n\n"
         "```bash\npython3 -m venv .venv\n```\n\n```bash\n.venv/bin/pip install -r requirements.txt\n```\n\n"
         "```bash\n.venv/bin/python start.py\n```\n\n"
-        "Then open http://localhost:8000. Run the feature tests with `.venv/bin/python -m pytest tests`.\n"
+        "Then open http://localhost:8000. Run the feature tests with `.venv/bin/python -m pytest tests`.\n\n"
+        "## Open it for everybody\n\n"
+        "Do this only if Hacker vs Builder says that the site is ready. `guard.py` protects the site and `start.py` starts it.\n\n"
+        "1. Choose a host that runs Python, adds HTTPS and keeps a folder for your data. It installs `requirements.txt` and starts `python start.py`.\n"
+        "2. Set these at the host: `PUBLIC_ADDRESS` (like `https://shop.example.com`), `DATA_FOLDER` (the folder that is kept), "
+        "`OWNER_NAME`, `OWNER_CONTACT`, and the site's own settings, such as the login of the administrator.\n"
+        "3. The site starts empty, without the made-up content. It refuses to start while its payments are only practice.\n"
+        "4. A copy of the database is saved every day in `copies/` in that folder, and the last 14 stay. Keep some on another computer. "
+        "`python start.py --back FILE` goes back to one.\n"
     )
 
 
@@ -1252,6 +1330,7 @@ def main():
     parser.add_argument("--start", default="", metavar="FILE:NAME", help='with --project: how it starts, for example "main:app"')
     parser.add_argument("--change", metavar="TEXT", help="with --continue: what is wrong or missing. The Builder changes it first")
     parser.add_argument("--remember", action="store_true", help="with --change: also build every new site with this in mind")
+    parser.add_argument("--ready", action="store_true", help="work until the site is ready for real customers. Uses much more of your Claude plan")
     parser.add_argument("--rounds", type=int, default=2, help="how many rounds to play (default: 2)")
     parser.add_argument("--strong", action="store_true", help="send the stronger hunter, which also plays cheating and hurried people (new, not compared yet)")
     parser.add_argument("--team", action="store_true", help="send four specialists instead of one hunter")
@@ -1274,6 +1353,10 @@ def main():
         parser.error("--browser does not work with --project yet")
     if options.strong and (options.team or options.demo_pages):
         parser.error("--strong is one hunter, so it does not work with --team or --demo-pages")
+    if options.ready and (options.project is not None or options.demo or options.demo_pages or options.demo_prints):
+        parser.error("--ready is only for a site that is built here from your idea")
+    if options.ready and (options.team or options.strong or options.browser):
+        parser.error("--ready chooses the attackers itself")
     hackers = [] if options.demo_pages else list(TEAM if options.team else STRONG if options.strong else HUNTER)
     if options.browser or options.demo_pages:
         hackers.append(BROWSER_TESTER)
@@ -1293,6 +1376,8 @@ def main():
             except (OSError, ValueError):
                 raise Stop(f"{options.site} is not a site folder: it has no readable results.json.")
             state.update(status="running", message="")
+            if options.ready and (state.get("project") or state.get("demo")):
+                raise Stop("--ready is only for a site that is built here from your idea.")
             if change and state.get("project"):
                 raise Stop("The Builder changes only sites that were made here, not your own project.")
             if change:
@@ -1311,11 +1396,13 @@ def main():
 
     if options.remember and change not in read_lessons():
         write_lessons([*read_lessons(), change])
+    if options.ready:
+        state["wants_ready"] = True
     run = (ProjectRun if state.get("project") else Run)(site, state, claude, hackers)
     print(f"Site:   {site}\nReport: {site / 'report.html'}", flush=True)
     code = 1
     try:
-        run.play(options.rounds)
+        run.make_ready() if options.ready else run.play(options.rounds)
         state["status"], code = "finished", 0
     except (Stop, referee.DockerProblem, project.NotPossible) as problem:
         state["status"], state["message"] = "stopped", str(problem)
@@ -1337,7 +1424,7 @@ def main():
     )
     if state["status"] == "stopped":
         print(f"Stopped: {state['message']}")
-        print(f'To go on later: python run.py --continue "{site}"' + (" --team" if options.team else "")
+        print(f'To go on later: python run.py --continue "{site}"' + (" --team" if options.team else "") + (" --ready" if options.ready else "")
               + (" --browser" if BROWSER_TESTER in hackers else ""))  # fmt: skip
     return code
 

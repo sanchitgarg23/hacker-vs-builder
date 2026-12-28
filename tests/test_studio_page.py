@@ -7,6 +7,7 @@ import pytest
 
 import browser
 import design
+import ready
 from test_studio import page, saved  # noqa: F401
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +61,12 @@ def drawn(page, tmp_path):  # noqa: F811
     saved(page.sites, "judged", design=[look, {**look, "look": 2, "thrown_away": True}])
     saved(page.sites, "checked", checks=[{"id": f"check_{n}", "text": f"Mistake {status}", "status": status, "note": "why"} for n, status in enumerate(CHECKS)])
     saved(page.sites, "stopped", status="stopped", message="Docker is not running.", built=False, round=0)
+    for name, result in (("ready", "ok"), ("unready", "bad")):
+        code = ready.code_of(page.sites / "plain")  # these sites have no code yet, so all have the same fingerprint
+        state = {"features": {"a": "pass"}, "findings": [], "tested": code, "quiet": {a: code for a in ready.ATTACKERS}, "checks": [{"text": "x", "status": "holds", "id": "c", "note": ""}]}
+        seen = {**{n: (True, "seen") for n in ready.CHECKS}, "payments": (result == "ok", "only practice"), "headers": (result == "ok" or None, "seen")}
+        saved(page.sites, name, **state, ready=ready.finish(code, seen))
+    saved(page.sites, "changed", **state, ready=ready.finish("older", {n: (True, "") for n in ready.CHECKS}))
     own = {"name": "x", "source": "/a/x", "about": "", "start": "", "left_out": [[".env", "may hold secrets"]], "own_results": {"pass": 2, "fail": 0, "invalid": 1},
            "plan": {"root": ".", "start": "main:app", "env": {}, "routes": []}}  # fmt: skip
     folder = saved(page.sites, "own", project=own)
@@ -76,13 +83,16 @@ def drawn(page, tmp_path):  # noqa: F811
 
 
 def test_every_kind_of_site_is_drawn_completely(drawn):
-    assert drawn["errors"] == [] and len(drawn["seen"]) == 16
+    assert drawn["errors"] == [] and len(drawn["seen"]) == 22
     for name, view in drawn["seen"].items():
         assert view["error"] == "", name
         assert view["wide"] <= 0, name
         assert name.startswith(" ") or "What happened" in view["text"] and "False alarms" in view["text"], name
     text = {name.split()[0]: view["text"] for name, view in drawn["seen"].items() if not name.startswith(" ")}
     assert "How it looks" not in text["plain"] and "60" in text["judged"] and "Larger text" in text["judged"]
+    assert "22 of 22 checks pass" in text["ready"] and "Not ready yet" not in text["ready"] and "Go on until" not in text["ready"]
+    assert "Not ready yet" in text["unready"] and "What needs a decision from you" in text["unready"] and "Go on until it is ready" in text["unready"]
+    assert "Not known any more" in text["changed"] and "Not checked yet" in text["plain"] and "real customers" not in text["own"].split("Everything runs")[0]
     assert "+new = 1" in text["own"] and "may hold secrets" in text["own"] and "Put the repairs into my project" in text["own"]
     assert all(tag in text["checked"] for tag in CHECKS.values()) and "Bugs you found before" not in text["plain"]
     assert "An invented card number" in drawn["seen"][" 375"]["text"]

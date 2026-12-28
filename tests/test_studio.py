@@ -259,3 +259,11 @@ def test_the_files_of_a_site_are_a_complete_project(page, monkeypatch):
     finally:
         site.terminate()
         site.wait(10)
+
+
+def test_only_a_site_from_an_idea_can_be_made_ready(page):
+    saved(page.sites, "practice", demo=True)
+    saved(page.sites, "own", project={"name": "x"})
+    for wish in ({"demo": True}, {"site": "practice"}, {"site": "own"}):
+        assert page.post("/api/start", json={**wish, "ready": True}).status_code == 409, wish
+    assert page.get("/api/state").json()["job"] is None

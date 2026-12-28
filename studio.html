@@ -55,6 +55,9 @@ textarea { min-height: 112px; resize: vertical; display: block; }
 textarea:focus, input:focus, select:focus { border-color: var(--blue); outline: 2px solid var(--blue); outline-offset: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
 .chips button { font-size: 14px; font-weight: 500; border: 1px solid var(--line); padding: 0 12px; border-radius: 22px; }
+.customers { border: 2px solid var(--line); border-radius: 6px; padding: 20px; margin: 24px 0; display: grid; gap: 12px; justify-items: start; } .customers h3 { margin-top: 8px; } .customers details { width: 100%; }
+.verdict { font-size: 18px; } .verdict b { font-size: 22px; margin-right: 6px; } .verdict.yes b { color: var(--blue-text); } .verdict.no b { color: var(--red-text); }
+.ready-list { list-style: none; margin: 0; padding: 0; width: 100%; } .ready-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .ready-list p { grid-column: 1 / -1; color: var(--soft); font-size: 15px; overflow-wrap: anywhere; }
 details.more { border-top: 1px solid var(--line); margin-bottom: 14px; }
 details.more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 details > summary::before { content: "+"; width: 1.2em; font-weight: 700; flex: none; }
@@ -206,7 +209,8 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
         <label class="top" for="idea">What website do you want?</label>
         <textarea id="idea" maxlength="6000" placeholder="A booking site for a small yoga studio. Members book classes, and each class has 12 places."></textarea>
         <div class="chips" id="chips" role="group" aria-label="Example ideas"></div>
-        <details class="more"><summary>Options</summary>
+        <div class="option"><input type="checkbox" id="ready" checked><label for="ready">Make it ready for real customers<small>It goes on until 22 checks pass and three different attackers find nothing. This can take hours and uses much more of your Claude plan. If the limit runs out, you can go on later.</small></label></div>
+        <details class="more" id="options"><summary>Options for a quick build</summary>
           <div class="option"><label for="rounds">Rounds of attack<small>More rounds find more, and use more of your Claude plan.</small></label>
             <select id="rounds"><option>1</option><option selected>2</option><option>3</option></select></div>
           <div class="option"><input type="checkbox" id="browser"><label for="browser">Also test it like a customer<small>A second agent uses the page in a real browser, on desktop and phone.</small></label></div>
@@ -282,6 +286,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
     <div class="option"><input type="checkbox" id="is-bug"><label for="is-bug">This is a bug: test for it in every attack<small>It joins the bugs you found yourself on the start page.</small></label></div>
     <div class="go"><button class="main" id="improve">Improve the site</button><span class="soft">Your saved data in the site stays.</span></div>
   </form>
+  <section id="customers" class="customers" hidden></section>
   <dl class="score" id="score"></dl>
   <div class="two">
     <div>
@@ -300,7 +305,7 @@ footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: 14px
   <div class="block"></div>
 </div></main>
 
-<footer class="band"><div class="in">Everything runs on this computer. The sites are for learning, not for real customers, and finding no bugs does not prove that a site is safe.</div></footer>
+<footer class="band"><div class="in">Everything runs on this computer. Open a site for real customers only if its page says "Ready". Even then, no test can prove that there is no bug left.</div></footer>
 
 <script>
 {
@@ -377,8 +382,10 @@ $("start").onsubmit = e => {
   e.preventDefault();
   const idea = $("idea").value.trim();
   if (!idea) { $("start-error").textContent = "Write your idea first, or pick an example."; $("idea").focus(); return; }
-  begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked, strong: $("strong").checked }, "start-error");
+  begin({ idea, rounds: +$("rounds").value, browser: $("browser").checked, team: $("team").checked, strong: $("strong").checked, ready: $("ready").checked }, "start-error");
 };
+$("ready").onchange = () => { $("options").hidden = $("ready").checked; };
+$("ready").onchange();
 $("own").onsubmit = e => {
   e.preventDefault();
   const project = $("own-folder").value.trim(), error = text => { $("own-error").textContent = text; };
@@ -439,8 +446,8 @@ function drawHome() {
 
 /* ---------- One run ---------- */
 const stepOf = text =>
-  /Builder is|Copying your project|Starting your project|Your project starts|your project's own tests|site is not ready|site is built|Referee is testing the site|site is changed|[Dd]esign|pictures could not/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
-  : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs/.test(text) ? 4 : null;
+  /Builder is|Builder could not repair|if customers could use|^(Not r|R)eady: |Copying your project|Starting your project|Your project starts|your project's own tests|site is not ready|site is built|Referee is testing the site|site is changed|[Dd]esign|pictures could not/.test(text) ? 0 : /Looking for problems|Round \d+ starts/.test(text) ? 1 : /Referee is testing/.test(text) ? 2
+  : /^(\[.*\] )?(Judge|The judge)/.test(text) ? 3 : /Fixer|Repair|No new real bugs|This version was not clean/.test(text) ? 4 : null;
 
 function drawRun() {
   const live = run.status === "running", busy = !!all.job?.alive, job = live ? all.job : null, stopping = job?.stopping;
@@ -458,7 +465,7 @@ function drawRun() {
       else if (run.built && !run.own) parts.push(el("button", { className: "main", textContent: "Open the site", onclick: openSite }));
       if (run.built) parts.push(el("button", { textContent: "Show the files", onclick: () => act("/api/files", { site: run.site }) }));
       if (run.status !== "elsewhere") parts.push(el("button", { textContent: run.built ? "Attack it again" : run.own ? "Try again" : "Try to build again", disabled: busy, title: busy ? "Another run is still going" : "",
-        onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2, strong: sentStrong() }, "r-error") }));
+        onclick: () => begin({ site: run.site, rounds: run.built ? 1 : 2, strong: sentStrong(), ready: !run.built && run.wants_ready }, "r-error") }));
     }
     $("r-actions").replaceChildren(...parts);
   });
@@ -490,6 +497,9 @@ function drawRun() {
 
   $("wish").hidden = run.own || live || run.status === "elsewhere" || !run.built;
   $("improve").disabled = busy; $("improve").textContent = busy ? "Another run is still going" : "Improve the site";
+
+  $("customers").hidden = run.own || run.demo || !run.built;
+  draw("customers", [run.site, run.customers, live, busy, run.status], () => $("customers").replaceChildren(...customersOf(live, busy)));
 
   $("promises").hidden = !run.needs && !run.changes.length;
   draw("promises", [run.site, run.needs, run.changes], () => {
@@ -582,6 +592,24 @@ function drawRun() {
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }
 $("to-settings").onclick = () => $("settings").querySelector("input").focus();
+/* ---------- Is it ready for real customers? ---------- */
+function customersOf(live, busy) {
+  const c = run.customers, go = el("button", { className: c ? "" : "main", disabled: live || busy || run.status === "elsewhere", textContent: live ? "The agents are working" : busy ? "Another run is still going" : c ? "Go on until it is ready" : "Make it ready for customers",
+    onclick: () => begin({ site: run.site, ready: true }, "r-error") });
+  const costs = el("p", { className: "soft", textContent: "This repairs what fails and attacks until three different attackers find nothing in the same version. It can take hours and uses much of your Claude plan." });
+  if (!c) return [el("h2", { textContent: "Is it ready for real customers?" }), el("p", { textContent: "Not checked yet, so do not open it for customers." }), costs, go];
+  const good = c.checks.filter(k => k.result === "ok"), yours = c.checks.filter(k => k.result !== "ok" && k.who === "owner"), rest = c.checks.filter(k => k.result !== "ok" && k.who !== "owner");
+  const row = k => el("li", { className: k.result }, el("b", { textContent: k.title }), el("span", { className: "tag " + ({ ok: "fixed", bad: "open" }[k.result] || ""), textContent: { ok: "Passed", bad: "Failed", unknown: "Not proven" }[k.result] }), el("p", { textContent: k.seen }));
+  const list = (title, items) => items.length ? [el("h3", { textContent: title }), el("ul", { className: "ready-list" }, ...items.map(row))] : [];
+  return [el("h2", { textContent: "Is it ready for real customers?" }),
+    el("p", { className: "verdict " + (c.ready ? "yes" : "no") }, el("b", { textContent: c.ready ? "Ready" : c.old ? "Not known any more" : "Not ready yet" }),
+      ` ${c.old ? "The site changed after this check." : `${good.length} of ${c.checks.length} checks pass.`} Checked ${when(c.when)}.`),
+    ...list("What is still missing", rest), ...list("What needs a decision from you", yours),
+    good.length ? el("details", { className: "bug" }, el("summary", {}, el("b", { textContent: `${good.length} checks passed` })), el("ul", { className: "ready-list" }, ...good.map(row))) : null,
+    el("h3", { textContent: c.ready ? "Before you open it" : "Later, before you open it" }), el("ul", { className: "plain-list" }, ...c.steps.map(t => el("li", { textContent: t }))),
+    el("p", { className: "soft", textContent: "\"Ready\" means that it resisted everything tried here. It lowers the risk a lot, but nobody can promise that no bug is left." }),
+    ...(c.ready && !c.old || !rest.length && !c.old ? [] : [costs, go])].filter(Boolean);
+}
 /* ---------- The bugs that the owner found ---------- */
 const sentStrong = () => run.agents.filter(a => HUNTERS.includes(a.agent)).at(-1)?.agent === "hunter-v6";
 const CHECKED = { holds: ["Not here", "Its test passes on this site."], fixed: ["Repaired here", ""], broken: ["Found here", "See it in the list above."], "not here": ["Does not apply", ""], waiting: ["Not checked yet", "The next attack checks it."], unclear: ["Not proven", "The next attack tries again."] };
