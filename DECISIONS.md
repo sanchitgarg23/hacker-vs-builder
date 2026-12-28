@@ -204,3 +204,17 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Known limits, before any result:** Claude wrote both hunters, the shops and the mistakes. Most mistakes are of the kind that the stronger hunter is told to look for, so this test favours it. It has seen the market once before, in its first try, but keeps no memory. Its instructions did not change after that try.
 - **Repaired after the runs, before any score was seen:** the scoring step stopped with an error, because it did not give the judge the output of each test. Only that was repaired, and test results are now kept in a file. The hunters, the shops, the rule and the counting are the same. The 8 searches were not repeated. The first fingerprint is in the commit "Prepare the comparison of the two hunters".
 - **Result: a tie, so the normal hunter stays the default.** Both found 23 of 24. The stronger one is an option on the page and with `--strong`.
+
+## Ready for real customers, 2026-12-28
+
+- **The owner asked for it:** sites for real customers, and "no bugs found" must mean that a site is safe to use. The second part cannot be promised by anybody. What can be done is to make "found nothing" worth much more, and to say exactly what was tried.
+- **One answer from 22 checks.** All must pass. A check that could not run, or an answer about an older version, counts as not passed.
+- **Three attackers must find nothing in the same version:** the Hunter, the stronger Hunter and the Browser Tester. Two of them tied with 23 of 24, but each missed a different mistake, so together they see more than one of them twice. Any repair changes the version, and all three start again. 9 rounds at most, so a site that never gets quiet is "not ready".
+- **Plain code does what plain code can do.** `ready_files/probe.py` opens the site in the sealed container and tries the rest. Its checks were tested on a clean small site, which must pass, and on 3 broken copies with 10 mistakes, each of which must be found by its own check and nothing else may fail.
+- **Protection is supplied, not written by an agent.** `guard.py` goes around every site: request limits, a size limit, safe headers, only the right address, only HTTPS, daily copies of the database. No agent can weaken it.
+- **Open for everybody means a new, empty database** (`data/live.db`), so test accounts and made-up reviews never reach customers.
+- **A site with practice cards refuses to open for everybody,** because the test card would buy everything for free. Real payments need a payment company, and only the owner can choose one and sign up.
+- **The page has the tick on by default** for a new site, because that is what the owner asked for. It says that it takes long and uses much of the plan.
+- **Hosting is not done here.** The README of each site says what a host needs. Nothing is published.
+- **The packages are checked against the public OSV list.** Only their public names and versions are sent. Without internet the check is "not proven".
+- **No existing agent file changed, and the three benchmark fingerprints still match.** The rules for the Builder grew in `run.py`.

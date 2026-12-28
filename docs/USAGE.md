@@ -48,6 +48,10 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **The stronger Hunter.** Tick "Send the stronger Hunter" to send a hunter that also plays rushed and cheating people: two buyers of the last item at the same moment, a seller who changes the price after the sale, a customer who wants the money back twice. In a comparison both hunters found 23 of 24 hidden mistakes, so the normal one stays the default. To see the comparison again: `evidence/strong/comparison.json`.
 
+**Make it ready for real customers.** Leave the tick on when you build a site, or press "Make it ready for customers" on a finished one. A program opens the site the way a host would and tries to break it: thousands of bad requests, password guessing, 40 people at once, a sudden stop, a look for passwords in the database. The Builder repairs what fails. Then three attackers search: the Hunter, the stronger Hunter and the Browser Tester. All three must find nothing in the same version, so after any repair they all start again, 9 rounds at most. The page then says "Ready" or "Not ready yet", with every check and the reason. A check that could not run does not count as passed, and any later change of the site makes the answer old. It can take hours and uses much of your Claude plan. If the limit runs out, press the button again later. To run only the checks, without AI: `.venv/bin/python ready.py sites/SITE_FOLDER`.
+
+**Practice payments never open.** The cards of the sites are practice cards, so anybody could buy without paying. Such a site is never "Ready", and its `start.py` refuses to open it for everybody. A site without payments can pass.
+
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 
 **Google login.** Every new site has the button. It works after you did this once:
@@ -74,6 +78,12 @@ Play more rounds on a site, or go on after a stop:
 
 ```bash
 .venv/bin/python run.py --continue sites/SITE_FOLDER
+```
+
+Work until a site is ready for real customers:
+
+```bash
+.venv/bin/python run.py --ready --continue sites/SITE_FOLDER
 ```
 
 Change a finished site, and remember it for new ones:
@@ -222,7 +232,7 @@ Do not open `benchmark/answers/` or `benchmark/hard/answers/` if you want to loo
 
 ## Good to know
 
-- Generated sites are for learning and trying ideas. They are not ready for real customers.
+- Open a site for real customers only if its page says "Ready", and do the steps that the page lists first. "Ready" means that it resisted everything that was tried. It does not prove that no bug is left.
 - Agents have file tools only, and each works in a temporary copy of the site.
 - If your Claude usage limit runs out, the run stops, saves its state and prints the command to go on later.
 - If extra usage is turned on in your Claude account, long runs may use it.

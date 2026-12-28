@@ -141,14 +141,17 @@ def from_attacks(state, code):
     features, findings, quiet = state.get("features", {}), state.get("findings", []), state.get("quiet", {})
     bad = [name for name, result in features.items() if result != "pass"]
     waiting = [f["title"] for f in findings if f["status"] in ("open", "proven", "new")]
-    own = [c["text"] for c in state.get("checks", []) if c["status"] not in ("holds", "fixed", "not here")]
+    checks = state.get("checks", [])
+    here = [c["text"] for c in checks if c["status"] == "broken"]
+    unsure = [c["text"] for c in checks if c["status"] not in ("holds", "fixed", "not here", "broken")]
     same = state.get("tested") == code
     seen = {
         "tests": (None, "The tests have not run on this version yet.") if not features or not same
         else (not bad, "Not passing: " + ", ".join(bad) if bad else f"All {len(features)} test files pass."),
         "bugs": (not waiting, "Still open: " + "; ".join(waiting) if waiting else "Every bug that was proven is repaired."),
-        "yours": (None if not state.get("checks") else not own,
-                  "Not proven: " + "; ".join(own) if own else "Each one has a test that passes, or does not apply here." if state.get("checks") else "They have not been checked here yet."),
+        "yours": (False, "Found here: " + " ".join(here)) if here
+        else (None, "Not proven yet: " + " ".join(unsure) if unsure else "They have not been checked here yet.") if unsure or not checks
+        else (True, "Each one has a test that passes, or does not apply here."),
     }  # fmt: skip
     for name in ATTACKERS:
         done = quiet.get(name)

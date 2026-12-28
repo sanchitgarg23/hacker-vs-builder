@@ -76,6 +76,11 @@ def test_only_a_complete_result_for_this_exact_version_is_ready():
         assert not ready.finish("now", {k: v for k, v in all_seen(state_for("now"), "now").items() if k != name})["ready"]
 
 
+def test_a_bug_of_the_owner_fails_only_if_it_is_really_there():
+    for status, expected in (("holds", True), ("fixed", True), ("not here", True), ("waiting", None), ("unclear", None), ("broken", False)):
+        assert ready.from_attacks({"checks": [{"text": "x", "status": status}]}, "now")["yours"][0] is expected
+
+
 def test_every_change_of_the_code_makes_the_result_old(tmp_path):
     site = tmp_path / "site"
     shutil.copytree(GOOD, site)
