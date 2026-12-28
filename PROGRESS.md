@@ -246,3 +246,13 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [ ] **Its payments are only practice.** This needs a payment company, which only the owner can choose and sign up with.
 
 **Next:** when the Claude limit is back, press "Go on until it is ready" on the marketplace's page, or run `python run.py --ready --continue sites/SITE_FOLDER`. A copy of the marketplace from before this run is in `sites/backups/market-before-ready`. Committed on this Mac, not pushed.
+
+# Razorpay, 2026-12-28
+
+- [x] `site_parts/real_payments.py`: real payments through Razorpay's own page, for every shop. 15 tests against a pretend Razorpay; 7 mistakes put in on purpose were all caught
+- [x] All tests pass: 239 of 239; all 3 benchmark fingerprints match
+- [x] The marketplace is connected by the Builder (2 tries). Its payment code was read by hand afterwards, and nothing wrong was found
+- [ ] **Never tried with the real Razorpay.** This needs the owner's test keys, typed in under "Site settings". Then one purchase with the card 4100 2800 0000 1007
+- [ ] Paying other sellers their share (Razorpay Route) is not built
+
+**Next:** the run that attacks the connected marketplace was going when this was written; its log is on the marketplace's page. If it stopped, press "Go on until it is ready". A copy from before Razorpay is in `sites/backups/market-before-razorpay`.

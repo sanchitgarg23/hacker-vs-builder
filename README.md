@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 222 pass |
+| Automated tests of the project itself | 239 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
