@@ -1,0 +1,372 @@
+{
+ "ready": {
+  "code": "73a61b9061ddc2a6",
+  "when": "2026-12-29T00:12:54",
+  "checks": [
+   {
+    "name": "starts",
+    "title": "It opens the way a host would open it",
+    "who": "builder",
+    "result": "ok",
+    "seen": "It starts the way a host would start it."
+   },
+   {
+    "name": "tests",
+    "title": "Everything it promises still works",
+    "who": "attack",
+    "result": "ok",
+    "seen": "All 10 test files pass."
+   },
+   {
+    "name": "bugs",
+    "title": "No known bug is left",
+    "who": "attack",
+    "result": "ok",
+    "seen": "Every bug that was proven is repaired."
+   },
+   {
+    "name": "yours",
+    "title": "None of the bugs you found yourself",
+    "who": "attack",
+    "result": "ok",
+    "seen": "Each one has a test that passes, or does not apply here."
+   },
+   {
+    "name": "hunter",
+    "title": "The Hunter found nothing in this exact version",
+    "who": "attack",
+    "result": "ok",
+    "seen": "It searched the whole site and found no real bug."
+   },
+   {
+    "name": "hunter-v6",
+    "title": "The stronger Hunter found nothing in this exact version",
+    "who": "attack",
+    "result": "ok",
+    "seen": "It searched the whole site and found no real bug."
+   },
+   {
+    "name": "browser-tester",
+    "title": "The Browser Tester found nothing in this exact version",
+    "who": "attack",
+    "result": "ok",
+    "seen": "It searched the whole site and found no real bug."
+   },
+   {
+    "name": "bad_input",
+    "title": "Bad input does not crash it",
+    "who": "builder",
+    "result": "ok",
+    "seen": "7188 bad requests to 88 addresses, and no crash."
+   },
+   {
+    "name": "login_needed",
+    "title": "Private pages refuse ended and invented logins",
+    "who": "builder",
+    "result": "ok",
+    "seen": "74 of 88 addresses need a login and refuse ended and invented ones."
+   },
+   {
+    "name": "guessing",
+    "title": "Passwords cannot be guessed by trying",
+    "who": "builder",
+    "result": "ok",
+    "seen": "Guessing one account stops after 5 tries, and one visitor after 30."
+   },
+   {
+    "name": "passwords",
+    "title": "A stolen database shows no passwords or logins",
+    "who": "builder",
+    "result": "ok",
+    "seen": "The database holds no password and no login token that a thief could use."
+   },
+   {
+    "name": "headers",
+    "title": "The browser is told to block foreign scripts",
+    "who": "maker",
+    "result": "ok",
+    "seen": "All safe headers are there."
+   },
+   {
+    "name": "closed",
+    "title": "Code, data and technical pages are closed",
+    "who": "builder",
+    "result": "ok",
+    "seen": "Code, data and the technical pages are closed, and only HTTPS works."
+   },
+   {
+    "name": "too_big",
+    "title": "Huge requests are refused",
+    "who": "maker",
+    "result": "ok",
+    "seen": "A request of 50 MB gets 413."
+   },
+   {
+    "name": "many",
+    "title": "40 people can use it at the same moment",
+    "who": "builder",
+    "result": "ok",
+    "seen": "40 people at the same moment, 3991 views in 8 seconds, 95 of 100 within 0.22 seconds."
+   },
+   {
+    "name": "crash",
+    "title": "Nothing is lost when it stops suddenly",
+    "who": "builder",
+    "result": "ok",
+    "seen": "The site was cut off while people signed up. 0 of the last 25 are lost, and the database is whole."
+   },
+   {
+    "name": "copies",
+    "title": "The database is copied every day and can be put back",
+    "who": "maker",
+    "result": "ok",
+    "seen": "A copy is saved by itself, and going back to a copy works."
+   },
+   {
+    "name": "made_up",
+    "title": "It opens without made-up products, people or reviews",
+    "who": "builder",
+    "result": "ok",
+    "seen": "It opens without made-up products, people or reviews."
+   },
+   {
+    "name": "owner",
+    "title": "It says who runs it, with privacy, terms and contact",
+    "who": "builder",
+    "result": "ok",
+    "seen": "It has pages for privacy, terms and contact, and shows who runs it."
+   },
+   {
+    "name": "secrets",
+    "title": "No secret keys in the code",
+    "who": "builder",
+    "result": "ok",
+    "seen": "None were found."
+   },
+   {
+    "name": "packages",
+    "title": "No known security holes in the packages it uses",
+    "who": "maker",
+    "result": "ok",
+    "seen": "25 packages, none with a known hole today."
+   },
+   {
+    "name": "payments",
+    "title": "Payments are real, or it takes none",
+    "who": "owner",
+    "result": "unknown",
+    "seen": "Razorpay is connected, but never tried with Razorpay itself. Put your test keys (they begin with rzp_test_) into Site settings, open the site and buy something once. Test mode moves no real money."
+   }
+  ],
+  "ready": false,
+  "steps": [
+   "Fill in your name and contact, and the login of the administrator, under Site settings and later at your host.",
+   "Put it on a host that adds HTTPS, and set PUBLIC_ADDRESS there to your address.",
+   "If it takes payments: get your Razorpay account approved for live payments, and set the live keys at your host, not here.",
+   "If other people sell on it: all money goes to your Razorpay account. Paying sellers their share needs Razorpay Route, where each seller is checked. That is not built in.",
+   "Read the privacy and terms pages yourself. AI wrote them, and the law where you live decides what they must say.",
+   "Keep some copies of the database on another computer. The daily copies lie next to the site.",
+   "If it holds money, health data or anything about children, pay a security tester to look at it first."
+  ]
+ },
+ "found": [
+  {
+   "round": 12,
+   "agent": "browser-tester",
+   "title": "After a sale, the seller's open product form refuses every further \"Save\", although it says \"save again\".",
+   "status": "fixed",
+   "reason": "After the 409 the open form keeps sending the old expected_stock (p.stock is never refreshed), so 'Check the number and save again' can never work, and the seller must reload and lose the edits. Refusing the first save is promised, but the retry the site itself asks for must succeed; the test accepts any repair that allows this."
+  },
+  {
+   "round": 12,
+   "agent": "browser-tester",
+   "title": "When stock falls below what is in the cart, the cart shows one quantity but charges another.",
+   "status": "fixed",
+   "reason": "quantity() silently clamps the box to the remaining stock while the line sum and 'To pay' still use the old quantity, so the buyer sees 2 kites for the price of 5 and cannot simply accept the 2 shown. Checkout is blocked, so nobody is really overcharged, but the cart shows a wrong total; the test accepts keeping 5, lowering to 2 or not counting the line."
+  },
+  {
+   "round": 12,
+   "agent": "browser-tester",
+   "title": "Forms sent empty answer with a programmer's message such as \"email: String should have at least 1 character\".",
+   "status": "fixed",
+   "reason": "The login form is sent without any check for empty fields, and the server's raw validation text ('email: String should have at least 1 character') is shown to the customer instead of what to fill in. It is small, but it is on a main form and the owner asked for a professional user experience; the test only forbids the raw text and demands no particular wording."
+  },
+  {
+   "round": 13,
+   "agent": "hunter",
+   "title": "The seller's CSV export does not mark orders for which no real money was paid.",
+   "status": "fixed",
+   "reason": "The site promises that practice orders are marked and cannot be sent once real money is taken, but orders_csv never reads the order's money kind and lists them as 'placed' with an amount under 'Paid after discount'. A stall that packs from this file sends goods nobody paid for; the test accepts leaving the order out, changing the row or any clear mark."
+  },
+  {
+   "round": 13,
+   "agent": "hunter",
+   "title": "Reviews from practice purchases still count in the star rating once real money is taken.",
+   "status": "fixed",
+   "reason": "The site promises in plain words that practice reviews do not count once real money is taken, but the rating subqueries in CARD and shop_query only leave out hidden reviews, while the sold numbers beside them do filter by money kind. Real buyers are misled by stars from purchases nobody paid for."
+  },
+  {
+   "round": 13,
+   "agent": "hunter",
+   "title": "A discount code used in a practice purchase stays used up once real money is taken.",
+   "status": "fixed",
+   "reason": "check_code counts code_uses from practice payments, so a buyer who only tried the market is refused the discount on the first real purchase, and practice purchases also eat up the code's total uses. This breaks the promise that practice sales do not count, and it has its own cause in app/payments.py."
+  },
+  {
+   "round": 13,
+   "agent": "hunter",
+   "title": "A review rewritten after a real purchase stays marked as coming from a practice purchase.",
+   "status": "fixed",
+   "reason": "write_review looks up the new real order but does not store it when it updates an existing review, so a really paying buyer's rewritten review is wrongly shown as 'From a practice purchase'. The cause is the UPDATE in write_review, not the rating queries of r13_hunter_2, so repairing that one would not fix this."
+  },
+  {
+   "round": 14,
+   "agent": "hunter-v6",
+   "title": "After returning one of two units, a buyer can cancel the other stall's order and keep the discount on the unit left.",
+   "status": "fixed",
+   "reason": "The site's rules say the discount of the kept orders ends when they fall below the code's minimum. Here the kept order (1000) is below 2000, but lost_discount() skips the whole item line because one unit was returned, so the unit the buyer keeps stays half price at the stall's cost. Cancelling first and returning afterwards refunds 500 instead of 750, so the result wrongly depends on the order of the clicks. The test would pass on a correct repair."
+  },
+  {
+   "round": 14,
+   "agent": "hunter-v6",
+   "title": "Returned goods still count towards a discount code's minimum when the buyer cancels another stall's order.",
+   "status": "false_alarm",
+   "reason": "The published rule compares the orders the buyer keeps with the minimum, and the kept order (2000) reaches it. An accepted return simply gives back what was paid for the item and never ends a discount. Cancelling first, which is allowed at 2000, and returning afterwards also refunds exactly 1000, so the site is consistent and the buyer gains nothing extra; the test asks for a stricter rule about returns that nobody promised."
+  },
+  {
+   "round": 15,
+   "agent": "browser-tester",
+   "title": "A product that a seller removes cannot be brought back once the short \"Undo\" message is gone.",
+   "status": "fixed",
+   "reason": "The site promises that sellers can remove products and bring them back, but the seller's list only returns active products and has no filter for removed ones, so the restore route is reachable only from the passing Undo message. After one unconfirmed click on Remove, a seller who misses it loses the listing with its photos and reviews; the test accepts any reasonable list, filter link or button as a repair."
+  },
+  {
+   "round": 15,
+   "agent": "browser-tester",
+   "title": "On a phone the labels of the seller's sales chart are about 5 pixels tall and cannot be read.",
+   "status": "fixed",
+   "reason": "The chart is a 920-unit wide drawing with 12-unit text squeezed into a phone's width, so amounts and dates are about 5 px tall, and the exact values are only in hover titles that a touch screen does not show. Sellers on a phone cannot read the promised chart; the test's limit of 8 px is lenient and a repaired chart passes it."
+  },
+  {
+   "round": 15,
+   "agent": "browser-tester",
+   "title": "On a phone a long word in a product or stall name is not wrapped and makes buyers' pages too wide.",
+   "status": "fixed",
+   "reason": "The stall heading in the cart is a flex item that cannot shrink below its longest word, so an accepted 37-letter stall name (the limit is 40) makes the buyer's cart 414 px wide on a 390 px phone and it slides sideways. The harm is small, but long compound names are plausible, one seller's name spoils the buyer's cart page, and ordinary word wrapping makes the test pass."
+  }
+ ],
+ "searches": [
+  {
+   "agent": "browser-tester",
+   "round": 12,
+   "ok": true,
+   "stop": null,
+   "seconds": 743
+  },
+  {
+   "agent": "judge",
+   "round": 12,
+   "ok": true,
+   "stop": null,
+   "seconds": 33
+  },
+  {
+   "agent": "fixer",
+   "round": 12,
+   "ok": true,
+   "stop": null,
+   "seconds": 87
+  },
+  {
+   "agent": "hunter",
+   "round": 13,
+   "ok": true,
+   "stop": null,
+   "seconds": 180
+  },
+  {
+   "agent": "judge",
+   "round": 13,
+   "ok": true,
+   "stop": null,
+   "seconds": 29
+  },
+  {
+   "agent": "fixer",
+   "round": 13,
+   "ok": true,
+   "stop": null,
+   "seconds": 97
+  },
+  {
+   "agent": "hunter-v6",
+   "round": 14,
+   "ok": true,
+   "stop": null,
+   "seconds": 217
+  },
+  {
+   "agent": "judge",
+   "round": 14,
+   "ok": true,
+   "stop": null,
+   "seconds": 39
+  },
+  {
+   "agent": "fixer",
+   "round": 14,
+   "ok": true,
+   "stop": null,
+   "seconds": 57
+  },
+  {
+   "agent": "browser-tester",
+   "round": 15,
+   "ok": true,
+   "stop": null,
+   "seconds": 762
+  },
+  {
+   "agent": "judge",
+   "round": 15,
+   "ok": true,
+   "stop": null,
+   "seconds": 32
+  },
+  {
+   "agent": "fixer",
+   "round": 15,
+   "ok": true,
+   "stop": null,
+   "seconds": 116
+  },
+  {
+   "agent": "hunter",
+   "round": 16,
+   "ok": true,
+   "stop": null,
+   "seconds": 257
+  },
+  {
+   "agent": "hunter-v6",
+   "round": 17,
+   "ok": false,
+   "stop": "Claude usage limit reached: You've hit your 5-hour limit · resets 12:10am (Asia/Calcutta)",
+   "seconds": 265
+  },
+  {
+   "agent": "browser-tester",
+   "round": 18,
+   "ok": true,
+   "stop": null,
+   "seconds": 636
+  },
+  {
+   "agent": "hunter-v6",
+   "round": 19,
+   "ok": true,
+   "stop": null,
+   "seconds": 216
+  }
+ ]
+}

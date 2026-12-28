@@ -254,7 +254,9 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - [x] The marketplace is connected by the Builder (2 tries). Its payment code was read by hand afterwards and looked right, **but that reading missed 4 bugs**, which the Hunter found in round 13: practice orders not marked in the seller's CSV file, practice reviews counting in the stars, a discount code used up by a practice purchase, and a rewritten review keeping its practice mark. All 4 are fixed
 - [x] Rounds 12 to 16: 11 new bugs proven and fixed (Browser Tester 6, Hunter 4, stronger Hunter 1), and 1 false alarm. The Hunter then found nothing in the newest version. 28 bugs proven and fixed since the site was built
 - [ ] Round 17 stopped at 20:39 on 2026-12-28 because the Claude limit was used up, so it has no result. The run was started again at 00:12 on 2026-12-29
+- [x] Rounds 18 and 19: the Browser Tester and the stronger Hunter found nothing. So all 3 attackers found nothing in the same version, `73a61b9061ddc2a6`. **21 of 22 checks pass.** Saved in `evidence/ready/marketplace-razorpay.json`
+- [x] Opened in the browser afterwards: the marketplace shows rupees and runs with practice payments, and its settings have the Razorpay fields and the help
 - [ ] **Never tried with the real Razorpay.** This needs the owner's test keys, typed in under "Site settings". Then one purchase with the card 4100 2800 0000 1007
 - [ ] Paying other sellers their share (Razorpay Route) is not built
 
-**Next:** the run that attacks the connected marketplace is going again; its log is on the marketplace's page. If it stopped, press "Go on until it is ready". A copy from before Razorpay is in `sites/backups/market-before-razorpay`.
+**Next:** only the owner can do it. Put the Razorpay test keys under "Site settings" on the marketplace's page, open the site and buy something once. Then press "Go on until it is ready", which checks again. Any change to the site's code makes all three attackers search again. A copy from before Razorpay is in `sites/backups/market-before-razorpay`.
