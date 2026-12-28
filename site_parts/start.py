@@ -55,6 +55,9 @@ def serve(port, practice_is_ok=False):
     if address and guard.practice_payments(HERE / "app") and not practice_is_ok:
         sys.exit("Not opened: the payments of this site are only practice, so anybody could buy without paying. "
                  "Add a real payment company first.")  # fmt: skip
+    if address and guard.payments(HERE / "app") == "razorpay" and not practice_is_ok:
+        if not os.environ.get("RAZORPAY_KEY_ID", "").startswith("rzp_live_") or not os.environ.get("RAZORPAY_KEY_SECRET"):
+            sys.exit("Not opened: this shop needs your Razorpay live keys, RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.")
     if address:
         os.environ.setdefault("SAMPLE_DATA", "off")
     from app.main import create_app

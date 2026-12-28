@@ -587,7 +587,14 @@ function drawRun() {
       step("Create a client of the type ", el("b", { textContent: "Web application" }), "."),
       step("Under authorized redirect URIs, add ", code("http://localhost:8000/auth/google/callback"), "."),
       step("Copy the client ID and the client secret into the two Google fields here. You do this once: all your sites use them."))) : "";
-    $("settings").replaceChildren(el("h2", { textContent: run.own ? "Test values" : "Site settings" }), el("p", { className: "soft", textContent: run.own ? "Your project reads these from outside. In the test they have made-up or example values. If it needs a certain value to work, type a test value here, never a real one." : "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), help, form);
+    const pay = !run.own && run.settings.some(s => s.name.startsWith("RAZORPAY_"));
+    const payHelp = pay ? el("details", {}, el("summary", { textContent: "How to try Razorpay without real money" }), el("ol", { className: "steps" },
+      step("Sign up at ", link("https://dashboard.razorpay.com/signup", "Razorpay"), " and switch the dashboard to ", el("b", { textContent: "Test Mode" }), "."),
+      step("Under Account & Settings, API Keys, make a key. It begins with ", code("rzp_test_"), "."),
+      step("Copy the key ID and the key secret into the two Razorpay fields here and save."),
+      step("Open the site and buy something. For the card, use ", code("4100 2800 0000 1007"), ", any future date and any 3 digits. No real money moves."),
+      step("Keep the live keys away from here. They belong only at your host."))) : "";
+    $("settings").replaceChildren(el("h2", { textContent: run.own ? "Test values" : "Site settings" }), el("p", { className: "soft", textContent: run.own ? "Your project reads these from outside. In the test they have made-up or example values. If it needs a certain value to work, type a test value here, never a real one." : "This site reads these from outside, for example the owner's login. They are saved only on this computer. Do not use a real password." }), help, payHelp, form);
   });
   document.title = live ? "Working… Hacker vs Builder" : `${short(run.idea)} – Hacker vs Builder`;
 }

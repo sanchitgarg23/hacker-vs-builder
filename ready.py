@@ -20,6 +20,10 @@ import project
 import referee
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "site_parts"))
+import guard  # noqa: E402
+import real_payments  # noqa: E402
+
 PARTS = [HERE / "site_parts/guard.py", HERE / "site_parts/start.py"]
 PROBE = HERE / "ready_files/probe.py"
 ATTACKERS = ["hunter", "hunter-v6", "browser-tester"]  # each must find nothing in the site exactly as it is now
@@ -55,6 +59,8 @@ CHECKS = {
 STEPS = [  # what no program on this computer can do or see
     "Fill in your name and contact, and the login of the administrator, under Site settings and later at your host.",
     "Put it on a host that adds HTTPS, and set PUBLIC_ADDRESS there to your address.",
+    "If it takes payments: get your Razorpay account approved for live payments, and set the live keys at your host, not here.",
+    "If other people sell on it: all money goes to your Razorpay account. Paying sellers their share needs Razorpay Route, where each seller is checked. That is not built in.",
     "Read the privacy and terms pages yourself. AI wrote them, and the law where you live decides what they must say.",
     "Keep some copies of the database on another computer. The daily copies lie next to the site.",
     "If it holds money, health data or anything about children, pay a security tester to look at it first.",
@@ -136,6 +142,20 @@ def package_holes(ask=None):
     return not bad, "; ".join(bad) if bad else f"{len(pinned)} packages, none with a known hole today."
 
 
+def payments_of(site):
+    """Real payments count only after a whole purchase with Razorpay's own test mode, which moves no money."""
+    kind = guard.payments(Path(site) / "app")
+    if kind == "practice":
+        return False, ("The payments are only practice: anybody could buy with the test card and pay nothing. "
+                       "The site refuses to open for everybody until Razorpay is connected with app/real_payments.py.")  # fmt: skip
+    if kind == "none":
+        return True, "It takes no payments."
+    if real_payments.tried(Path(site) / "data/site.db"):
+        return True, "Razorpay is connected, and a whole purchase in its test mode worked. It opens only with your live keys."
+    return None, ("Razorpay is connected, but never tried with Razorpay itself. Put your test keys (they begin with rzp_test_) into "
+                  "Site settings, open the site and buy something once. Test mode moves no real money.")  # fmt: skip
+
+
 def from_attacks(state, code):
     """What the tests and the agents showed, but only for exactly this version."""
     features, findings, quiet = state.get("features", {}), state.get("findings", []), state.get("quiet", {})
@@ -168,12 +188,7 @@ def look(site, state, ask=None):
     leaks = secrets_in(site)
     seen["secrets"] = not leaks, "Keys were found in: " + ", ".join(leaks) if leaks else "None were found."
     seen["packages"] = package_holes(ask)
-    import guard
-
-    practice = guard.practice_payments(Path(site) / "app")
-    seen["payments"] = not practice, (
-        "The payments are only practice: anybody could buy with the test card and pay nothing. "
-        "The site refuses to open for everybody until a real payment company is connected." if practice else "It takes no practice cards.")  # fmt: skip
+    seen["payments"] = payments_of(site)
     return finish(code, seen)
 
 
@@ -181,6 +196,8 @@ def finish(code, seen):
     checks = []
     for name, (title, who) in CHECKS.items():
         ok, words = seen.get(name, (None, "This check did not run."))
+        if name == "payments" and ok is False:
+            who = "builder"  # connecting Razorpay is work for the Builder. Trying it is up to the owner
         checks.append({"name": name, "title": title, "who": who, "result": "ok" if ok is True else "bad" if ok is False else "unknown", "seen": words})
     return {"code": code, "when": datetime.now().isoformat(timespec="seconds"), "checks": checks,
             "ready": all(c["result"] == "ok" for c in checks), "steps": STEPS}  # fmt: skip
@@ -228,6 +245,5 @@ def main():
     return 0 if report["ready"] else 1
 
 
-sys.path.insert(0, str(HERE / "site_parts"))
 if __name__ == "__main__":
     sys.exit(main())

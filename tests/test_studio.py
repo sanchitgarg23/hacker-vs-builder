@@ -174,9 +174,11 @@ def test_the_page_uses_nothing_from_outside(page):
     answer = page.get("/")
     assert answer.status_code == 200 and "default-src 'none'" in answer.headers["content-security-policy"]
     assert "innerHTML" not in answer.text and "insertAdjacentHTML" not in answer.text
-    link = 'link("https://console.cloud.google.com/auth/clients", '  # only a link to click; nothing is loaded from it
-    assert answer.text.count(link) == 1
-    assert set(re.findall(r"https?://[\w.]+", answer.text.replace(link, ""))) <= {"http://www.w3.org", "http://localhost"}
+    rest = answer.text
+    for link in ("https://console.cloud.google.com/auth/clients", "https://dashboard.razorpay.com/signup"):  # only to click; nothing is loaded
+        assert rest.count(f'link("{link}", ') == 1
+        rest = rest.replace(f'link("{link}", ', "")
+    assert set(re.findall(r"https?://[\w.]+", rest)) <= {"http://www.w3.org", "http://localhost"}
 
 
 def test_a_finished_site_can_be_attacked_again(page):
@@ -267,3 +269,11 @@ def test_only_a_site_from_an_idea_can_be_made_ready(page):
     for wish in ({"demo": True}, {"site": "practice"}, {"site": "own"}):
         assert page.post("/api/start", json={**wish, "ready": True}).status_code == 409, wish
     assert page.get("/api/state").json()["job"] is None
+
+
+def test_live_payment_keys_are_not_taken_here(page):
+    folder = saved(page.sites)
+    (folder / "app/pay.py").write_text('import os\nos.environ.get("RAZORPAY_KEY_ID")\nos.environ.get("RAZORPAY_KEY_SECRET")\n')
+    for key, status in (("rzp_live_x", 422), (" rzp_live_x", 422), (" rzp_test_x ", 200)):
+        assert page.post("/api/settings", json={"site": "one", "values": {"RAZORPAY_KEY_ID": key}}).status_code == status
+    assert (folder / "site.env").read_text() == "RAZORPAY_KEY_ID=rzp_test_x\n"

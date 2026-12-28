@@ -95,6 +95,12 @@ def test_every_change_of_the_code_makes_the_result_old(tmp_path):
     assert ready.again(report, site, state_for(code)) is None
 
 
+def test_practice_payments_are_work_for_the_builder():
+    for ok, listed in ((False, True), (None, False), (True, False)):
+        report = ready.finish("now", {**all_seen(state_for("now"), "now"), "payments": (ok, "words")})
+        assert bool(ready.for_builder(report)) is listed
+
+
 def test_package_holes_never_pass_in_doubt():
     count = sum("==" in line for line in (ROOT / "requirements.txt").read_text().splitlines())
     assert ready.package_holes(lambda q: [{}] * count)[0] is True

@@ -64,7 +64,7 @@ def drawn(page, tmp_path):  # noqa: F811
     for name, result in (("ready", "ok"), ("unready", "bad")):
         code = ready.code_of(page.sites / "plain")  # these sites have no code yet, so all have the same fingerprint
         state = {"features": {"a": "pass"}, "findings": [], "tested": code, "quiet": {a: code for a in ready.ATTACKERS}, "checks": [{"text": "x", "status": "holds", "id": "c", "note": ""}]}
-        seen = {**{n: (True, "seen") for n in ready.CHECKS}, "payments": (result == "ok", "only practice"), "headers": (result == "ok" or None, "seen")}
+        seen = {**{n: (True, "seen") for n in ready.CHECKS}, "payments": (result == "ok" or None, "never tried"), "headers": (result == "ok" or None, "seen")}
         saved(page.sites, name, **state, ready=ready.finish(code, seen))
     saved(page.sites, "changed", **state, ready=ready.finish("older", {n: (True, "") for n in ready.CHECKS}))
     own = {"name": "x", "source": "/a/x", "about": "", "start": "", "left_out": [[".env", "may hold secrets"]], "own_results": {"pass": 2, "fail": 0, "invalid": 1},

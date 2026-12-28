@@ -505,9 +505,11 @@ def make_app():
             raise HTTPException(422, "This site has no such setting.")
         if any(re.search(r"[\x00-\x1f\x7f]", value) or len(value) > 500 for value in chosen.values.values()):
             raise HTTPException(422, "A setting must be one line of at most 500 characters.")
+        if chosen.values.get("RAZORPAY_KEY_ID", "").strip().startswith("rzp_live_"):
+            raise HTTPException(422, "Use the test keys here. The live keys belong only at the host where your site is open for everybody.")
         with lock:
             for file in {settings_file(folder, name) for name in chosen.values}:
-                save_settings(file, {n: v.strip() if n.startswith("GOOGLE_") else v for n, v in chosen.values.items()
+                save_settings(file, {n: v.strip() if n.startswith(("GOOGLE_", "RAZORPAY_")) else v for n, v in chosen.values.items()
                                      if v and settings_file(folder, n) == file})  # fmt: skip
             if now["shown"] and now["shown"].site == chosen.site:  # it reads them only when it starts
                 now["shown"].stop()

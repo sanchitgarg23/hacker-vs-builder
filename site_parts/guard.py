@@ -140,10 +140,21 @@ class Guard:
 # ---------- Practice payments ----------
 
 
+SUPPLIED = "real_payments.py"  # it knows the practice cards too, but refuses them as soon as the site is open for everybody
+
+
 def practice_payments(app):
-    """Files in which the site still takes the practice cards. Anybody could buy with them without paying."""
-    return [file.name for file in sorted(Path(app).rglob("*.py"))
-            if "4242424242424242" in re.sub(r"[ _\-]", "", file.read_text(errors="replace"))]  # fmt: skip
+    """Files in which the site itself takes the practice cards. Anybody could buy with them without paying."""
+    return [file.name for file in sorted(Path(app).rglob("*.py")) if file.name != SUPPLIED
+            and "4242424242424242" in re.sub(r"[ _\-]", "", file.read_text(errors="replace"))]  # fmt: skip
+
+
+def payments(app):
+    """How the site takes payments: "practice", "razorpay" or "none"."""
+    if practice_payments(app):
+        return "practice"
+    used = any("real_payments" in file.read_text(errors="replace") for file in Path(app).rglob("*.py") if file.name != SUPPLIED)
+    return "razorpay" if used else "none"
 
 
 # ---------- Copies of the database ----------

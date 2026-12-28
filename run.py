@@ -51,7 +51,13 @@ MINUTES = {"builder": 30, "builder-v6": 60, "hunter": 30, "hunter-v5": 30, "hunt
 MAX_FINDINGS = {"hunter": 15, "hunter-v5": 15, "hunter-v6": 15, "browser-tester": 8}  # everyone else: 4
 RULES = (
     "These rules hold for every site that has the thing they are about. If the idea clearly says otherwise, the idea wins.\n\n"
-    "Paying by card. No real bank and no real money are involved, but it works like a real payment:\n"
+    "Real payments. If people pay on this site, app/real_payments.py is supplied, connects it to Razorpay and explains how to use "
+    "it. Nobody changes it. Follow its three modes exactly. No other file of the site contains a working card number or talks to a "
+    "payment company. Prices are shown and charged in one currency, from the environment variable CURRENCY (INR if it is not set). "
+    "Refunds of money that came through Razorpay go through `money.refund`, and the owner sees `money.problems`. In \"real\" mode "
+    "the page shows no card form, says that the buyer goes to Razorpay, and shows after coming back whether the payment is still "
+    "waiting, done or refused with the money on its way back.\n\n"
+    "Practice payments, in the \"practice\" mode only. No real bank and no real money are involved, but it works like a real payment:\n"
     "- The form asks for the name on the card, the card number, the expiry date and the security code. "
     "The server checks all four and says which one is wrong.\n"
     "- The simulated bank knows only its test cards. 4242 4242 4242 4242 and 5555 5555 5555 4444 work with any 3-digit "
@@ -70,8 +76,8 @@ RULES = (
     "- The page asks for a new password twice.\n"
     "- After 5 wrong passwords in a row for one email address, logging in with that address is refused with 429 for "
     "15 minutes, even with the right password. It works the same for an address without an account.\n"
-    "- People can also log in with Google. app/google_login.py is supplied and explains how to use it. It is the only part "
-    "that may talk to an outside service, and nobody changes it. Until the owner has added the Google keys, the button "
+    "- People can also log in with Google. app/google_login.py is supplied and explains how to use it. Only it and "
+    "app/real_payments.py may talk to an outside service, and nobody changes them. Until the owner has added the Google keys, the button "
     "answers that it is not set up yet. That is not a bug.\n"
     "- There is no email service, so the site says nothing that suggests that it has checked an email address.\n\n"
     "Opening it for real customers:\n"
@@ -90,7 +96,7 @@ RULES = (
     "What is missing also counts. If the site lacks a protection or a result that every real site of this kind has, and "
     "somebody is harmed or misled by that, it is a problem, even if nothing here names it."
 )
-GOOGLE_LOGIN = HERE / "site_parts/google_login.py"
+SUPPLIED = [HERE / "site_parts/google_login.py", HERE / "site_parts/real_payments.py"]  # nobody changes these
 MOST_LESSONS = 30
 MOST_CHECKS = 40
 SAME_MOMENT, SAME_MOMENT_RULES = HERE / "attack_files/same_moment.py", HERE / "attack_files/SAME_MOMENT.md"
@@ -654,13 +660,15 @@ class Run:
     def construct(self, folder, prompt, task, fixed=(), tries=BUILD_TRIES):
         """Let the Builder work until everything passes. Only then does its work reach the real site."""
         (folder / "app").mkdir(exist_ok=True)
-        shutil.copy(GOOGLE_LOGIN, folder / "app")
+        give_supplied(folder / "app")
         log = self.site / f"builder_{datetime.now():%Y%m%d-%H%M%S}.jsonl"
         for attempt in range(1, tries + 1):
             self.say(f"Builder is working (try {attempt} of {tries})")
             self.ask(BUILDER, prompt, folder, browser_options(folder, folder, log, "mcp__browser__use_site"))
             problems = self.check_build(folder, fixed)
             if not problems:
+                if ready.guard.payments(folder / "app") == "none":  # a site without payments does not need the file
+                    (folder / "app" / ready.guard.SUPPLIED).unlink(missing_ok=True)
                 self.adopt(folder / "app")
                 tests = self.site / "tests"
                 shutil.rmtree(tests, ignore_errors=True)
@@ -699,7 +707,7 @@ class Run:
             missing.append("tests/test_*.py")
         if missing:
             return "Missing files: " + ", ".join(missing)
-        shutil.copy(GOOGLE_LOGIN, folder / "app")  # always the supplied one
+        give_supplied(folder / "app")  # always the supplied ones
         self.say("Referee is testing the site")
         results = judge_tests(folder, [*referee.feature_tests(folder), browser.PAGE_TEST])
         self.state["features"] = {r.file: r.result for r in results}
@@ -920,8 +928,7 @@ class Run:
         if not (folder / self.main_file).is_file():
             repair["reason"] = f"{self.main_file} is gone"
             return f"\n\nAn earlier try was thrown away because it removed {self.main_file}."
-        if (self.site / "app" / GOOGLE_LOGIN.name).is_file():
-            shutil.copy(GOOGLE_LOGIN, folder / "app")  # always the supplied one
+        give_supplied(folder / "app", [part for part in SUPPLIED if (self.site / "app" / part.name).is_file()])
         worked = self.working_tests() + self.holding_checks()
         worked += [self.bug_file(f) for f in fixed_before]
         # The tests come from the real site, never from the fixer's folder.
@@ -1208,6 +1215,11 @@ def open_old_data(app, database):
         except subprocess.TimeoutExpired:
             return "It did not start within 90 seconds."
     return "" if done.returncode == 0 else (done.stderr or done.stdout)[-2500:] or "It did not start."
+
+
+def give_supplied(app, parts=SUPPLIED):
+    for part in parts:
+        shutil.copy(part, app)
 
 
 def describe(results):
