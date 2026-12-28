@@ -1008,7 +1008,9 @@ class Run:
             if not rounds or not waiting and not self.with_status("open"):
                 break
             rounds -= 1
-            self.hackers = [waiting[0] if waiting else ready.ATTACKERS[0]]
+            sent = [a["agent"] for a in self.state["agents"]]  # whoever has waited longest goes next, so that all three get a turn early
+            last = {name: len(sent) - sent[::-1].index(name) if name in sent else 0 for name in ready.ATTACKERS}
+            self.hackers = [min(waiting or ready.ATTACKERS, key=last.get)]
             self.checker = next((h for h in self.hackers if h != BROWSER_TESTER), None)
             fresh = self.one_round()
             self.check_features()

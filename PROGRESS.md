@@ -234,3 +234,15 @@ v1 is finished (`V1_REPORT.md`). v2 follows `V2_PLAN.md`:
 - The permanent checks are for every hunter, so the invented card number is now tested whichever one is sent.
 
 **Next:** nothing that must be done. Open: the live trial of the design judge's return. Committed on this Mac, not pushed.
+
+# Ready for real customers, 2026-12-28
+
+- [x] `ready.py`: 22 checks, one answer. `--ready` in the terminal, a tick for new sites and a button on finished ones
+- [x] Protection for every site (`guard.py`), a public mode without made-up content, and daily copies of the database that can be put back
+- [x] The checks were tested: a clean small site passes, 10 mistakes in 3 broken copies are each found by their own check
+- [x] All tests pass: 222 of 222; all 3 benchmark fingerprints match. Afterwards the order of the attackers changed, and the 11 fast tests of the loop passed again
+- [x] Real run on the marketplace: from 15 to 18 of 22 checks. 9 rounds found 14 more real bugs, all 14 proven and fixed, 0 false alarms
+- [ ] **The marketplace is not ready.** The Hunter came back empty-handed once, then the stronger Hunter found one more bug, so all three must search again. The Browser Tester had no turn.
+- [ ] **Its payments are only practice.** This needs a payment company, which only the owner can choose and sign up with.
+
+**Next:** when the Claude limit is back, press "Go on until it is ready" on the marketplace's page, or run `python run.py --ready --continue sites/SITE_FOLDER`. A copy of the marketplace from before this run is in `sites/backups/market-before-ready`. Committed on this Mac, not pushed.

@@ -218,3 +218,4 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **Hosting is not done here.** The README of each site says what a host needs. Nothing is published.
 - **The packages are checked against the public OSV list.** Only their public names and versions are sent. Without internet the check is "not proven".
 - **No existing agent file changed, and the three benchmark fingerprints still match.** The rules for the Builder grew in `run.py`.
+- **After the first real run, one change:** whoever has waited longest searches next. Before, the Hunter always went first after a repair, so in 9 rounds the Browser Tester had no turn.

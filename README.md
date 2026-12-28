@@ -26,7 +26,7 @@ AI agents are good at claiming they found a bug or fixed one. This project does 
 | Demo store with a planted bug | found and fixed in all 5 repeat runs |
 | Copy of the demo store with 3 planted page bugs | **3 of 3** found in a real browser, proven and fixed, in one run |
 | Copy of a print shop with 6 hidden bugs in uploads and simulated payments | **6 of 6** found, proven and fixed, in one run |
-| Automated tests of the project itself | 209 pass |
+| Automated tests of the project itself | 222 pass |
 
 ![Bugs found by each setup on each app](benchmark/chart.svg)
 
@@ -68,6 +68,12 @@ The stronger Hunter also plays rushed and cheating people: two buyers of the las
 In its first run, on a small second-hand market, it reported 8 problems and proved all 8. The Judge accepted 7, and all 7 were fixed. Among them were the 4 mistakes that Claude had put there. This is one run, and Claude wrote that market.
 
 **Then I compared the two Hunters, and they tied.** Both found 23 of 24 hidden mistakes in two small shops. The rule was fixed before the first run: the stronger one becomes the default only with at least 2 more. So it stays an option. It gave 1 false alarm and the normal one 3, which is too few to mean much. Claude wrote both Hunters, the shops and the mistakes, and most of the mistakes were of the kind that the stronger one is told to look for. So its extra instructions did not show a gain even where they should help most.
+
+### New: "Is it ready for real customers?"
+
+"The attack found nothing" used to mean that one agent had searched once. Now a site is called ready only if 22 checks pass. Three different attackers must find nothing in exactly the same version, and any repair sends all three back to the start. A program without AI also opens the site the way a host would, sends thousands of bad requests, guesses passwords, lets 40 people in at once, cuts the site off in the middle of its work and looks for passwords in its database. Every site also gets a protective layer, daily copies of its database and a way to open without made-up content.
+
+A check that could not run does not count as passed. "Ready" lowers the risk; it is not a proof that no bug is left. It is per site and has to be earned: in its first real run, on a marketplace of about 2,500 lines of Python that had already counted as finished, 9 more rounds found, proved and fixed **14 more real bugs**. One attacker came back with nothing, then the next one found another bug, so the marketplace is still "Not ready". It also cannot be ready while its payments are only practice.
 
 ## How a bug is proven
 
@@ -119,6 +125,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 | `studio.py`, `studio.html` | The page where you type an idea, follow the run and open the finished site |
 | `run.py` | The loop: build, hunt, judge, fix |
 | `project.py`, `project_files/` | Copies and starts your own project, and puts the repairs back if you want them |
+| `ready.py`, `ready_files/`, `site_parts/` | The checks for real customers, and the protection that every site gets |
 | `referee.py` | Runs tests in Docker and returns pass, fail or invalid |
 | `browser.py`, `browser_tool.py` | The same for browser tests, and the Browser Tester's browser |
 | `demo_store/`, `page_store/`, `print_shop/` | The practice stores |
@@ -129,7 +136,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 
 ## Limits
 
-- It builds small FastAPI and SQLite sites for learning, not for real customers. Payments are always simulated.
+- It builds small FastAPI and SQLite sites, each for one server. Payments are always simulated, so a site that takes payments cannot be "ready for real customers" yet, and it refuses to open for everybody.
 - The bank's confirmation code is shown on the page and email addresses are not checked, because the sites have no phone or email service. Both show the steps; they do not prove who somebody is.
 - Your own project must use Python and FastAPI. Other databases are replaced by SQLite, and nothing that needs the internet can be fully tested.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.

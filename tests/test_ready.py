@@ -205,7 +205,7 @@ def test_a_quiet_site_needs_all_three_attackers(patient):
 def test_a_repair_sends_everybody_again(patient):
     patient.finds = [0, 2]
     patient.make_ready()
-    assert patient.sent == ["hunter", "hunter-v6", "hunter", "hunter-v6", "browser-tester"]
+    assert patient.sent == ["hunter", "hunter-v6", "browser-tester", "hunter", "hunter-v6"], "whoever waited longest goes next"
     assert patient.state["ready"]["ready"]
 
 

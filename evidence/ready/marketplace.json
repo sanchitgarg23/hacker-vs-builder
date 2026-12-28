@@ -1,0 +1,475 @@
+{
+  "ready": {
+    "code": "e19d6d3681d1915d",
+    "when": "2026-12-28T15:54:41",
+    "checks": [
+      {
+        "name": "starts",
+        "title": "It opens the way a host would open it",
+        "who": "builder",
+        "result": "ok",
+        "seen": "It starts the way a host would start it."
+      },
+      {
+        "name": "tests",
+        "title": "Everything it promises still works",
+        "who": "attack",
+        "result": "ok",
+        "seen": "All 9 test files pass."
+      },
+      {
+        "name": "bugs",
+        "title": "No known bug is left",
+        "who": "attack",
+        "result": "ok",
+        "seen": "Every bug that was proven is repaired."
+      },
+      {
+        "name": "yours",
+        "title": "None of the bugs you found yourself",
+        "who": "attack",
+        "result": "ok",
+        "seen": "Each one has a test that passes, or does not apply here."
+      },
+      {
+        "name": "hunter",
+        "title": "The Hunter found nothing in this exact version",
+        "who": "attack",
+        "result": "unknown",
+        "seen": "The site changed after its last search."
+      },
+      {
+        "name": "hunter-v6",
+        "title": "The stronger Hunter found nothing in this exact version",
+        "who": "attack",
+        "result": "unknown",
+        "seen": "It has not come back empty-handed yet."
+      },
+      {
+        "name": "browser-tester",
+        "title": "The Browser Tester found nothing in this exact version",
+        "who": "attack",
+        "result": "unknown",
+        "seen": "It has not come back empty-handed yet."
+      },
+      {
+        "name": "bad_input",
+        "title": "Bad input does not crash it",
+        "who": "builder",
+        "result": "ok",
+        "seen": "7186 bad requests to 87 addresses, and no crash."
+      },
+      {
+        "name": "login_needed",
+        "title": "Private pages refuse ended and invented logins",
+        "who": "builder",
+        "result": "ok",
+        "seen": "74 of 87 addresses need a login and refuse ended and invented ones."
+      },
+      {
+        "name": "guessing",
+        "title": "Passwords cannot be guessed by trying",
+        "who": "builder",
+        "result": "ok",
+        "seen": "Guessing one account stops after 5 tries, and one visitor after 30."
+      },
+      {
+        "name": "passwords",
+        "title": "A stolen database shows no passwords or logins",
+        "who": "builder",
+        "result": "ok",
+        "seen": "The database holds no password and no login token that a thief could use."
+      },
+      {
+        "name": "headers",
+        "title": "The browser is told to block foreign scripts",
+        "who": "maker",
+        "result": "ok",
+        "seen": "All safe headers are there."
+      },
+      {
+        "name": "closed",
+        "title": "Code, data and technical pages are closed",
+        "who": "builder",
+        "result": "ok",
+        "seen": "Code, data and the technical pages are closed, and only HTTPS works."
+      },
+      {
+        "name": "too_big",
+        "title": "Huge requests are refused",
+        "who": "maker",
+        "result": "ok",
+        "seen": "A request of 50 MB gets 413."
+      },
+      {
+        "name": "many",
+        "title": "40 people can use it at the same moment",
+        "who": "builder",
+        "result": "ok",
+        "seen": "40 people at the same moment, 2229 views in 8 seconds, 95 of 100 within 0.27 seconds."
+      },
+      {
+        "name": "crash",
+        "title": "Nothing is lost when it stops suddenly",
+        "who": "builder",
+        "result": "ok",
+        "seen": "The site was cut off while people signed up. 0 of the last 25 are lost, and the database is whole."
+      },
+      {
+        "name": "copies",
+        "title": "The database is copied every day and can be put back",
+        "who": "maker",
+        "result": "ok",
+        "seen": "A copy is saved by itself, and going back to a copy works."
+      },
+      {
+        "name": "made_up",
+        "title": "It opens without made-up products, people or reviews",
+        "who": "builder",
+        "result": "ok",
+        "seen": "It opens without made-up products, people or reviews."
+      },
+      {
+        "name": "owner",
+        "title": "It says who runs it, with privacy, terms and contact",
+        "who": "builder",
+        "result": "ok",
+        "seen": "It has pages for privacy, terms and contact, and shows who runs it."
+      },
+      {
+        "name": "secrets",
+        "title": "No secret keys in the code",
+        "who": "builder",
+        "result": "ok",
+        "seen": "None were found."
+      },
+      {
+        "name": "packages",
+        "title": "No known security holes in the packages it uses",
+        "who": "maker",
+        "result": "ok",
+        "seen": "25 packages, none with a known hole today."
+      },
+      {
+        "name": "payments",
+        "title": "Payments are real, or it takes none",
+        "who": "owner",
+        "result": "bad",
+        "seen": "The payments are only practice: anybody could buy with the test card and pay nothing. The site refuses to open for everybody until a real payment company is connected."
+      }
+    ],
+    "ready": false,
+    "steps": [
+      "Fill in your name and contact, and the login of the administrator, under Site settings and later at your host.",
+      "Put it on a host that adds HTTPS, and set PUBLIC_ADDRESS there to your address.",
+      "Read the privacy and terms pages yourself. AI wrote them, and the law where you live decides what they must say.",
+      "Keep some copies of the database on another computer. The daily copies lie next to the site.",
+      "If it holds money, health data or anything about children, pay a security tester to look at it first."
+    ]
+  },
+  "found": [
+    {
+      "round": 3,
+      "agent": "hunter",
+      "title": "A product that was sold out all along can be shown as reduced from a price nobody could ever pay.",
+      "status": "fixed",
+      "reason": "ON_MARKET ignores stock, so a seller can list at an invented high price with stock 0, wait a week, then stock it cheaply and show a 'was' price nobody could ever pay. This misleads buyers and defeats the promised protection; the earlier fixed bug covered only paused or otherwise unoffered products, and the test passes once sold-out time is not counted."
+    },
+    {
+      "round": 3,
+      "agent": "hunter",
+      "title": "A discount code that a visitor takes over with \"Use it\" is thrown away when the visitor logs in.",
+      "status": "fixed",
+      "reason": "The start page tells a visitor 'The code is entered in your cart', but enter() clears checkoutBox at every login or signup, which is required to order, so the code silently disappears and the buyer may pay full price. The test reads the source, but it accepts the natural repairs: keeping the discount in enter(), not clearing it there, or storing it elsewhere."
+    },
+    {
+      "round": 3,
+      "agent": "hunter",
+      "title": "A seller's product photo is deleted for good by one click, without a question or an undo.",
+      "status": "fixed",
+      "reason": "The contract says nothing is lost by one click and that removing asks first, yet the photo's Remove button sends DELETE at once and the server deletes the row for good, with no question or undo. The test accepts either a question or an undo near the call, so a normal repair passes."
+    },
+    {
+      "round": 4,
+      "agent": "hunter",
+      "title": "A buyer cannot write, change or delete a review once the stall pauses or removes the product.",
+      "status": "fixed",
+      "reason": "The contract and the site's own rules promise that people who were sent a product may write, change and delete their review, and the API still accepts this, but every way to it in the page needs GET /api/products/{id}, which answers 404 once the stall pauses or removes the product. The order page offers a button that can only fail, and a stall can block bad reviews by pausing; the test passes if either the endpoint or the order page is repaired."
+    },
+    {
+      "round": 4,
+      "agent": "hunter",
+      "title": "The \"Saved\" counter still counts removed products that the Saved page does not show.",
+      "status": "fixed",
+      "reason": "GET /api/me returns saved products that are off the market, so the Saved badge shows 1 while the page says 'Nothing saved yet', and the buyer has no way to see or remove the entry, although the privacy page says saved products can be removed where you see them. It is small but misleading and lasting, and the test accepts a repair in the server's list or in the Saved page."
+    },
+    {
+      "round": 5,
+      "agent": "hunter",
+      "title": "A password reset code stays valid after the member has changed the password.",
+      "status": "fixed",
+      "reason": "change_password ends the other sessions but leaves the open row in resets, so anyone holding an earlier office code can still replace the newly chosen password for up to 24 hours and take over the account, although the member changed it to secure it. Blocking and closing already delete the code, and the test accepts any 4xx, so a site that deletes it here as well would pass."
+    },
+    {
+      "round": 6,
+      "agent": "hunter",
+      "title": "The \"Undo\" after removing a cart item fails when the item cannot be ordered at the moment.",
+      "status": "fixed",
+      "reason": "The contract promises that removing a cart item can be undone, and the page offers \"Undo\" for every line, but set_cart() refuses the request when the stall is on holiday or the product is paused or sold out, so the item is lost from the cart. This is a likely case because such an item blocks checkout and the buyer is told to deal with it; the test sends the page's own request and accepts a repair that undoes the removal in another way."
+    },
+    {
+      "round": 6,
+      "agent": "hunter",
+      "title": "A discount code whose last day is already over is accepted and pushes the running code off the start page.",
+      "status": "fixed",
+      "reason": "add_code() accepts a last day in the past, the page then says \"The code works now.\" although check_code() always refuses it, and only_on_start_page() takes the running offer away from visitors. One mistyped date misleads the administrator and removes a valid promotion; the test passes whether the site rejects the date or just keeps the running code."
+    },
+    {
+      "round": 7,
+      "agent": "hunter",
+      "title": "The pages /docs and /redoc run scripts from another website on the market's own address.",
+      "status": "fixed",
+      "reason": "CONTRACT.md says 'no files from other websites', but the public /docs and /redoc pages load scripts from an outside CDN, and app/main.py deliberately leaves the Content-Security-Policy off them. Those scripts run on the market's own address, where the login token lies in localStorage, and visitors' browsers contact a third party the privacy page never mentions; the test passes on any sensible repair (pages removed, files served locally, or a policy set)."
+    },
+    {
+      "round": 7,
+      "agent": "hunter",
+      "title": "Closing an account keeps the unfinished payments, with the card's last 4 digits, although they should be deleted.",
+      "status": "fixed",
+      "reason": "The site promises that closing an account deletes unfinished payments, but close_account() only marks them cancelled and empties their data, so the row with the card's last 4 digits stays although no order needs it. The privacy page lists only the card digits of orders as kept, so the person leaving is misled; the test passes whether the rows are deleted or their digits are cleared."
+    },
+    {
+      "round": 8,
+      "agent": "hunter",
+      "title": "A buyer who changes a review that the office has hidden is told that it was published, although nobody can see it.",
+      "status": "fixed",
+      "reason": "Changing a hidden review succeeds, no response says that it is hidden, and the page then states \"Your review is published.\", which is false and misleads the buyer. Keeping the review hidden is fine, and the test accepts any fair repair: refusing the change, showing the review, or telling the buyer it is hidden."
+    },
+    {
+      "round": 9,
+      "agent": "hunter",
+      "title": "A visitor's cart line is thrown away at login when the stall is only on holiday.",
+      "status": "fixed",
+      "reason": "The contract says the visitor's cart is kept at login, but merge_cart drops a line whose stall is only on holiday, the page then empties the guest cart and says the product can no longer be bought. A logged-in buyer keeps the same line with an explanation; the test accepts any reasonable repair."
+    },
+    {
+      "round": 9,
+      "agent": "hunter",
+      "title": "One click on \"Withdraw\" gives up a return for good once the 30 days are over.",
+      "status": "fixed",
+      "reason": "The contract says nothing is lost by one click, but the Withdraw button calls the server directly with no question or undo, and after the 30 days ask_return refuses a new request, so a mistaken click costs the buyer the chance of a refund. The test passes with a question, an undo, a refusal or a renewed request."
+    },
+    {
+      "round": 11,
+      "agent": "hunter-v6",
+      "title": "A buyer keeps a discount code's discount below its minimum by cancelling the other stall's order.",
+      "status": "fixed",
+      "reason": "The contract promises discount codes with a minimum, but any buyer can defeat it at will: add a large item from a second stall, pay, and cancel that order at once for a full refund of its share; cancel_order never looks at the code again, so the other stall must deliver at a discount that was not earned and loses the money. The test uses only normal steps and accepts several repairs (smaller refund, refused cancellation, or undoing the whole purchase); a repair that reduces the refund should also adjust the sentence in the terms that everything paid for a cancelled order goes back, and should not penalise a buyer when the stall or the office cancels."
+    }
+  ],
+  "searches": [
+    {
+      "agent": "hunter",
+      "round": 2,
+      "ok": true,
+      "seconds": 173,
+      "reported": 3
+    },
+    {
+      "agent": "judge",
+      "round": 2,
+      "ok": true,
+      "seconds": 24,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 2,
+      "ok": true,
+      "seconds": 143,
+      "reported": null
+    },
+    {
+      "agent": "builder-v6",
+      "round": 2,
+      "ok": true,
+      "seconds": 358,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 3,
+      "ok": true,
+      "seconds": 189,
+      "reported": 3
+    },
+    {
+      "agent": "judge",
+      "round": 3,
+      "ok": true,
+      "seconds": 32,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 3,
+      "ok": true,
+      "seconds": 70,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 4,
+      "ok": true,
+      "seconds": 185,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "round": 4,
+      "ok": true,
+      "seconds": 21,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 4,
+      "ok": true,
+      "seconds": 51,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 5,
+      "ok": true,
+      "seconds": 189,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "round": 5,
+      "ok": true,
+      "seconds": 14,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 5,
+      "ok": true,
+      "seconds": 21,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 6,
+      "ok": true,
+      "seconds": 180,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "round": 6,
+      "ok": true,
+      "seconds": 24,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 6,
+      "ok": true,
+      "seconds": 84,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 7,
+      "ok": true,
+      "seconds": 203,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "round": 7,
+      "ok": true,
+      "seconds": 22,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 7,
+      "ok": true,
+      "seconds": 29,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 8,
+      "ok": true,
+      "seconds": 263,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "round": 8,
+      "ok": true,
+      "seconds": 18,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 8,
+      "ok": true,
+      "seconds": 47,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 9,
+      "ok": true,
+      "seconds": 216,
+      "reported": 2
+    },
+    {
+      "agent": "judge",
+      "round": 9,
+      "ok": true,
+      "seconds": 25,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 9,
+      "ok": true,
+      "seconds": 52,
+      "reported": null
+    },
+    {
+      "agent": "hunter",
+      "round": 10,
+      "ok": true,
+      "seconds": 191,
+      "reported": 0
+    },
+    {
+      "agent": "hunter-v6",
+      "round": 11,
+      "ok": true,
+      "seconds": 228,
+      "reported": 1
+    },
+    {
+      "agent": "judge",
+      "round": 11,
+      "ok": true,
+      "seconds": 40,
+      "reported": null
+    },
+    {
+      "agent": "fixer",
+      "round": 11,
+      "ok": true,
+      "seconds": 115,
+      "reported": null
+    }
+  ]
+}
