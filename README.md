@@ -73,7 +73,11 @@ In its first run, on a small second-hand market, it reported 8 problems and prov
 
 "The attack found nothing" used to mean that one agent had searched once. Now a site is called ready only if 22 checks pass. Three different attackers must find nothing in exactly the same version, and any repair sends all three back to the start. A program without AI also opens the site the way a host would, sends thousands of bad requests, guesses passwords, lets 40 people in at once, cuts the site off in the middle of its work and looks for passwords in its database. Every site also gets a protective layer, daily copies of its database and a way to open without made-up content.
 
-A check that could not run does not count as passed. "Ready" lowers the risk; it is not a proof that no bug is left. It is per site and has to be earned: in its first real run, on a marketplace of about 2,500 lines of Python that had already counted as finished, 9 more rounds found, proved and fixed **14 more real bugs**. One attacker came back with nothing, then the next one found another bug, so the marketplace is still "Not ready". It also cannot be ready while its payments are only practice.
+A check that could not run does not count as passed. "Ready" lowers the risk; it is not a proof that no bug is left. It is per site and has to be earned: in its first real run, on a marketplace of about 2,500 lines of Python that had already counted as finished, 9 more rounds found, proved and fixed **14 more real bugs**. One attacker came back with nothing, then the next one found another bug, so the marketplace is still "Not ready". A shop also needs real payments, see below.
+
+### New: real payments with Razorpay
+
+A shop can take real money through Razorpay's own payment page. The part that handles money is one supplied file that no agent may change. It believes only what Razorpay itself confirms, makes one order for each payment, and gives the money back if the last item was sold in the meantime. It was tested against a pretend Razorpay, also with lost answers, crashes and double payments, and 7 mistakes put in on purpose were all caught. **It has not been tried with the real Razorpay yet.** That needs the owner's own test keys, and no shop counts as ready before such a purchase worked.
 
 ## How a bug is proven
 
@@ -136,7 +140,7 @@ Each run writes a `report.html` that updates while the agents work. All commands
 
 ## Limits
 
-- It builds small FastAPI and SQLite sites, each for one server. Payments are always simulated, so a site that takes payments cannot be "ready for real customers" yet, and it refuses to open for everybody.
+- It builds small FastAPI and SQLite sites, each for one server. Payments are practice until you add your own Razorpay keys, and a shop without live keys refuses to open for everybody. All money goes to one account: a marketplace that pays its sellers needs Razorpay Route, which is not built in.
 - The bank's confirmation code is shown on the page and email addresses are not checked, because the sites have no phone or email service. Both show the steps; they do not prove who somebody is.
 - Your own project must use Python and FastAPI. Other databases are replaced by SQLite, and nothing that needs the internet can be fully tested.
 - Without `--browser` it tests only the server. With it, pages are tested in Chromium only.

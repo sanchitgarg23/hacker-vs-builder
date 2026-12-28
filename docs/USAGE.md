@@ -34,7 +34,7 @@ It opens http://localhost:7700, and only this computer can reach it. At the top,
 
 The page starts the same commands as below, one run at a time.
 
-If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 5555 4444, with any 3 digits and any expiry month that has not passed. 4000 0000 0000 0002 is always declined. The page then shows a simulated bank message with a 6-digit code to type in. After 5 wrong passwords, a login waits 15 minutes. Sites built before 27 December 2026 do not have these rules; build them again to get them.
+Without Razorpay keys, only test cards work: 4242 4242 4242 4242 or 5555 5555 5555 4444, with any 3 digits and any expiry month that has not passed. 4000 0000 0000 0002 is always declined. The page then shows a simulated bank message with a 6-digit code to type in. After 5 wrong passwords, a login waits 15 minutes. Sites built before 27 December 2026 do not have these rules; build them again to get them.
 
 **Improve a site.** On its page, write what is wrong or missing and press "Improve the site". The Builder changes it, your saved data in it stays, and it is attacked again. With "Remember this for every new site", later sites are built with it too. The start page lists what was remembered.
 
@@ -50,7 +50,13 @@ If a site takes cards, only test cards work: 4242 4242 4242 4242 or 5555 5555 55
 
 **Make it ready for real customers.** Leave the tick on when you build a site, or press "Make it ready for customers" on a finished one. A program opens the site the way a host would and tries to break it: thousands of bad requests, password guessing, 40 people at once, a sudden stop, a look for passwords in the database. The Builder repairs what fails. Then three attackers search: the Hunter, the stronger Hunter and the Browser Tester. All three must find nothing in the same version, so after any repair they all start again, 9 rounds at most. The page then says "Ready" or "Not ready yet", with every check and the reason. A check that could not run does not count as passed, and any later change of the site makes the answer old. It can take hours and uses much of your Claude plan. If the limit runs out, press the button again later. To run only the checks, without AI: `.venv/bin/python ready.py sites/SITE_FOLDER`.
 
-**Practice payments never open.** The cards of the sites are practice cards, so anybody could buy without paying. Such a site is never "Ready", and its `start.py` refuses to open it for everybody. A site without payments can pass.
+**Real payments with Razorpay.** New shops can take real payments through Razorpay's own payment page, so no card number reaches the site. An older shop gets it with "Make it ready for customers".
+
+- *Practice, without keys:* the simulated bank with its test cards, only on your computer.
+- *Try it, with test keys:* make a key in Razorpay's Test Mode (it begins with `rzp_test_`), save it under "Site settings", open the site and buy something with Razorpay's test card 4100 2800 0000 1007. No real money moves. The site counts as ready only after one such purchase worked.
+- *For customers, with live keys:* Razorpay must approve your account first. The live keys belong only at your host. This page refuses them. Without them a shop refuses to open for everybody.
+
+If something is sold out while the buyer pays, or the buyer pays twice, the money goes back by itself. All money goes to one Razorpay account. If other people sell on your site, paying them their share needs Razorpay Route, which is not built in.
 
 **Get the files.** "Show the files" opens the site's folder, `sites/SITE_FOLDER`. It stays until you delete it, and it is a complete project: its README explains how to run it without Hacker vs Builder. Do not share `site.env` or `data/`.
 

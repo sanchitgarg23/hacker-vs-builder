@@ -219,3 +219,16 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The packages are checked against the public OSV list.** Only their public names and versions are sent. Without internet the check is "not proven".
 - **No existing agent file changed, and the three benchmark fingerprints still match.** The rules for the Builder grew in `run.py`.
 - **After the first real run, one change:** whoever has waited longest searches next. Before, the Hunter always went first after a repair, so in 9 rounds the Browser Tester had no turn.
+
+## Razorpay, 2026-12-28
+
+- **The owner chose Razorpay.** Real payments were not in v1; the owner asked for sites for real customers.
+- **Money is handled by a supplied file,** `real_payments.py`, not by the Builder. The site only says what costs how much, and what happens after a payment.
+- **Razorpay's own payment page,** reached by a plain form. No card number and no foreign script reaches the site.
+- **No webhook.** The site asks Razorpay itself about every open payment, when the buyer comes back and then again and again for 4 days. That is one secret and one setting less for the owner, and a closed browser loses nothing. What the browser brings back is never believed, so its signature is not needed either.
+- **The order and the note "paid" are saved in one transaction,** so a crash cannot take money without an order or make two orders. If the shop's own code fails for an hour, the money goes back.
+- **Refunds are written down together with the shop's own record and sent afterwards,** with Razorpay's key against double refunds.
+- **Test keys only on this computer, live keys only when open for everybody.** Any other mix takes no payments.
+- **The practice cards moved into the supplied file,** which refuses them as soon as real keys are there or the site is open for everybody.
+- **"Payments" passes only after one whole purchase in Razorpay's own test mode,** with this version of the file. My own tests use a pretend Razorpay, and that is not proof.
+- **Paying other sellers their share is not built.** Razorpay Route needs each seller to be checked by Razorpay.
