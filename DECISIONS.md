@@ -232,3 +232,9 @@ These rules come from `V2_HARD_PLAN.md`. They were written here before the first
 - **The practice cards moved into the supplied file,** which refuses them as soon as real keys are there or the site is open for everybody.
 - **"Payments" passes only after one whole purchase in Razorpay's own test mode,** with this version of the file. My own tests use a pretend Razorpay, and that is not proof.
 - **Paying other sellers their share is not built.** Razorpay Route needs each seller to be checked by Razorpay.
+
+## Going online, 2026-12-29
+
+- **The owner asked for a free deployment** and chose both: a page about the tool, and the marketplace as a demo. Deployment was not in v1.
+- **The tool itself is not put online.** Its page starts agents with the owner's Claude account and runs code on the owner's computer, so it stays reachable only from that computer.
+- **The page about the tool is plain HTML in `docs/`,** published by GitHub Pages. It uses no scripts and nothing from other websites.

@@ -2,6 +2,8 @@
 
 **Type a website idea. AI agents build it, attack it, prove each bug with a failing test, and fix it.**
 
+See one real bug from the claim to the repair: https://sanchitgarg23.github.io/hacker-vs-builder/
+
 ```mermaid
 flowchart LR
     A[Your idea] --> B[Builder]

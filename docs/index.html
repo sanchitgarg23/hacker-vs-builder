@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hacker vs Builder</title>
+<meta name="description" content="AI agents build a website, attack it, prove each bug with a failing test and fix it.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath fill='%231746d1' d='M0 0h10v10H0z'/%3E%3Cpath fill='%23e4002b' d='M7 0h3v10H4z'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #0e0f12); --ink: light-dark(#0c0d10, #f2f3f5); --soft: light-dark(#565b66, #a4a9b5);
+  --line: light-dark(#d9dce2, #2d3038); --panel: light-dark(#f3f4f7, #181a20);
+  --blue: #1746d1; --blue-text: light-dark(#1746d1, #8fadff); --red: #e4002b; --red-text: light-dark(#c40025, #ff7d90);
+}
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif; overflow-x: clip; }
+.band { padding-inline: max(5vw, 18px); }
+.in { max-width: 1080px; margin-inline: auto; }
+h1, h2, h3, p, ol, ul, dl, dd, pre, figure { margin: 0; }
+h1, h2 { text-wrap: balance; }
+h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.12; letter-spacing: -.02em; }
+h3 { font-size: 19px; line-height: 1.3; }
+p { max-width: 42em; }
+a { color: var(--blue-text); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.soft { color: var(--soft); }
+header { border-top: 8px solid var(--ink); }
+header .in { display: flex; justify-content: space-between; align-items: center; min-height: 60px; gap: 16px; }
+header a { color: inherit; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+header b { font-size: 18px; }
+.hero { background: var(--blue); color: #fff; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; inset: 0; background: var(--red); clip-path: polygon(78% 0, 100% 0, 100% 100%, 58% 100%); }
+.hero .in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 5vw; align-items: center; padding-block: 64px; }
+.hero h1 { font-size: clamp(36px, 5.4vw, 62px); line-height: 1.02; letter-spacing: -.03em; margin-bottom: 18px; }
+.hero p { font-size: 20px; line-height: 1.45; max-width: 30em; }
+.hero svg { width: 100%; height: auto; display: block; overflow: visible; }
+.go { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 28px; }
+.go a { color: #fff; font-weight: 600; min-height: 48px; display: inline-flex; align-items: center; }
+.go a.main { background: #fff; color: #0c0d10; padding: 0 20px; border-radius: 4px; text-decoration: none; }
+.go a.main:hover { background: #dfe6fb; }
+section.block { padding-block: 72px; }
+section.block + section.block { border-top: 1px solid var(--line); }
+h2 + p { margin-top: 14px; }
+.case { list-style: none; padding: 0; margin-top: 36px; display: grid; gap: 32px; }
+.case li { display: grid; grid-template-columns: 15em minmax(0, 1fr); gap: 10px 36px; align-items: start; }
+.case p { margin-top: 6px; color: var(--soft); font-size: 16px; }
+pre { background: #0e0f12; color: #e9ebf0; border: 1px solid #2d3038; border-radius: 6px; padding: 16px 18px; font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-x: auto; }
+pre .bad { color: #ff8a9b; } pre .good { color: #9db7ff; } pre .dim { color: #a4a9b5; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: center; }
+.pair p + p { margin-top: 14px; }
+.phones { display: flex; gap: 20px; }
+.phones img { display: block; width: 210px; height: auto; border: 1px solid var(--line); border-radius: 14px; }
+figcaption { margin-top: 10px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; margin-top: 28px; border-top: 3px solid var(--ink); }
+td, th { text-align: left; padding: 16px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; font-weight: 400; }
+td { font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; width: 7.5em; }
+th small { display: block; color: var(--soft); font-size: 15px; }
+.plain { padding-left: 1.1em; margin-top: 22px; display: grid; gap: 12px; max-width: 46em; }
+.run { margin-top: 24px; }
+footer { border-top: 1px solid var(--line); padding-block: 28px; color: var(--soft); }
+@media (max-width: 820px) {
+  .hero .in { grid-template-columns: minmax(0, 1fr); padding-block: 40px; gap: 28px; }
+  .hero::after { clip-path: polygon(100% 62%, 100% 100%, 0 100%, 0 92%); }
+  .hero svg { max-width: 400px; margin-inline: auto; }
+  section.block { padding-block: 52px; }
+  .case li, .pair { grid-template-columns: minmax(0, 1fr); }
+  .phones img { width: 100%; }
+}
+@media (max-width: 520px) { tr { display: grid; padding: 14px 0; border-bottom: 1px solid var(--line); } td, th { padding: 0; border: 0; width: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="band"><div class="in"><b>Hacker vs Builder</b><a href="https://github.com/sanchitgarg23/hacker-vs-builder">Code on GitHub</a></div></header>
+<main>
+<section class="hero band"><div class="in">
+  <div>
+    <h1>One AI builds it.<br>Another breaks it.</h1>
+    <p>You type an idea for a website. AI agents build it, attack it and fix it. No bug counts until a test proves it.</p>
+    <div class="go"><a class="main" href="#bug">Follow one real bug</a><a href="#run">Run it on your Mac</a></div>
+  </div>
+    <svg viewBox="0 0 440 400" role="img" aria-label="A shop website with three bugs crawling over it">
+      <defs>
+        <clipPath id="w"><rect x="20" y="30" width="400" height="330" rx="10"/></clipPath>
+        <g id="beetle">
+          <path d="M-20-14-36-24M-23 2h-19M-20 16l-15 12M20-14l16-10M23 2h19M20 16l15 12M-7-30l-8-14M7-30l8-14" fill="none" stroke="#0c0d10" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cy="4" rx="22" ry="28" fill="#e4002b"/><path d="M0-24a22 28 0 0 1 0 56z" fill="#a8001f"/>
+          <path d="M-15-19a17 14 0 0 1 30 0q-15 9-30 0z" fill="#0c0d10"/><path d="M0-14v46" stroke="#0c0d10" stroke-width="3"/>
+          <circle cx="-10" cy="4" r="4.5" fill="#0c0d10"/><circle cx="10" cy="4" r="4.5" fill="#0c0d10"/><circle cx="-7" cy="19" r="3.5" fill="#0c0d10"/><circle cx="7" cy="19" r="3.5" fill="#0c0d10"/>
+        </g>
+      </defs>
+      <rect x="32" y="44" width="400" height="330" rx="10" fill="#0c0d10" opacity=".35"/>
+      <g clip-path="url(#w)">
+        <path fill="#fff" d="M20 30h400v330H20z"/><path fill="#0c0d10" d="M20 30h400v34H20z"/>
+        <circle cx="40" cy="47" r="5" fill="#fff"/><circle cx="56" cy="47" r="5" fill="#fff"/><circle cx="72" cy="47" r="5" fill="#fff"/><rect x="96" y="39" width="220" height="16" rx="8" fill="#3a3d46"/>
+        <path fill="#dfe6fb" d="M20 64h400v112H20z"/><path fill="#1746d1" d="M44 90h150v18H44zM44 116h104v10H44z"/><rect x="44" y="138" width="78" height="22" rx="3" fill="#0c0d10"/>
+        <path fill="#ffc933" d="M306 98h54l10 78h-74z"/><path fill="#e0a40c" d="M340 98h20l10 78h-24z"/><path d="M318 102c0-30 30-30 30 0" fill="none" stroke="#0c0d10" stroke-width="5"/>
+        <path fill="#f0f1f4" d="M44 196h106v90H44zM167 196h106v90H167zM290 196h106v90H290z"/>
+        <path fill="#1746d1" d="M75 222h38v44H75z"/><path fill="#0f36a8" d="M97 222h16v44H97z"/><path d="M113 230c18 0 18 26 0 26" fill="none" stroke="#1746d1" stroke-width="6"/>
+        <path fill="#ffc933" d="M196 214h48v56h-48z"/><path fill="#e0a40c" d="M196 214h10v56h-10z"/>
+        <path fill="#0c0d10" d="M324 244h38l-10-30h-18zM340 244h6v22h-6zM328 264h30v6h-30z"/>
+        <path fill="#0c0d10" d="M44 298h70v9H44zM167 298h84v9h-84zM290 298h60v9h-60z"/><path fill="#a4a9b5" d="M44 315h40v9H44zM167 315h40v9h-40zM290 315h40v9h-40z"/>
+      </g>
+      <use href="#beetle" transform="translate(352 92) rotate(28)"/><use href="#beetle" transform="translate(238 300) rotate(-38) scale(.8)"/><use href="#beetle" transform="translate(404 296) rotate(64) scale(1.15)"/>
+    </svg>
+</div></section>
+
+<section class="block band" id="bug"><div class="in">
+  <h2>One bug, from the claim to the repair</h2>
+  <p>The agents had built an online marketplace. In round 6 of the attack, the Hunter looked at its discount codes.</p>
+  <ol class="case">
+    <li><div><h3>The Hunter makes a claim</h3><p>It must write a test that says what should happen. Words alone do not count.</p></div>
+<pre tabindex="0"><span class="dim"># RUNNING10 is on the start page. Now add a code that ended in 2020.</span>
+client.post("/api/admin/codes", json={"code": "OVER20", "percent": 20,
+            "expires": "2020-01-01", "public": True}, headers=admin)
+
+promo = client.get("/api/home").json()["promo"]
+assert promo and promo["code"] == "RUNNING10"</pre></li>
+    <li><div><h3>The Referee runs the test</h3><p>This is a small program without AI. It runs the test in a sealed container.</p></div>
+<pre tabindex="0"><span class="bad">AssertionError: a code that is already over replaced the running one</span></pre></li>
+    <li><div><h3>The Judge agrees</h3><p>A test can fail and still ask for something silly, so another agent decides if it is really wrong.</p></div>
+<pre tabindex="0">One mistyped date misleads the administrator
+and removes a valid promotion.</pre></li>
+    <li><div><h3>The Fixer repairs it</h3><p>Then every test runs again. If something that worked is broken now, the repair is thrown away.</p></div>
+<pre tabindex="0"><span class="good">+ if body.expires and body.expires &lt; datetime.now(timezone.utc).date():
++     fail(400, "The last day is already over (days count in UTC). "
++               "Choose today or a later day.")</span></pre></li>
+  </ol>
+  <p class="soft" style="margin-top:28px">The code is shortened. The marketplace had 28 bugs like this one, all proven and fixed.</p>
+</div></section>
+
+<section class="block band"><div class="in pair">
+  <div>
+    <h2>It also uses the site like a customer</h2>
+    <p>The Browser Tester opens the site on a desktop and on a phone. Here it ordered 3 mugs. The shop showed the price of one, and the line ran off the screen.</p>
+    <p class="soft">These mistakes were hidden in a practice shop on purpose, to see if it would find them. It found all 3 in one run.</p>
+  </div>
+  <div class="phones">
+    <figure><img src="before.jpg" width="390" height="844" alt="Phone view of the shop. The order of 3 mugs shows $12.00 and is cut off at the edge."><figcaption>Before: $12.00</figcaption></figure>
+    <figure><img src="after.jpg" width="390" height="844" alt="The same order after the repair. It shows $36.00 and fits on the screen."><figcaption>After: $36.00</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="block band"><div class="in">
+  <h2>What it has found so far</h2>
+  <table>
+    <tr><td>32 of 32</td><th scope="row">hidden bugs found by one agent<small>In 5 practice apps, with no false alarm. Each result is one run.</small></th></tr>
+    <tr><td>28</td><th scope="row">bugs fixed in the marketplace it built<small>25 of them only after the site had already counted as finished.</small></th></tr>
+    <tr><td>11</td><th scope="row">bugs in a real app of mine<small>Its own 89 tests had missed all of them. One repair broke something else, and I had to correct it.</small></th></tr>
+    <tr><td>21 of 22</td><th scope="row">checks passed by the marketplace<small>So it is still called "Not ready". Nobody has bought anything through the real payment company yet.</small></th></tr>
+  </table>
+</div></section>
+
+<section class="block band"><div class="in">
+  <h2>What these numbers do not show</h2>
+  <ul class="plain">
+    <li>Claude wrote the practice apps, hid the bugs in them and also hunted them. Bugs made by people may be harder to find.</li>
+    <li>I first built a team of four attackers. In the benchmark it was no better than one, so one became the default.</li>
+    <li>Finding no bugs does not prove that a site is safe.</li>
+    <li>It builds small sites with Python and FastAPI, and it can test your own project only if it uses FastAPI too.</li>
+  </ul>
+</div></section>
+
+<section class="block band" id="run"><div class="in">
+  <h2>Run it on your Mac</h2>
+  <p>It works on your own computer, so this page cannot run it for you. You need Python 3.11 or newer, Docker Desktop, and Claude Code signed in with a Claude plan.</p>
+<pre class="run" tabindex="0">git clone https://github.com/sanchitgarg23/hacker-vs-builder.git
+cd hacker-vs-builder
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python studio.py</pre>
+  <p style="margin-top:18px">Then press "Or watch a 1-minute demo". The <a href="https://github.com/sanchitgarg23/hacker-vs-builder/blob/main/docs/USAGE.md">guide</a> explains the rest, and the <a href="https://github.com/sanchitgarg23/hacker-vs-builder/tree/main/evidence">evidence folder</a> holds the output of the real runs.</p>
+</div></section>
+</main>
+<footer class="band"><div class="in">Built with Python, Docker, pytest, Playwright, FastAPI and Claude Code. MIT licence.</div></footer>
+</body>
+</html>
